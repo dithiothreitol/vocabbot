@@ -36,9 +36,11 @@ Claude and Codex that runs the same session in a chat.
   anything else "nie wiem". "Znałem" marks a word the learner knew before
   the course, at its first showing. The drill has two grades: "wiem" takes
   the card out and any other answer keeps it there.
-- **Order of reviews.** The most overdue cards come first; the plan's
-  `review_order` changes it to the order of the course, the shortest
-  intervals first or a random order.
+- **Order of reviews.** The cards most at risk of being forgotten come
+  first, so a session cut short leaves for later the cards a day's delay
+  costs least, and a review limit keeps those most at risk. The plan's
+  `review_order` changes it to the most overdue first, the order of the
+  course, the shortest intervals first or a random order.
 - **The card's controls.** As with SuperMemo's "Check", the learner may say
   "pokaż" instead of typing, see the answer and grade the recall; a typed
   word is still graded by the engine, and the plan's `answer_mode=type`

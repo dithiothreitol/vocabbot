@@ -41,7 +41,9 @@ accepted it with the recommendations on the same day. I carried out parts
 14a (the record and the measurement of mix-ups between languages) and 14b
 (learning by families as the setting `together`) on the same day, and with
 your approval they go together into version `1.0.0-rc.14`; part 14c needs at
-least 28 days of your learning. Version 1.0 still needs the pilot described in
+least 28 days of your learning. You added Stage 15 (the order of reviews by
+risk, the planner of the Nucifraga plan) and I carried it out on 8.12.2026;
+it waits for a release. Version 1.0 still needs the pilot described in
 `docs/pilot.md`.
 
 ---
@@ -424,9 +426,11 @@ starts at the hour `day_starts_at`.
 
 ### 7.2 The day's queue
 
-1. Reviews: cards due today or earlier, in the order of their due dates,
-   with an optional limit `review_limit`; cards above the limit move to the
-   next day and the result gives their number.
+1. Reviews: cards due today or earlier, with an optional limit
+   `review_limit`. With the default order by risk (Stage 15) the cards with
+   the lowest recall today stay in the day; with the other orders, the cards
+   with the earliest due dates. Cards above the limit move to the next day
+   and the result gives their number.
 2. New words: the limit `new_per_day` split by weight with the largest
    remainder method, rotating the language that gets the remainder.
    Candidates come in course order. The engine skips today an entry whose
@@ -449,7 +453,8 @@ starts at the hour `day_starts_at`.
    keeps the numbers of added cards (Stage 10).
 8. A new word comes at once as a question (`new_words: ask`) or after an
    introduction (`new_words: show`). The day's reviews follow the order of
-   the plan (`review_order`). The drill has two grades (Stage 10).
+   the plan (`review_order`, by risk by default since Stage 15). The drill
+   has two grades (Stage 10).
 
 ### 7.3 Safeguards of saving grades
 
@@ -2587,6 +2592,66 @@ skills`, `validate.py`, `session_test.py --check` and `claude plugin
 validate --strict`. The server `vocabbot-server:1.0.0rc14-9a7279d` runs at
 `https://vocabbot.run` since 21.11.2026. The program on PyPI stays at
 `1.0.0rc14` until the next release.
+
+### Stage 15. The order of reviews by risk
+
+You added this stage on 8.12.2026. It comes from the Nucifraga plan (the
+`nucifraga` repository, stage E, point 1: the planner in VocabBot's engine).
+That plan's simulation on Anki 10k learners tested three rules of the
+planner: the order of reviews under limited time, reviews before every
+expected break, and a number of new words that depends on the forecast
+backlog. The last two cost more than they gave: the reviews before a break
+took 7% of the reviews and gave 2% fewer words at the same minutes, and
+holding new words back by the forecast cost 0.5% of the words. The order
+stays. The rules of Stage 5 with the order by risk gave in the simulation,
+at the same minutes and the same real retention, 0.22% more words
+remembered after 180 days when the schedule knew the learner's FSRS-6
+parameters (95% interval: 0.00 to +0.43), and 0.00% with the default
+parameters (−0.22 to +0.22).
+
+Scope:
+
+1. The value `risk` of the setting `review_order`: the day's reviews from
+   the lowest recall today by FSRS-6 with the parameters of the card's
+   language; equal values are decided by the card's id.
+2. With `review_limit` the cards most at risk stay in the day, and the
+   reviews added over the limit come in the same order.
+3. `risk` is the default of a new plan (your decision of 8.12.2026: there
+   are few learners). A plan written before keeps its value, that is `due`;
+   `plan set review_order=risk` changes it through the usual preview.
+4. Texts: the label in `pl.json`, the description of the review step on the
+   page in both languages, the README in both languages, the server's
+   guides, the skills and the CHANGELOG.
+
+Acceptance criteria:
+
+- The day's list stays a function of the log before the day, the plan, the
+  course and the day register; a test checks the same order on two calls.
+- A test checks the rising recall of the order `risk`, and that the limit
+  keeps in the day the cards most at risk, not the most overdue ones.
+- The checks pass on Python 3.15 and 3.10, and so do `build.py skills`,
+  `validate.py`, `session_test.py --check` and `claude plugin validate
+  --strict`.
+
+Cost: none. A release and a deployment need your separate approval.
+
+Status on 8.12.2026: the scope is done and awaits a release. Checks:
+pytest 355 tests on Python 3.15 and 327 tests with 1 skipped on 3.10,
+`validate.py` without errors or warnings, `session_test.py --check` 9 of 9
+sessions, `claude plugin validate ./plugin --profile directory --strict`
+passes (version 2.1.339 of `claude`).
+
+Conclusions:
+
+1. The order matters only when the learner does not finish all of the
+   day's reviews or has a review limit. Then the cards left for later are
+   the ones a day's delay costs least.
+2. In the first few days of learning the order by risk is the same as the
+   order from the shortest intervals (`interval`); they differ for cards of
+   different stability and different lateness.
+3. The scope of Stage 5 picks a due day "with the better chance of presence
+   and the lighter load". `Scheduler.due_interval` looks only at the chance
+   of presence. This gap stays for a separate decision.
 
 ---
 

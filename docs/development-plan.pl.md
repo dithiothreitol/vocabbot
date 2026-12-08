@@ -35,8 +35,10 @@ zaproponowałem 19.11.2026 na Twoją prośbę i tego samego dnia
 zaakceptowałeś go z rekomendacjami. Części 14a (zapis i pomiar pomyłek
 między językami) i 14b (nauka rodzinami jako ustawienie `together`)
 zrealizowałem tego samego dnia, a za Twoją zgodą wchodzą razem do wersji
-`1.0.0-rc.14`; część 14c wymaga co najmniej 28 dni Twojej nauki. Do
-wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`. Wersję angielską
+`1.0.0-rc.14`; część 14c wymaga co najmniej 28 dni Twojej nauki. Etap 15
+(kolejność powtórek według ryzyka, planista z planu Nucifragi) dodałeś
+i zrealizowałem 8.12.2026; czeka na wydanie. Do wersji 1.0 pozostaje
+pilotaż według `docs/pilot.pl.md`. Wersję angielską
 planu zawiera `development-plan.md`.
 
 ---
@@ -415,9 +417,11 @@ i wynosi co najmniej jeden dzień. Dzień nauki zaczyna się o godzinie
 
 ### 7.2 Kolejka dnia
 
-1. Powtórki: karty z terminem do dziś włącznie, w kolejności terminów,
-   z opcjonalnym limitem `review_limit`; karty ponad limit przechodzą na
-   następny dzień i wynik podaje ich liczbę.
+1. Powtórki: karty z terminem do dziś włącznie, z opcjonalnym limitem
+   `review_limit`. Przy domyślnej kolejności według ryzyka (Etap 15) w dniu
+   zostają karty o najniższym dzisiejszym prawdopodobieństwie przypomnienia,
+   przy pozostałych kolejnościach karty o najwcześniejszych terminach. Karty
+   ponad limit przechodzą na następny dzień i wynik podaje ich liczbę.
 2. Nowe słowa: limit `new_per_day` dzielony według wag metodą największych
    reszt, z rotacją języka otrzymującego resztę. Kandydaci idą w kolejności
    kursu. Silnik pomija dziś hasło, którego rodzina zawiera kartę
@@ -440,7 +444,8 @@ i wynosi co najmniej jeden dzień. Dzień nauki zaczyna się o godzinie
    Liczby dopisanych kart przechowuje `registers/day.json` (Etap 10).
 8. Nowe słowo przychodzi od razu jako pytanie (`new_words: ask`) albo po
    prezentacji (`new_words: show`). Powtórki dnia idą w kolejności z planu
-   (`review_order`). Utrwalanie ma dwie oceny (Etap 10).
+   (`review_order`, domyślnie według ryzyka od Etapu 15). Utrwalanie ma dwie
+   oceny (Etap 10).
 
 ### 7.3 Zabezpieczenia zapisu ocen
 
@@ -2529,6 +2534,68 @@ Commit `9a7279d`; testy przechodzą (354 na Pythonie 3.15 i 326 na 3.10,
 --strict`. Serwer `vocabbot-server:1.0.0rc14-9a7279d` działa pod
 `https://vocabbot.run` od 21.11.2026. Program w PyPI zostaje w wersji
 `1.0.0rc14` do następnego wydania.
+
+### Etap 15. Kolejność powtórek według ryzyka
+
+Etap dodałeś 8.12.2026. Pochodzi z planu Nucifragi (repozytorium
+`nucifraga`, etap E, punkt 1: planista w silniku VocabBota). Symulacja tego
+planu na uczących się z Anki 10k sprawdziła trzy reguły planisty:
+kolejność powtórek przy ograniczonym czasie, powtórki przed każdą
+spodziewaną przerwą i liczbę nowych słów zależną od prognozy zaległości.
+Dwie ostatnie kosztowały więcej, niż dawały: powtórki przed przerwą
+zabierały 7% powtórek i dawały 2% mniej słów przy tych samych minutach,
+a wstrzymywanie nowych słów według prognozy kosztowało 0,5% słów. Zostaje
+kolejność. Reguły Etapu 5 z kolejnością według ryzyka dały w symulacji przy
+tych samych minutach i tej samej faktycznej trwałości o 0,22% więcej słów
+pamiętanych po 180 dniach, gdy harmonogram znał parametry FSRS-6 osoby
+(przedział 95%: od 0,00 do +0,43), i 0,00% przy parametrach domyślnych
+(od −0,22 do +0,22).
+
+Zakres:
+
+1. Wartość `risk` ustawienia `review_order`: powtórki dnia od najniższego
+   dzisiejszego prawdopodobieństwa przypomnienia z FSRS-6 z parametrami
+   języka karty; przy równych wartościach decyduje identyfikator karty.
+2. Przy `review_limit` w dniu zostają karty najbardziej zagrożone,
+   a powtórki dopisane ponad limit przychodzą w tej samej kolejności.
+3. `risk` jest wartością domyślną nowego planu (Twoja decyzja z 8.12.2026:
+   uczących się jest niewielu). Plan zapisany wcześniej zachowuje swoją
+   wartość, czyli `due`; zmienia ją `plan set review_order=risk` przez
+   zwykły podgląd.
+4. Teksty: etykieta w `pl.json`, opis kroku powtórek na stronie w obu
+   językach, README w obu językach, przewodniki serwera, umiejętności
+   i CHANGELOG.
+
+Kryteria akceptacji:
+
+- Lista dnia pozostaje funkcją dziennika sprzed dnia, planu, kursu
+  i rejestru dnia; test sprawdza tę samą kolejność przy dwóch wywołaniach.
+- Test sprawdza rosnące prawdopodobieństwo przypomnienia w kolejności
+  `risk` oraz to, że limit zostawia w dniu karty najbardziej zagrożone,
+  a nie najbardziej zaległe.
+- Kontrole przechodzą na Pythonie 3.15 i 3.10, podobnie `build.py skills`,
+  `validate.py`, `session_test.py --check` i `claude plugin validate
+  --strict`.
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
+
+Stan na 8.12.2026: zakres zrealizowany, czeka na wydanie. Kontrole:
+pytest 355 testów na Pythonie 3.15 oraz 327 testów i 1 pominięty na 3.10,
+`validate.py` bez błędów i ostrzeżeń, `session_test.py --check` 9 z 9 sesji,
+`claude plugin validate ./plugin --profile directory --strict` przechodzi
+(wersja 2.1.339 programu `claude`).
+
+Wnioski:
+
+1. Kolejność ma znaczenie tylko wtedy, gdy uczący się nie kończy
+   wszystkich powtórek dnia albo ma limit powtórek. Wtedy na później
+   zostają karty, którym dzień zwłoki szkodzi najmniej.
+2. Na kilku pierwszych dniach nauki kolejność według ryzyka pokrywa się
+   z kolejnością od najkrótszych odstępów (`interval`); różnią się przy
+   kartach o różnej stabilności i różnym spóźnieniu.
+3. Zakres Etapu 5 wybiera termin w dniu „z większą szansą obecności
+   i mniejszym obciążeniem”. `Scheduler.due_interval` patrzy tylko na
+   szansę obecności. Ta luka pozostaje do osobnej decyzji.
 
 ---
 

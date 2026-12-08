@@ -19,9 +19,9 @@
   today's session.
 - A learner's note (`word.note`) comes in results, `reveal` and `lookup`,
   never in `next`; keep it with the answer.
-- The order of the reviews is the plan's `review_order`: `due` (most overdue
-  first, the default), `course`, `interval` or `random`; `vocab-start`
-  changes it.
+- The order of the reviews is the plan's `review_order`: `risk` (the cards
+  most at risk of being forgotten first, the default), `due` (most overdue
+  first), `course`, `interval` or `random`; `vocab-start` changes it.
 - `nothing_to_regrade` or `same_grade`: there is no grade from today to
   change, or the grade is already the requested one.
 - A drill answer (the second and later answers on one day) leaves the due

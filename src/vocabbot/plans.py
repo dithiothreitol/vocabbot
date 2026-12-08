@@ -70,7 +70,9 @@ def describe(plan: dict[str, Any]) -> list[str]:
         ),
         assets.text(
             "plan.review_order",
-            value=assets.text(f"review_order.{plan.get('review_order', 'due')}"),
+            value=assets.text(
+                f"review_order.{plan.get('review_order', store.DEFAULT_PLAN['review_order'])}"
+            ),
         ),
         *(
             assets.text(f"plan.{key}", value=assets.text(f"{key}.{plan.get(key, default)}"))

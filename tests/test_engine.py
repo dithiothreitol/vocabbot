@@ -640,7 +640,7 @@ def test_the_drill_has_two_grades(tmp_path: Path, catalog: Catalog) -> None:
 def test_reviews_come_in_the_order_the_plan_names(tmp_path: Path, catalog: Catalog) -> None:
     day = MONDAY + timedelta(days=4)
     orders: dict[str, list[str]] = {}
-    for order in ("due", "course", "interval", "random"):
+    for order in ("risk", "due", "course", "interval", "random"):
         learner = make_learner(tmp_path / order, ["de:a1-a2"], new_per_day=8, review_order=order)
         new = compute(learner, catalog, MONDAY).new
         learn_day(learner, catalog, MONDAY, wrong={new[5], new[6]})
@@ -656,11 +656,39 @@ def test_reviews_come_in_the_order_the_plan_names(tmp_path: Path, catalog: Catal
                 for c in orders[order]
             ]
             assert intervals == sorted(intervals) and len(set(intervals)) > 1
+        if order == "risk":
+            states = [dp.before.cards[c] for c in orders[order]]
+            recall = [
+                dp.scheduler.retrievability(s.memory, (day - s.last_day).days) for s in states
+            ]
+            assert recall == sorted(recall) and len(set(recall)) > 1
     assert len(orders["due"]) >= 8
     assert all(sorted(cards) == sorted(orders["due"]) for cards in orders.values())
     place = {str(e["id"]): n for n, e in enumerate(catalog.course("de", ["a1", "a2"]))}
     assert orders["course"] == sorted(orders["course"], key=lambda c: place[c.split("#")[0]])
-    assert len({tuple(cards) for cards in orders.values()}) == 4
+    assert len({tuple(orders[o]) for o in ("due", "course", "interval", "random")}) == 4
+    # on these few days the shortest intervals are also the lowest recall, so only
+    # the order by date is told apart from the order by risk here
+    assert orders["risk"] != orders["due"]
+
+
+def test_a_review_limit_keeps_the_cards_most_at_risk(tmp_path: Path, catalog: Catalog) -> None:
+    day = MONDAY + timedelta(days=4)
+    learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=8)
+    assert learner.plan()["review_order"] == "risk"
+    new = compute(learner, catalog, MONDAY).new
+    learn_day(learner, catalog, MONDAY, wrong={new[5], new[6]})
+    learn_day(learner, catalog, MONDAY + timedelta(days=1), wrong={new[5]})
+
+    def reviews(**settings: object) -> list[str]:
+        dp = compute(learner, catalog, day, plan={**learner.plan(), **settings})
+        return [item.card for item in dp.sequence if item.phase == "review"]
+
+    every = reviews()
+    assert reviews() == every
+    assert reviews(review_limit=3) == every[:3]
+    # by date the limit keeps the most overdue cards instead, which are not these
+    assert set(reviews(review_limit=3, review_order="due")) != set(every[:3])
 
 
 # ---------------------------------------------------------------- handling a card as in SuperMemo

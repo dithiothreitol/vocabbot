@@ -4,7 +4,9 @@ The list of a day is a function of the log before that day, the plan, the
 courses and the day itself, so an interrupted session resumes in the same
 order in the terminal and in the chat:
 
-1. reviews: cards due by today, most overdue first, up to the review limit;
+1. reviews: cards due by today, up to the review limit, in the plan's
+   `review_order`: by default the cards most at risk of being forgotten
+   first, and under the limit those are the ones that stay in the day;
 2. new words: the daily limit split between languages by weight, own words
    first, then the course in order; a concept introduced in another language
    less than `sibling_gap_days` ago waits;
@@ -162,6 +164,24 @@ def staged(sequence: list[Item], stage: str | None) -> list[Item]:
     return chosen + [item for item in sequence if item.phase not in phases]
 
 
+def most_at_risk(
+    cards: list[str], book: Book, schedulers: dict[str, Scheduler], day: date
+) -> list[str]:
+    """`cards` from the lowest recall today to the highest, ties in the order of the cards.
+
+    The planner of the Nucifraga plan (its stage E) reviews in this order: when
+    a session ends before the due cards do, the cards left for later are the
+    ones a day's delay costs least.
+    """
+
+    def recall(card: str) -> float:
+        state = book.cards[card]
+        scheduler = schedulers[state.lang]
+        return scheduler.retrievability(state.memory, (day - state.last_day).days)
+
+    return sorted(cards, key=lambda card: (recall(card), card))
+
+
 def ordered_reviews(
     cards: list[str],
     order: str,
@@ -172,10 +192,14 @@ def ordered_reviews(
 ) -> list[str]:
     """The day's reviews in the order the plan asks for; `cards` come most overdue first.
 
-    "course" follows the order of the course (own words first), "interval"
-    starts with the shortest intervals, and "random" shuffles the same way
-    for the whole day, so an interrupted session resumes in the same order.
+    "risk" starts with the cards most at risk of being forgotten (the lowest
+    recall today), "course" follows the order of the course (own words
+    first), "interval" starts with the shortest intervals, and "random"
+    shuffles the same way for the whole day, so an interrupted session
+    resumes in the same order.
     """
+    if order == "risk":
+        return most_at_risk(cards, book, schedulers, day)
     if order == "course":
         place: dict[str, int] = {}
         for code in sorted({card[:2] for card in cards}):
@@ -538,6 +562,11 @@ def compute(
     due_list.sort()
     later.sort()
     due_cards = [card for _, card in due_list]
+    if plan.get("review_order", store.DEFAULT_PLAN["review_order"]) == "risk":
+        # under the review limit the cards most at risk stay in the day, and the
+        # cards a learner adds over the limit come in the same order (every due card is
+        # in a language of the plan, so `schedulers` knows it)
+        due_cards = most_at_risk(due_cards, before, schedulers, day)
     limit = plan.get("review_limit")
     if off:
         planned_reviews = 0
@@ -642,7 +671,7 @@ def compute(
     # reviews added during the day join after the planned ones, which keep their order
     planned_order = ordered_reviews(
         reviews[:planned_reviews],
-        str(plan.get("review_order", "due")),
+        str(plan.get("review_order", store.DEFAULT_PLAN["review_order"])),
         catalog,
         before,
         schedulers,

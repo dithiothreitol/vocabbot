@@ -228,7 +228,7 @@
       {
         "name": "reviews",
         "title": "Reviews",
-        "text": "A session starts with the words scheduled for the day. The most overdue cards come first."
+        "text": "A session starts with the words scheduled for the day. The cards most at risk of being forgotten come first."
       },
       {
         "name": "new",

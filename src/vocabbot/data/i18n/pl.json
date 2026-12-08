@@ -153,6 +153,7 @@
     "show": "najpierw prezentacja słowa, potem pytanie"
   },
   "review_order": {
+    "risk": "od najbardziej zagrożonych zapomnieniem",
     "due": "od najbardziej zaległych",
     "course": "w kolejności kursu",
     "interval": "od najkrótszych odstępów",
@@ -846,7 +847,7 @@
       {
         "name": "reviews",
         "title": "Powtórki",
-        "text": "Sesja zaczyna się od słów zaplanowanych na dany dzień. Karty najbardziej zaległe pojawiają się jako pierwsze."
+        "text": "Sesja zaczyna się od słów zaplanowanych na dany dzień. Karty najbardziej zagrożone zapomnieniem pojawiają się jako pierwsze."
       },
       {
         "name": "new",

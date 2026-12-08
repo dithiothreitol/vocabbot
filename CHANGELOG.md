@@ -5,6 +5,22 @@ the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
 ## Unreleased
 
+Stage 15 of the plan: the reviews of a day in the order of risk, the planner
+of the Nucifraga plan.
+
+### Changed
+
+- `review_order: risk`, the new default of a plan: the day's reviews start
+  with the cards most at risk of being forgotten (the lowest recall today),
+  and under `review_limit` those are the cards that stay in the day; the
+  reviews a learner adds over the limit come in the same order. In the
+  Nucifraga plan's simulation of Anki learners this order alone gave 0.2%
+  more words remembered after 180 days at the same minutes and the same
+  real retention when the scheduler knew the learner's own FSRS-6
+  parameters, and nothing with the default ones. A plan written before
+  keeps its `review_order` (`due` by then); `plan set review_order=risk`
+  changes it. `due` keeps the most overdue cards first.
+
 ### Fixed
 
 - The family table in a result tells a card still waiting today (`waiting`,

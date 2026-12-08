@@ -37,9 +37,12 @@ samą sesję w czacie.
   odpowiedzi dają „nie wiem”. Ocena „znałem” przy pierwszym pokazaniu
   oznacza słowo znane przed kursem. Utrwalanie ma dwie oceny: „wiem”
   zdejmuje kartę z utrwalania, każda inna odpowiedź ją tam zostawia.
-- **Kolejność powtórek.** Sesja podaje najpierw karty najbardziej zaległe.
-  Ustawienie planu `review_order` zmienia kolejność na kolejność kursu,
-  rosnące odstępy albo kolejność losową.
+- **Kolejność powtórek.** Sesja podaje najpierw karty najbardziej zagrożone
+  zapomnieniem. Gdy sesja kończy się wcześniej, na później zostają karty,
+  którym dzień zwłoki szkodzi najmniej, a limit powtórek zatrzymuje karty
+  najbardziej zagrożone. Ustawienie planu `review_order` zmienia kolejność
+  na najpierw najbardziej zaległe, kolejność kursu, rosnące odstępy albo
+  kolejność losową.
 - **Obsługa karty.** Tak jak przyciskiem „Check” w SuperMemo, uczący się
   może zamiast wpisywania napisać „pokaż”, zobaczyć odpowiedź i samemu
   ocenić przypomnienie. Wpisane słowo nadal ocenia silnik, a ustawienie

@@ -343,9 +343,10 @@ recognition cards.
 - `reveal_production`: the plan's `answer_mode` is `type`, so a production
   card is answered by typing; `reveal_not_waiting`: the card is not in
   today's session.
-- The order of the reviews is the plan's `review_order`: `due` (most overdue
-  first, the default), `course`, `interval` or `random`; a change goes
-  through `vocab_plan_change` (the topic `start`).
+- The order of the reviews is the plan's `review_order`: `risk` (the cards
+  most at risk of being forgotten first, the default), `due` (most overdue
+  first), `course`, `interval` or `random`; a change goes through
+  `vocab_plan_change` (the topic `start`).
 - An empty answer is graded "nie wiem" with the error class "brak
   odpowiedzi". The words "nie wiem" typed as an answer would be graded as a
   wrong word, so send an empty answer.

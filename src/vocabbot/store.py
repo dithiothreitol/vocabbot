@@ -75,9 +75,10 @@ DEFAULT_PLAN: dict[str, Any] = {
     "batch": 1,
     # a new word: asked at once as a question, as SuperMemo does, or shown first
     "new_words": "ask",
-    # the order of the day's reviews: most overdue first, course order, shortest
+    # the order of the day's reviews: the cards most at risk of being forgotten first
+    # (the planner of the Nucifraga plan), most overdue first, course order, shortest
     # interval first, or random
-    "review_order": "due",
+    "review_order": "risk",
     # a production card: the learner types the word (the engine grades it) or shows the
     # answer and grades the recall, as SuperMemo's "Check" does; "type" allows typing only
     "answer_mode": "self",
@@ -108,7 +109,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "diacritics": ("strict", "lenient"),
     "presence": ("on", "off"),
     "new_words": ("ask", "show"),
-    "review_order": ("due", "course", "interval", "random"),
+    "review_order": ("risk", "due", "course", "interval", "random"),
     "answer_mode": ("type", "self"),
     "sentence_translation": ("shown", "hidden"),
     "next_review": ("shown", "hidden"),

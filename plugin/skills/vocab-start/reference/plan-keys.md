@@ -23,7 +23,7 @@ and give one preview.
 | `max_languages` | 1 to 6; a fourth language needs this raised first | `max_languages=4` |
 | `batch` | 1 to 20, the cards in one message of the chat session; 1 (default) asks one card at a time, as SuperMemo does | `batch=5` |
 | `new_words` | `ask` (default): a new word comes at once as a question, as in SuperMemo, and a right first answer marks it as known before the course; `show`: the word is shown first and asked afterwards | `new_words=show` |
-| `review_order` | the order of the day's reviews: `due` (most overdue first, default), `course` (the order of the course), `interval` (shortest intervals first) or `random` | `review_order=course` |
+| `review_order` | the order of the day's reviews: `risk` (default): the cards most at risk of being forgotten first, and under `review_limit` those stay in the day; `due` (most overdue first), `course` (the order of the course), `interval` (shortest intervals first) or `random` | `review_order=due` |
 | `answer_mode` | `self` (default): the learner types the word of a production card, which the engine grades, or says "pokaż", sees the answer and grades the recall, as SuperMemo's "Check" does; `type`: typing only | `answer_mode=type` |
 | `sentence_translation` | `hidden` (default): a sentence's Polish translation comes on request, as in SuperMemo; `shown`: with the sentence | `sentence_translation=shown` |
 | `next_review` | `shown` (default): the result of an answer says when the card comes back ("wróci za 4 dni"); `hidden`: it does not | `next_review=hidden` |

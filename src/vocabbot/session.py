@@ -897,7 +897,8 @@ def add_extra(
     """More new words and more reviews for today, written to registers/day.json.
 
     More reviews are the due cards outside today's list (over the review
-    limit, or all of them on a day off), most overdue first, and then the
+    limit, or all of them on a day off), in the plan's `review_order` (by
+    default the cards most at risk first, otherwise most overdue first), and then the
     cards with the nearest later dates as reviews before their day: the next
     round of reviews after the due ones. `added` says how many cards joined.
     """
