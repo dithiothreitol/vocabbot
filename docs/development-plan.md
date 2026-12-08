@@ -43,7 +43,8 @@ accepted it with the recommendations on the same day. I carried out parts
 your approval they go together into version `1.0.0-rc.14`; part 14c needs at
 least 28 days of your learning. You added Stage 15 (the order of reviews by
 risk, the planner of the Nucifraga plan) and I carried it out on 8.12.2026;
-it waits for a release. Version 1.0 still needs the pilot described in
+it went into version `1.0.0-rc.15`, released and deployed on the same day.
+Version 1.0 still needs the pilot described in
 `docs/pilot.md`.
 
 ---
@@ -2635,11 +2636,20 @@ Acceptance criteria:
 
 Cost: none. A release and a deployment need your separate approval.
 
-Status on 8.12.2026: the scope is done and awaits a release. Checks:
-pytest 355 tests on Python 3.15 and 327 tests with 1 skipped on 3.10,
-`validate.py` without errors or warnings, `session_test.py --check` 9 of 9
-sessions, `claude plugin validate ./plugin --profile directory --strict`
-passes (version 2.1.339 of `claude`).
+Status on 8.12.2026: the scope is done. Checks: pytest 355 tests on
+Python 3.15 and 327 tests with 1 skipped on 3.10, `validate.py` without
+errors or warnings, `session_test.py --check` 9 of 9 sessions, `claude
+plugin validate ./plugin --profile directory --strict` passes (version
+2.1.339 of `claude`). Before the release I updated the libraries (`uv lock
+--upgrade`, the table in section 4) and repeated the checks with the same
+result.
+
+Release and deployment with your approval of 8.12.2026: commit `51c50ab`,
+tag `v1.0.0-rc.15`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc15` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server `vocabbot-server:1.0.0rc15-51c50ab`
+runs at `https://vocabbot.run`; following the section on version
+compatibility, I deployed it before publishing the program.
 
 Conclusions:
 

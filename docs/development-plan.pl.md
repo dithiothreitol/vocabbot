@@ -37,7 +37,8 @@ między językami) i 14b (nauka rodzinami jako ustawienie `together`)
 zrealizowałem tego samego dnia, a za Twoją zgodą wchodzą razem do wersji
 `1.0.0-rc.14`; część 14c wymaga co najmniej 28 dni Twojej nauki. Etap 15
 (kolejność powtórek według ryzyka, planista z planu Nucifragi) dodałeś
-i zrealizowałem 8.12.2026; czeka na wydanie. Do wersji 1.0 pozostaje
+i zrealizowałem 8.12.2026; wszedł do wersji `1.0.0-rc.15`, wydanej
+i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje
 pilotaż według `docs/pilot.pl.md`. Wersję angielską
 planu zawiera `development-plan.md`.
 
@@ -2579,11 +2580,20 @@ Kryteria akceptacji:
 
 Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
 
-Stan na 8.12.2026: zakres zrealizowany, czeka na wydanie. Kontrole:
-pytest 355 testów na Pythonie 3.15 oraz 327 testów i 1 pominięty na 3.10,
-`validate.py` bez błędów i ostrzeżeń, `session_test.py --check` 9 z 9 sesji,
-`claude plugin validate ./plugin --profile directory --strict` przechodzi
-(wersja 2.1.339 programu `claude`).
+Stan na 8.12.2026: zakres zrealizowany. Kontrole: pytest 355 testów na
+Pythonie 3.15 oraz 327 testów i 1 pominięty na 3.10, `validate.py` bez
+błędów i ostrzeżeń, `session_test.py --check` 9 z 9 sesji, `claude plugin
+validate ./plugin --profile directory --strict` przechodzi (wersja 2.1.339
+programu `claude`). Przed wydaniem zaktualizowałem biblioteki (`uv lock
+--upgrade`, tabela w rozdziale 4) i powtórzyłem kontrole z tym samym
+wynikiem.
+
+Wydanie i wdrożenie za Twoją zgodą z 8.12.2026: commit `51c50ab`, tag
+`v1.0.0-rc.15`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc15` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc15-51c50ab`
+działa pod `https://vocabbot.run`; zgodnie z rozdziałem o zgodności wersji
+wdrożyłem go przed publikacją programu.
 
 Wnioski:
 
