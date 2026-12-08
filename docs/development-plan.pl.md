@@ -239,29 +239,29 @@ należą do rozszerzeń po wersji 1.0.
 
 ## 4. Narzędzia i biblioteki
 
-Wersje sprawdzone 14.11.2026 w PyPI, rejestrze npm, GitHub Releases
-i endoflife.date. Plik `uv.lock` przypina dokładne wersje. Każdy etap zaczyna
-się od `uv lock --upgrade` i ponownego sprawdzenia tej tabeli.
+Wersje sprawdzone 8.12.2026 (Etap 15) w PyPI, rejestrze npm, GitHub
+Releases i endoflife.date. Plik `uv.lock` przypina dokładne wersje. Każdy
+etap zaczyna się od `uv lock --upgrade` i ponownego sprawdzenia tej tabeli.
 
 | Narzędzie lub biblioteka | Wersja | Wydanie | Rola |
 |---|---|---|---|
 | Python | 3.15.2 | seria 3.15 od 2026-10-09 | interpreter rozwojowy i CI |
-| uv | 0.13.8 | 2026-11-12 | środowisko, plik blokady, budowanie, instalacja CLI, publikacja |
-| uv-build | 0.13.8 | 2026-11-12 | backend budowania pakietu |
-| ruff | 0.17.5 | 2026-11-12 | linter i formatowanie |
+| uv | 0.13.13 | 2026-12-04 | środowisko, plik blokady, budowanie, instalacja CLI, publikacja |
+| uv-build | 0.13.13 | 2026-12-04 | backend budowania pakietu |
+| ruff | 0.17.6 | 2026-11-19 | linter i formatowanie |
 | mypy | 2.4.1 | 2026-10-28 | kontrola typów |
 | pytest | 9.2.0 | 2026-10-27 | testy |
-| fsrs (py-fsrs) | 6.3.3 | 2026-11-13 | wzorzec harmonogramu w testach |
+| fsrs (py-fsrs) | 6.3.4 | 2026-11-29 | wzorzec harmonogramu w testach |
 | rich | 15.0.0 | 2026-04-12 | wygląd sesji w terminalu do Etapu 3; od Etapu 4 zastępuje ją `term.py` |
 | wordfreq | 3.1.1 | 2023-11-21 | częstość słów w potoku kursów (ostatnie wydanie biblioteki) |
 | actions/checkout | v7.0.1 | 2026-07-20 | CI |
-| astral-sh/setup-uv | v10.3.3 | 2026-10-28 | CI |
-| actions/setup-node | v7.1.0 | 2026-10-08 | CI, `claude plugin validate` (dodane w Etapie 3) |
+| astral-sh/setup-uv | v10.4.2 | 2026-12-03 | CI |
+| actions/setup-node | v7.2.0 | 2026-12-02 | CI, `claude plugin validate` (dodane w Etapie 3) |
 | actions/upload-artifact | v7.0.2 | 2026-10-07 | przepływ wydania (dodane w Etapie 3) |
 | actions/download-artifact | v8.0.2 | 2026-10-07 | przepływ wydania (dodane w Etapie 3) |
 | pypa/gh-action-pypi-publish | v1.14.3 | 2026-10-20 | publikacja w PyPI |
-| Claude Code | 2.1.325 | npm | gospodarz, `claude plugin validate` |
-| Codex CLI | 0.169.0 | npm | gospodarz |
+| Claude Code | 2.1.337 | npm | gospodarz, `claude plugin validate` |
+| Codex CLI | 0.174.0 | npm | gospodarz |
 
 Stan Twojego komputera: Python 3.14.3, uv 0.11.18, Claude Code 2.1.323, Codex
 CLI 0.153.4. Etap 1 zaczyna się od `uv self update` oraz

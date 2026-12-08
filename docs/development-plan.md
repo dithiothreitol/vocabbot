@@ -247,29 +247,29 @@ recognition belong to the extensions after version 1.0.
 
 ## 4. Tools and libraries
 
-Versions checked on 14.11.2026 in PyPI, the npm registry, GitHub Releases and
-endoflife.date. The file `uv.lock` pins the exact versions. Every stage
-starts with `uv lock --upgrade` and a new check of this table.
+Versions checked on 8.12.2026 (Stage 15) in PyPI, the npm registry, GitHub
+Releases and endoflife.date. The file `uv.lock` pins the exact versions.
+Every stage starts with `uv lock --upgrade` and a new check of this table.
 
 | Tool or library | Version | Release | Role |
 |---|---|---|---|
 | Python | 3.15.2 | the 3.15 series since 2026-10-09 | development interpreter and CI |
-| uv | 0.13.8 | 2026-11-12 | environment, lock file, build, CLI installation, publishing |
-| uv-build | 0.13.8 | 2026-11-12 | the package build backend |
-| ruff | 0.17.5 | 2026-11-12 | linter and formatter |
+| uv | 0.13.13 | 2026-12-04 | environment, lock file, build, CLI installation, publishing |
+| uv-build | 0.13.13 | 2026-12-04 | the package build backend |
+| ruff | 0.17.6 | 2026-11-19 | linter and formatter |
 | mypy | 2.4.1 | 2026-10-28 | type checking |
 | pytest | 9.2.0 | 2026-10-27 | tests |
-| fsrs (py-fsrs) | 6.3.3 | 2026-11-13 | the reference scheduler in tests |
+| fsrs (py-fsrs) | 6.3.4 | 2026-11-29 | the reference scheduler in tests |
 | rich | 15.0.0 | 2026-04-12 | the look of the terminal session until Stage 3; `term.py` replaces it from Stage 4 |
 | wordfreq | 3.1.1 | 2023-11-21 | word frequency in the course pipeline (the library's last release) |
 | actions/checkout | v7.0.1 | 2026-07-20 | CI |
-| astral-sh/setup-uv | v10.3.3 | 2026-10-28 | CI |
-| actions/setup-node | v7.1.0 | 2026-10-08 | CI, `claude plugin validate` (added in Stage 3) |
+| astral-sh/setup-uv | v10.4.2 | 2026-12-03 | CI |
+| actions/setup-node | v7.2.0 | 2026-12-02 | CI, `claude plugin validate` (added in Stage 3) |
 | actions/upload-artifact | v7.0.2 | 2026-10-07 | the release workflow (added in Stage 3) |
 | actions/download-artifact | v8.0.2 | 2026-10-07 | the release workflow (added in Stage 3) |
 | pypa/gh-action-pypi-publish | v1.14.3 | 2026-10-20 | publishing on PyPI |
-| Claude Code | 2.1.325 | npm | host, `claude plugin validate` |
-| Codex CLI | 0.169.0 | npm | host |
+| Claude Code | 2.1.337 | npm | host, `claude plugin validate` |
+| Codex CLI | 0.174.0 | npm | host |
 
 The state of your computer: Python 3.14.3, uv 0.11.18, Claude Code 2.1.323,
 Codex CLI 0.153.4. Stage 1 starts with `uv self update` and
