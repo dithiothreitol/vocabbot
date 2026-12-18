@@ -822,6 +822,93 @@ def archive(root: Path, now: datetime) -> bytes:
     return buffer.getvalue()
 
 
+# ---------------------------------------------------------------- a log to pass on
+
+SHARE_START = date(2001, 1, 1)  # a Monday: the first learning day falls in its week
+SHARE_ROW = (
+    "ts",
+    "day",
+    "card",
+    "lang",
+    "grade",
+    "kind",
+    "replaces",
+    "auto",
+    "error",
+    "other_lang",
+    "ms",
+    "ahead",
+    "source",
+)
+SHARE_PLAN = (
+    "schema",
+    "base",
+    "languages",
+    "retention",
+    "new_per_day",
+    "directions",
+    "review_order",
+    "presence",
+)
+TS_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+OWN_ENTRY = re.compile(r"^([a-z]{2})-u[0-9a-f]{6}$")
+
+
+def share(root: Path, ident: str) -> bytes:
+    """The review log as a zip a learner can pass on (`vocabbot export --share`).
+
+    It holds no typed answer, no text or id of an own word and no date: every
+    day and time moves by the same number of days, so that the first learning
+    day falls in the first week of 2001 on its own weekday. The gaps between
+    answers and the time of day stay, so `replay` and the Nucifraga scripts read
+    it as they read the folder. Own words become numbered ids. The plan keeps
+    only what describes the learning (no time zone, no fitted parameters), and
+    notes, flags, own words, the plan's history and the decisions stay out.
+    """
+    learner = store.Learner(root)
+    rows = [row for row in learner.rows()[0] if valid_row(row)]
+    shift = timedelta(0)
+    if rows:
+        first = min(date.fromisoformat(row["day"]) for row in rows)
+        shift = SHARE_START + timedelta(days=first.weekday()) - first
+    own: dict[str, str] = {}
+
+    def moved(ts: str) -> str:
+        return (datetime.strptime(ts, TS_FORMAT) + shift).strftime(TS_FORMAT)
+
+    lines: list[str] = []
+    for row in rows:
+        out = {key: row[key] for key in SHARE_ROW if key in row}
+        out["day"] = (date.fromisoformat(row["day"]) + shift).isoformat()
+        out["ts"] = moved(row["ts"])
+        if isinstance(row.get("replaces"), str):
+            try:
+                out["replaces"] = moved(row["replaces"])
+            except ValueError:
+                continue
+        entry, direction = row["card"].split("#")
+        match = OWN_ENTRY.match(entry)
+        if match:
+            entry = own.setdefault(entry, f"{match[1]}-u{len(own) + 1:06x}")
+        out["card"] = f"{entry}#{direction}"
+        lines.append(json.dumps(out, ensure_ascii=False))
+    plan = learner.plan()
+    manifest = {"format": 1, "kind": "share", "version": __version__, "id": ident}
+    files = {
+        ARCHIVE_MANIFEST: store.dump_json(manifest),
+        store.PLAN: store.dump_json({key: plan[key] for key in SHARE_PLAN if key in plan}),
+        store.REVIEWS: "".join(line + "\n" for line in lines),
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zipped:
+        for name, text in files.items():
+            # a fixed time in the zip too: the file tells no date
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            zipped.writestr(info, text)
+    return buffer.getvalue()
+
+
 def read_archive(data: bytes) -> dict[str, str]:
     """The files of an archive, by their place in a learner's folder; anything else is refused."""
     try:
@@ -836,6 +923,13 @@ def read_archive(data: bytes) -> dict[str, str]:
             raise VocabError("bad_archive", detail=f"no {ARCHIVE_MANIFEST}")
         if len(names) != len(set(names)):
             raise VocabError("bad_archive", detail="a file appears twice")
+        try:
+            manifest = json.loads(zipped.read(ARCHIVE_MANIFEST).decode("utf-8"))
+        except (ValueError, zipfile.BadZipFile, OSError, RuntimeError):
+            raise VocabError("bad_archive", detail=f"{ARCHIVE_MANIFEST} cannot be read") from None
+        if isinstance(manifest, dict) and manifest.get("kind") == "share":
+            # a log to pass on has moved dates and no own words: it is not a record
+            raise VocabError("share_archive")
         for info in zipped.infolist():
             name = info.filename
             if info.is_dir() or name == ARCHIVE_MANIFEST:

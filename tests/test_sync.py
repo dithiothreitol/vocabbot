@@ -7,9 +7,11 @@ server packages and run on Python 3.10 as well.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import random
+import zipfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -535,6 +537,71 @@ def test_export_and_import_move_the_whole_record(
     with pytest.raises(VocabError) as bad:
         sync.import_preview(other.root, b"not a zip", installed(), moment(MONDAY, 203))
     assert bad.value.code == "bad_archive"
+
+
+def test_a_log_to_pass_on_tells_no_answer_own_word_note_or_date(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    one = make_learner(tmp_path / "one", ["de:a1"], timezone="Europe/Warsaw")
+    catalog = Catalog(COURSES, learner=one.root)
+    answered = answer_some(one, MONDAY, 4)
+    session.regrade(one, catalog, MONDAY, moment(MONDAY, 50), answered[0], "dont_know")
+    session.save_note(one, catalog, card_of("de", 1), moment(MONDAY, 99), "moja notatka")
+    now = moment(MONDAY, 120)
+    preview = words.add_preview(
+        one, Catalog(COURSES, learner=one.root), "de", "das Zebra = zebra", now
+    )
+    gate.commit(preview["token"], pending(one), now, via="token")
+    own_line = (one.root / "courses/de/own.jsonl").read_text(encoding="utf-8").splitlines()[0]
+    own_id = json.loads(own_line)["id"]
+    store.append_jsonl(
+        one.root / store.REVIEWS,
+        {
+            "ts": "2026-11-17T12:00:00.000000Z",
+            "day": "2026-11-17",
+            "card": f"{own_id}#p",
+            "lang": "de",
+            "grade": "know",
+            "kind": "learn",
+            "source": "cli",
+            "given": "Zebra",
+        },
+    )
+    data = sync.share(one.root, "0123456789abcdef")
+    assert data == sync.share(one.root, "0123456789abcdef")  # the same folder, the same file
+    with zipfile.ZipFile(io.BytesIO(data)) as zipped:
+        assert set(zipped.namelist()) == {sync.ARCHIVE_MANIFEST, store.PLAN, store.REVIEWS}
+        assert all(info.date_time == (1980, 1, 1, 0, 0, 0) for info in zipped.infolist())
+        manifest = json.loads(zipped.read(sync.ARCHIVE_MANIFEST))
+        plan = json.loads(zipped.read(store.PLAN))
+        text = zipped.read(store.REVIEWS).decode("utf-8")
+    assert manifest == {
+        "format": 1,
+        "kind": "share",
+        "version": sync.__version__,
+        "id": "0123456789abcdef",
+    }
+    assert set(plan) <= set(sync.SHARE_PLAN) and plan["languages"][0]["code"] == "de"
+    rows = [json.loads(line) for line in text.splitlines()]
+    original = store.Learner(one.root).rows()[0]
+    assert len(rows) == len(original)
+    for forbidden in ("given", "Zebra", "zebra", "moja", "2026", own_id, "Warsaw"):
+        assert forbidden not in text
+    # the first learning day, a Monday, falls on the Monday of the first week of 2001
+    assert rows[0]["day"] == "2001-01-01" and rows[-1]["day"] == "2001-01-02"
+    assert {row["card"] for row in rows if "-u" in row["card"]} == {"de-u000001#p"}
+    regrade = next(row for row in rows if row["kind"] == "regrade")
+    assert regrade["replaces"] in {row["ts"] for row in rows}
+    # an import takes no such file: it is not a record of learning
+    other = make_learner(tmp_path / "other", ["de:a1"])
+    with pytest.raises(VocabError) as refused:
+        sync.import_preview(other.root, data, installed(), moment(MONDAY, 300))
+    assert refused.value.code == "share_archive"
+    target = tmp_path / "share.zip"
+    assert cli.main(["export", str(target), "--share", "--learner", str(one.root)]) == 0
+    assert "dziennik do przekazania" in capsys.readouterr().out
+    with zipfile.ZipFile(target) as zipped:
+        assert json.loads(zipped.read(sync.ARCHIVE_MANIFEST))["kind"] == "share"
 
 
 class Busy:

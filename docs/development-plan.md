@@ -2663,6 +2663,68 @@ Conclusions:
    and the lighter load". `Scheduler.due_interval` looks only at the chance
    of presence. This gap stays for a separate decision.
 
+### Stage 16. A log to pass on
+
+You added the stage on 18.12.2026, with the decision that it starts at once
+on the `rc` versions, without waiting for version 1.0. It comes from the
+Nucifraga plan (stage B, point 3): collecting logs from learners (Nucifraga's
+stage H) needs a file a learner can pass on without the typed answers, the
+text of own words and dates. `vocabbot export` today writes the whole folder
+with them.
+
+The model's memory in the engine (a predictions file, points 4 and 5 of
+stage B) is not part of this stage. First the model is measured on your
+pilot log with Nucifraga's scripts (`scripts/vocabbot/`), from outside the
+engine. A predictions file would change the agreement of the plan between
+computers, the synchronisation and the archive, and only learners with the
+program and the model on their own computer would use it, not those on the
+server. It comes back as a separate stage if the measurement shows a gain.
+
+Scope:
+
+1. `vocabbot export --share FILE`: a zip in the layout of a learner's folder
+   with two files and a description:
+   - `log/reviews.jsonl` with every row of the log (with conflict copies)
+     without the typed answers (`given`). Dates move so that the first
+     learning day falls in the first week of 2001 on its own weekday; the
+     gaps between answers and the time of day stay. This matches the day
+     numbers of the Nucifraga plan, and `replay` and Nucifraga's scripts
+     still read the log. The ids of own words become numbers in order.
+     Regrades stay, with the moved time of the row they change.
+   - `registers/plan.json` with only the base language, the languages, the
+     target retention, the number of new words, the directions, the order
+     of reviews and presence, without the time zone and fitted parameters.
+   - The description `vocabbot-export.json` with a random id, the program's
+     version and the kind `share`.
+   Own words, notes, reports, the plan's history and the decision log stay
+   out. The program sends nothing; the learner sends the file.
+2. `import` refuses such a file, because it is not a full record of
+   learning.
+3. Texts: a message and an error in `pl.json`, the plugin's PRIVACY in both
+   languages and the CHANGELOG. README and QUICKSTART do not describe the
+   export, so they stay.
+
+Acceptance criteria:
+
+- A test: the file holds no typed answer, real date, text or id of an own
+  word, note or time zone.
+- A test: `replay` on the unpacked file gives the same scores for FSRS-6
+  and the fitted variants as on the original folder.
+- A test: the same folder gives the same log on two exports, apart from the
+  random id.
+- The checks pass on Python 3.15 and 3.10, as do `build.py skills`,
+  `validate.py`, `session_test.py --check` and `claude plugin validate
+  --strict`.
+
+Cost: none. The release and the deployment need your separate approval.
+
+Status on 18.12.2026: the scope is done (`sync.share`, `export --share`,
+the refused import, the texts). Checks: pytest 357 tests on Python 3.15
+and 329 tests with 1 skipped on 3.10, `build.py skills`, `validate.py`
+without errors or warnings, `session_test.py --check` 9 of 9 sessions,
+`claude plugin validate ./plugin --profile directory --strict` passes
+(version 2.1.352 of `claude`). The release waits for your decision.
+
 ---
 
 ## 11. Completeness check

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import random
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 from conftest import make_learner
 
-from vocabbot import optimize, plans, presence, progress, replay, session, store
+from vocabbot import optimize, plans, presence, progress, replay, session, store, sync
 from vocabbot.book import RATING, ParameterSet, fitted_replay
 from vocabbot.book import replay as replay_log
 from vocabbot.courses import Catalog
@@ -221,6 +223,21 @@ def test_compare_scores_every_variant_on_the_later_part(tmp_path: Path, catalog:
     fit = {v["name"]: v for v in short["variants"]}["fit"]
     assert not fit["available"] and fit["reviews"] < optimize.MIN_REVIEWS
     assert "groups" not in names["fsrs6"]  # without the courses' concepts
+
+
+def test_a_log_to_pass_on_scores_as_the_folder_does(tmp_path: Path, catalog: Catalog) -> None:
+    learner = make_learner(tmp_path / "one", ["de:a1", "fr:a1"])
+    rows = write_log(learner.root, catalog, 56)
+    shared = tmp_path / "shared"
+    with zipfile.ZipFile(io.BytesIO(sync.share(learner.root, "0" * 16))) as zipped:
+        zipped.extractall(shared)
+    moved = store.Learner(shared).rows()[0]
+    assert moved[0]["day"] == "2001-01-01"  # START is a Monday
+    before, after = replay.compare(rows), replay.compare(moved)
+    assert before["test_reviews"] == after["test_reviews"] > 0
+    scores = {v["name"]: v.get("scores") for v in before["variants"]}
+    assert scores == {v["name"]: v.get("scores") for v in after["variants"]}
+    assert scores["fsrs6"] is not None
 
 
 def test_compare_scores_cards_known_in_another_language_apart(

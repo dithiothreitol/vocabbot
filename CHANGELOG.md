@@ -3,6 +3,22 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 16 of the plan: a log to pass on, for the Nucifraga plan's collection
+of logs.
+
+### Added
+
+- `vocabbot export --share FILE`: the review log as a zip a learner may pass
+  on. It leaves out the typed answers, notes, reports, own words, the plan's
+  history and the decisions; own words become numbered ids, and every date
+  moves by the same number of days so that the first learning day falls in
+  the first week of 2001 on its own weekday. Its plan keeps the languages
+  and the settings of learning, without the time zone or fitted parameters.
+  `vocabbot replay` scores the file as it scores the folder, and `import`
+  refuses it, because it is not a record of learning.
+
 ## 1.0.0-rc.15 - 2026-12-08
 
 Stage 15 of the plan: the reviews of a day in the order of risk, the planner

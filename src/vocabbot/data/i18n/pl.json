@@ -73,6 +73,7 @@
     "file_exists": "Plik {file} już istnieje; opcja --force go zastąpi.",
     "bad_archive": "Plik nie jest archiwum VocabBota ({detail}).",
     "nothing_to_import": "Folder ma już wszystkie wiersze z archiwum.",
+    "share_archive": "To dziennik do przekazania (vocabbot export --share), a nie pełny zapis nauki, więc nie da się go wczytać.",
     "other_account": "Serwer zna ten program jako konto {login}, a folder należy do konta {linked}. Zaloguj się na konto {linked} (vocabbot login --again) albo odłącz folder (vocabbot logout).",
     "folder_not_empty": "Folder {folder} zawiera już dzienniki bez planu; import tworzy tylko nowy folder albo dodaje wiersze do folderu z planem.",
     "account_plan_invalid": "Plan konta nie przechodzi kontroli tej wersji programu ({detail}). Zaktualizuj program; dzienniki konta są już w folderze.",
@@ -320,6 +321,7 @@
     "sync_plan_problems": "plan po połączeniu nie przeszedł kontroli, więc obowiązuje dotychczasowy (vocabbot doctor)",
     "logged_out": "Wylogowano z {server}. Folder pozostaje na tym komputerze i działa bez konta.",
     "exported": "Zapisano archiwum {file} ({bytes} bajtów).",
+    "shared": "Zapisano dziennik do przekazania {file} ({bytes} bajtów): bez wpisanych odpowiedzi, własnych słów, notatek i dat. Program niczego nie wysyła.",
     "other_lang_near": "Tak wygląda to słowo w języku: {lang}."
   },
   "drill": {

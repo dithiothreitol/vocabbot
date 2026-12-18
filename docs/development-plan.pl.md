@@ -2607,6 +2607,67 @@ Wnioski:
    i mniejszym obciążeniem”. `Scheduler.due_interval` patrzy tylko na
    szansę obecności. Ta luka pozostaje do osobnej decyzji.
 
+### Etap 16. Dziennik do przekazania
+
+Etap dodałeś 18.12.2026, z decyzją, że rusza od razu na wersjach `rc`,
+bez czekania na wersję 1.0. Pochodzi z planu Nucifragi (etap B, punkt 3):
+zbieranie dzienników od uczących się (etap H Nucifragi) wymaga pliku,
+który uczący się może przekazać bez wpisanych odpowiedzi, treści własnych
+słów i dat. `vocabbot export` zapisuje dziś cały folder razem z nimi.
+
+Pamięć modelu w silniku (plik przewidywań, punkty 4 i 5 etapu B) nie
+wchodzi do tego etapu. Najpierw model zostanie zmierzony na Twoim
+dzienniku z pilotażu skryptami Nucifragi (`scripts/vocabbot/`), z zewnątrz
+silnika. Plik przewidywań zmieniałby zgodność planu między komputerami,
+synchronizację i archiwum, a korzystaliby z niego tylko uczący się
+z programem i modelem na własnym komputerze, nie z serwerem. Wraca jako
+osobny etap, jeśli pomiar pokaże zysk.
+
+Zakres:
+
+1. `vocabbot export --share PLIK`: zip w układzie folderu nauki z dwoma
+   plikami i opisem:
+   - `log/reviews.jsonl` ze wszystkimi wierszami dziennika (z kopiami
+     konfliktowymi) bez wpisanych odpowiedzi (`given`). Daty są
+     przesunięte tak, że pierwszy dzień nauki wypada w pierwszym tygodniu
+     2001 roku w tym samym dniu tygodnia; odstępy między odpowiedziami
+     i pora dnia zostają. To odpowiada numerom dni z planu Nucifragi,
+     a dziennik nadal czyta `replay` i skrypty Nucifragi. Identyfikatory
+     własnych słów są zamienione na kolejne numery. Poprawki ocen
+     zostają, z przesuniętym znacznikiem poprawianego wiersza.
+   - `registers/plan.json` tylko z językiem bazowym, językami, docelową
+     trwałością, liczbą nowych słów, kierunkami, kolejnością powtórek
+     i obecnością, bez strefy czasowej i dopasowanych parametrów.
+   - Opis `vocabbot-export.json` z losowym identyfikatorem, wersją
+     programu i rodzajem `share`.
+   Nie wchodzą: własne słowa, notatki, zgłoszenia, historia planu
+   i dziennik decyzji. Program niczego nie wysyła; plik wysyła uczący się.
+2. `import` odmawia przyjęcia takiego pliku, bo nie jest pełnym zapisem
+   nauki.
+3. Teksty: komunikat i błąd w `pl.json`, PRIVACY wtyczki w obu językach
+   i CHANGELOG. README i QUICKSTART nie opisują eksportu, więc zostają.
+
+Kryteria akceptacji:
+
+- Test: plik nie zawiera wpisanej odpowiedzi, prawdziwej daty, treści ani
+  identyfikatora własnego słowa, notatki ani strefy czasowej.
+- Test: `replay` na rozpakowanym pliku daje dla FSRS-6 i wariantów
+  dopasowanych te same miary co na oryginalnym folderze.
+- Test: ten sam folder daje ten sam dziennik przy dwóch eksportach, poza
+  losowym identyfikatorem.
+- Kontrole przechodzą na Pythonie 3.15 i 3.10, podobnie `build.py skills`,
+  `validate.py`, `session_test.py --check` i `claude plugin validate
+  --strict`.
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
+
+Stan na 18.12.2026: zakres zrealizowany (`sync.share`, `export --share`,
+odmowa importu, teksty). Kontrole: pytest 357 testów na Pythonie 3.15
+oraz 329 testów i 1 pominięty na 3.10, `build.py skills`, `validate.py`
+bez błędów i ostrzeżeń, `session_test.py --check` 9 z 9 sesji, `claude
+plugin validate ./plugin --profile directory --strict` przechodzi (wersja
+2.1.352 programu `claude`). Wydanie czeka na Twoją decyzję.
+
 ---
 
 ## 11. Weryfikacja kompletności

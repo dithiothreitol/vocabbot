@@ -12,6 +12,7 @@ import argparse
 import contextlib
 import json
 import os
+import secrets
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -1183,10 +1184,17 @@ def cmd_export(ctx: Context) -> dict[str, Any]:
     target = Path(ctx.args.file).expanduser()
     if target.exists() and not ctx.args.force:
         raise VocabError("file_exists", file=str(target))
-    data = sync.archive(learner.root, ctx.now)
+    if ctx.args.share:
+        data = sync.share(learner.root, secrets.token_hex(8))
+    else:
+        data = sync.archive(learner.root, ctx.now)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
-    return {"file": str(target.resolve()), "bytes": len(data)}
+    return {"file": str(target.resolve()), "bytes": len(data), "share": bool(ctx.args.share)}
+
+
+def render_export(data: dict[str, Any]) -> list[str]:
+    return [assets.text("cli.shared" if data.get("share") else "cli.exported", **data)]
 
 
 def cmd_import(ctx: Context) -> dict[str, Any]:
@@ -1540,9 +1548,14 @@ def build_parser(
 
     add("sync", cmd_sync, render_sync, "synchronise the folder with its account now")
 
-    p = add("export", cmd_export, render_simple("cli.exported"), "save the record as a zip file")
+    p = add("export", cmd_export, render_export, "save the record as a zip file")
     p.add_argument("file", help="the zip file to write")
     p.add_argument("--force", action="store_true", help="replace an existing file")
+    p.add_argument(
+        "--share",
+        action="store_true",
+        help="only the review log to pass on: no typed answers, own words, notes or dates",
+    )
 
     p = add(
         "import",

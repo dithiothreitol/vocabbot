@@ -30,6 +30,19 @@ VocabBota.
   tylko dla właściciela, a `vocabbot logout` kończy połączenie. Serwer
   przechowuje dane tak, jak opisuje jego strona prywatności (`/privacy`).
 
+## Dziennik do przekazania
+
+`vocabbot export --share PLIK` zapisuje zip, który uczący się może
+przekazać dalej, na przykład do badań nad modelami pamięci. Zawiera
+dziennik powtórek bez odpowiedzi w wpisanej postaci, z własnymi słowami
+jako kolejnymi numerami zamiast ich treści i identyfikatorów oraz z datami
+przesuniętymi tak, że pierwszy dzień nauki wypada w pierwszym tygodniu
+2001 roku w tym samym dniu tygodnia; odstępy między odpowiedziami i pora
+dnia zostają. Plan w pliku podaje języki i ustawienia nauki, bez strefy
+czasowej. Notatki, zgłoszenia, własne słowa i lista zatwierdzonych zmian
+nie wchodzą, a plik nazywa losowy identyfikator. Program niczego nie
+wysyła: o tym, czy i komu plik trafi, decyduje uczący się.
+
 ## Czego VocabBot nie zbiera
 
 VocabBot nie prosi o imię, adres ani inne dane osobowe; konto na serwerze

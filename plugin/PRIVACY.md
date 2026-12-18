@@ -29,6 +29,18 @@ on a VocabBot server.
   owner only; `vocabbot logout` ends the connection. The server keeps the
   data as its privacy page (`/privacy`) says.
 
+## A log to pass on
+
+`vocabbot export --share FILE` writes a zip the learner may pass on, for
+example to research on memory models. It holds the review log without the
+answers as typed, with own words as numbered ids instead of their text and
+id, and with every date moved so that the first learning day falls in the
+first week of 2001 on its own weekday; the gaps between answers and the
+time of day stay. Its plan holds the languages and the settings of learning,
+without the time zone. Notes, reports, own words and the list of approved
+changes stay out, and a random id names the file. The program sends nothing:
+the learner decides whether and to whom the file goes.
+
 ## What VocabBot keeps out
 
 VocabBot asks for no name, address or other personal detail; an account on a
