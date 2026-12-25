@@ -3,7 +3,7 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
-## Unreleased
+## 1.0.0-rc.16 - 2026-12-25
 
 Stage 16 of the plan: a log to pass on, for the Nucifraga plan's collection
 of logs.
