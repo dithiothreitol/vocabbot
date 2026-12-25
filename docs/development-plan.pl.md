@@ -38,7 +38,9 @@ zrealizowałem tego samego dnia, a za Twoją zgodą wchodzą razem do wersji
 `1.0.0-rc.14`; część 14c wymaga co najmniej 28 dni Twojej nauki. Etap 15
 (kolejność powtórek według ryzyka, planista z planu Nucifragi) dodałeś
 i zrealizowałem 8.12.2026; wszedł do wersji `1.0.0-rc.15`, wydanej
-i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje
+i wdrożonej tego samego dnia. Etap 16 (dziennik do przekazania),
+zrealizowany 18.12.2026, wszedł do wersji `1.0.0-rc.16`, wydanej
+i wdrożonej 25.12.2026. Do wersji 1.0 pozostaje
 pilotaż według `docs/pilot.pl.md`. Wersję angielską
 planu zawiera `development-plan.md`.
 
@@ -2666,7 +2668,16 @@ odmowa importu, teksty). Kontrole: pytest 357 testów na Pythonie 3.15
 oraz 329 testów i 1 pominięty na 3.10, `build.py skills`, `validate.py`
 bez błędów i ostrzeżeń, `session_test.py --check` 9 z 9 sesji, `claude
 plugin validate ./plugin --profile directory --strict` przechodzi (wersja
-2.1.352 programu `claude`). Wydanie czeka na Twoją decyzję.
+2.1.352 programu `claude`).
+
+Wydanie i wdrożenie za Twoją zgodą z 25.12.2026: commit `8aac951`, tag
+`v1.0.0-rc.16`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc16` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. Kontrole powtórzone przed wydaniem dały ten sam wynik, CI jest
+zielone. Serwer `vocabbot-server:1.0.0rc16-8aac951` działa pod
+`https://vocabbot.run`, wdrożony przed publikacją programu. Wydanie
+przywraca też oryginalny tekst licencji Apache 2.0 w `LICENSE`: od
+pierwszego commita miał na końcu dziesięć obcych wierszy.
 
 ---
 

@@ -44,7 +44,8 @@ your approval they go together into version `1.0.0-rc.14`; part 14c needs at
 least 28 days of your learning. You added Stage 15 (the order of reviews by
 risk, the planner of the Nucifraga plan) and I carried it out on 8.12.2026;
 it went into version `1.0.0-rc.15`, released and deployed on the same day.
-Version 1.0 still needs the pilot described in
+Stage 16 (a log to pass on), carried out on 18.12.2026, went into version
+`1.0.0-rc.16`, released and deployed on 25.12.2026. Version 1.0 still needs the pilot described in
 `docs/pilot.md`.
 
 ---
@@ -2723,7 +2724,16 @@ the refused import, the texts). Checks: pytest 357 tests on Python 3.15
 and 329 tests with 1 skipped on 3.10, `build.py skills`, `validate.py`
 without errors or warnings, `session_test.py --check` 9 of 9 sessions,
 `claude plugin validate ./plugin --profile directory --strict` passes
-(version 2.1.352 of `claude`). The release waits for your decision.
+(version 2.1.352 of `claude`).
+
+Release and deployment with your approval of 25.12.2026: commit `8aac951`,
+tag `v1.0.0-rc.16`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc16` on PyPI through trusted publishing, with checksums
+matching GitHub. The checks repeated before the release gave the same
+result, and CI is green. The server `vocabbot-server:1.0.0rc16-8aac951` runs
+at `https://vocabbot.run`, deployed before publishing the program. The
+release also restores the original text of the Apache License 2.0 in
+`LICENSE`: ten foreign lines had stood at its end since the first commit.
 
 ---
 
