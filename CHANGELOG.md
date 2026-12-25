@@ -19,6 +19,12 @@ of logs.
   `vocabbot replay` scores the file as it scores the folder, and `import`
   refuses it, because it is not a record of learning.
 
+### Fixed
+
+- `LICENSE`, also in the plugin and the packages, is the original text of the
+  Apache License 2.0 again. It had ten lines of unrelated text after its end
+  since the first commit; the licence itself was and is Apache-2.0.
+
 ## 1.0.0-rc.15 - 2026-12-08
 
 Stage 15 of the plan: the reviews of a day in the order of risk, the planner
