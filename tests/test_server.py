@@ -106,6 +106,42 @@ def test_a_new_password_ends_the_connections(tmp_path: Path) -> None:
     assert registry.find("ola") is None
 
 
+def test_a_consent_to_other_terms_does_not_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vocabbot.server import accounts
+
+    registry = Registry(tmp_path / "accounts.db")
+    ola = registry.signup("ola", PASSWORD, None, True)
+    registry.set_research(ola.id, True)
+    [(_, before)] = registry.researched()
+    monkeypatch.setattr(accounts, "RESEARCH_TERMS", "2099-01-01")
+    assert registry.researched() == [] and registry.research_since(ola.id) is None
+    registry.set_research(ola.id, True)
+    [(_, after)] = registry.researched()
+    assert after != before
+
+
+def test_the_administrator_collects_the_logs_of_those_who_agree(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from vocabbot.server.cli import main
+
+    registry = Registry(tmp_path / "accounts.db")
+    ola = registry.signup("ola", PASSWORD, None, True)
+    registry.signup("jan", PASSWORD, None, True)
+    registry.set_research(ola.id, True)
+    target = tmp_path / "research.zip"
+    assert main(["--data", str(tmp_path), "research", str(target)]) == 0
+    assert target.read_bytes()[:2] == b"PK"
+    said = capsys.readouterr()
+    assert said.out == "" and "1 learners agree, 0 logs collected" in said.err
+    assert "ola" not in said.err
+    assert main(["--data", str(tmp_path), "accounts"]) == 0
+    listed = {line.split("\t")[0]: line for line in capsys.readouterr().out.splitlines()}
+    assert "research since" in listed["ola"] and "research" not in listed["jan"]
+
+
 def test_throttle_blocks_after_repeated_failures() -> None:
     throttle = Throttle()
     for _ in range(Throttle.PER_LOGIN):

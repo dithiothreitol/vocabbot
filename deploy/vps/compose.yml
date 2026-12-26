@@ -14,9 +14,11 @@ services:
       VOCABBOT_SERVER_URL: https://${VOCABBOT_DOMAIN:?set by scripts/deploy_vps.sh}
       VOCABBOT_SERVER_TIMEZONE: ${VOCABBOT_TIMEZONE:-Europe/Warsaw}
     # the SMTP account of password recovery (VOCABBOT_SERVER_SMTP_*), readable by root only;
-    # empty when the server sends no mail
+    # empty when the server sends no mail; research.env names who asks for the consent to
+    # research (VOCABBOT_SERVER_RESEARCH), empty when nobody does
     env_file:
       - smtp.env
+      - research.env
     volumes:
       - ./data:/data
     networks:

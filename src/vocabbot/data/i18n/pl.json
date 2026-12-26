@@ -509,6 +509,21 @@
       "family_hidden": "ukryte do dzisiejszego pytania",
       "family_rule": "Regularna odpowiedniość końcówek: {endings}"
     },
+    "research": {
+      "check": "Zgadzam się na użycie mojego dziennika powtórek w badaniach nad modelami pamięci (opcjonalnie).",
+      "check_hint": "Badania prowadzi {who}. Dziennik trafia do nich bez loginu, wpisanych odpowiedzi, treści własnych słów i prawdziwych dat. Konto działa tak samo bez tej zgody, a zgodę można w każdej chwili wycofać na stronie konta.",
+      "more": "Szczegóły badań",
+      "title": "Udział w badaniach nad pamięcią",
+      "off": "Możesz zgodzić się na użycie dziennika powtórek w badaniach nad modelami pamięci, także z dotychczasowej nauki. Badania prowadzi {who}. Dziennik trafia do nich bez loginu, wpisanych odpowiedzi, treści własnych słów i prawdziwych dat. Konto działa tak samo bez tej zgody, a zgodę można w każdej chwili wycofać w tym miejscu.",
+      "on": "Twoja zgoda na użycie dziennika powtórek w badaniach nad modelami pamięci obowiązuje od {when}. Po jej wycofaniu dziennik zostanie usunięty ze zbioru badawczego w ciągu 30 dni. Wyniki i modele, które powstały wcześniej, pozostaną bez zmian.",
+      "agree": "Wyrażam zgodę",
+      "withdraw": "Wycofaj zgodę",
+      "agreed": "Zgoda na udział w badaniach została zapisana.",
+      "withdrawn": "Zgoda została wycofana. Dziennik zostanie usunięty ze zbioru badawczego w ciągu 30 dni.",
+      "privacy_heading": "Badania nad pamięcią za Twoją zgodą",
+      "privacy": "Podczas zakładania konta lub później na stronie konta możesz zgodzić się na użycie dziennika powtórek w badaniach nad modelami pamięci Nucifraga. Badania prowadzi {who}. Dziennik służy do sprawdzania prognoz tych modeli i do ich trenowania. Zawiera karty, oceny, czas i odstępy odpowiedzi oraz ustawienia planu, także z nauki przed wyrażeniem zgody. Nie zawiera loginu, wpisanych odpowiedzi, treści własnych słów ani notatek, a wszystkie daty są przesunięte. Dzienniki nie są publikowane ani przekazywane innym osobom. Publikowane mogą być wyniki badań i wytrenowane modele. Zgodę można w każdej chwili wycofać na stronie konta. Po jej wycofaniu lub po usunięciu konta dziennik zostanie usunięty ze zbioru badawczego w ciągu 30 dni, a wyniki i modele, które powstały wcześniej, pozostaną bez zmian.",
+      "privacy_use": "Dane służą Twojej nauce, a jeśli wyrazisz na to zgodę, dziennik powtórek służy także opisanym wyżej badaniom. Serwer nie sprzedaje danych i nie udostępnia ich w żadnym innym celu. Na stronie konta możesz pobrać wszystkie dane w postaci archiwum oraz usunąć konto razem z danymi."
+    },
     "web": {
       "sign_in_title": "Zaloguj się do VocabBota",
       "sign_in_lead": "Sesja nauki jest dostępna w przeglądarce komputera i telefonu. Zaloguj się tym samym kontem, którego używasz w aplikacji czatu i w programie.",

@@ -43,6 +43,11 @@ czasowej. Notatki, zgłoszenia, własne słowa i lista zatwierdzonych zmian
 nie wchodzą, a plik nazywa losowy identyfikator. Program niczego nie
 wysyła: o tym, czy i komu plik trafi, decyduje uczący się.
 
+Serwer może poprosić o zgodę na użycie takiego samego dziennika konta
+w badaniach nad modelami pamięci. Zgoda jest dobrowolna i można ją w każdej
+chwili wycofać na stronie konta, a strona prywatności serwera podaje, kto
+prowadzi badania.
+
 ## Czego VocabBot nie zbiera
 
 VocabBot nie prosi o imię, adres ani inne dane osobowe; konto na serwerze

@@ -103,7 +103,16 @@ CREATE TABLE IF NOT EXISTS resets (
 );
 """
 # columns added to tables of an earlier version, with their definitions
-COLUMNS = (("accounts", "email", "TEXT"), ("accounts", "timezone", "TEXT"))
+COLUMNS = (
+    ("accounts", "email", "TEXT"),
+    ("accounts", "timezone", "TEXT"),
+    ("accounts", "research_id", "TEXT"),
+    ("accounts", "research_at", "REAL"),
+    ("accounts", "research_terms", "TEXT"),
+)
+# the wording of the consent to research a learner agrees to (`server.research` in the
+# texts); a new date after a change of what is collected or why asks everybody again
+RESEARCH_TERMS = "2026-12-26"
 SESSION_TTL = 30 * 86400
 DEVICE_TTL = 900
 DEVICE_INTERVAL = 5
@@ -379,6 +388,48 @@ class Registry:
         with self._db() as db:
             row = db.execute("SELECT timezone FROM accounts WHERE id = ?", (account_id,)).fetchone()
         return str(row[0]) if row and row[0] else ""
+
+    # ------------------------------------------------------------ the consent to research
+
+    def set_research(self, account_id: str, agreed: bool) -> None:
+        """Keep the learner's consent to research with their log, or forget it.
+
+        A consent gets a random id, the name of the log in the collection, so the
+        collection never holds the account. A withdrawal forgets the id, and with it
+        the log leaves the next collection; a later consent gets another id.
+        """
+        with self._db() as db:
+            if agreed:
+                db.execute(
+                    "UPDATE accounts SET research_id = ?, research_at = ?, research_terms = ?"
+                    " WHERE id = ? AND research_terms IS NOT ?",
+                    (secrets.token_hex(8), time.time(), RESEARCH_TERMS, account_id, RESEARCH_TERMS),
+                )
+            else:
+                db.execute(
+                    "UPDATE accounts SET research_id = NULL, research_at = NULL,"
+                    " research_terms = NULL WHERE id = ?",
+                    (account_id,),
+                )
+
+    def research_since(self, account_id: str) -> float | None:
+        """When the learner agreed to the present terms; None without a consent."""
+        with self._db() as db:
+            row = db.execute(
+                "SELECT research_at FROM accounts WHERE id = ? AND research_terms = ?",
+                (account_id, RESEARCH_TERMS),
+            ).fetchone()
+        return float(row[0]) if row else None
+
+    def researched(self) -> list[tuple[str, str]]:
+        """The accounts that agree now, each with its research id, in the order of the ids."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT id, research_id FROM accounts WHERE research_terms = ?"
+                " ORDER BY research_id",
+                (RESEARCH_TERMS,),
+            )
+            return [(str(row[0]), str(row[1])) for row in rows.fetchall()]
 
     def touch(self, account_id: str, now: float) -> None:
         with self._db() as db:

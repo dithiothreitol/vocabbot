@@ -41,6 +41,9 @@ class Settings:
     redirect_hosts: tuple[str, ...] = REDIRECT_HOSTS
     open_signup: bool = False  # True: an account needs no invitation
     mail: Mail = Mail()
+    # who does research with the logs and how to reach them, as the learner reads it;
+    # empty: the server asks nobody for a consent to research
+    research: str = ""
 
     def __post_init__(self) -> None:
         parts = urlsplit(self.url)

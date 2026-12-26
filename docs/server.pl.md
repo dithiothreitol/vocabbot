@@ -125,8 +125,9 @@ vocabbot-server --data /var/lib/vocabbot serve --url https://<domena>
 
 Każda opcja ma swoją zmienną środowiskową: `VOCABBOT_SERVER_URL`,
 `VOCABBOT_SERVER_DATA`, `VOCABBOT_SERVER_TIMEZONE`,
-`VOCABBOT_SERVER_OPEN_SIGNUP` oraz `VOCABBOT_SERVER_PROXIES` (serwery
-pośredniczące, którym serwer ufa w nagłówku `X-Forwarded-For`).
+`VOCABBOT_SERVER_OPEN_SIGNUP`, `VOCABBOT_SERVER_RESEARCH` (zob.
+[Zgoda na badania](#zgoda-na-badania)) oraz `VOCABBOT_SERVER_PROXIES`
+(serwery pośredniczące, którym serwer ufa w nagłówku `X-Forwarded-For`).
 
 ## Konta
 
@@ -139,9 +140,43 @@ programem (w Dockerze po `docker compose -f deploy/compose.yaml exec vocabbot`):
 | `vocabbot-server accounts` | konta z ostatnią aktywnością oraz zaproszenia |
 | `vocabbot-server password <login>` | nowe hasło ze standardowego wejścia; połączenia konta wygasają |
 | `vocabbot-server delete <login> --yes` | usunięcie konta razem z planem, dziennikiem i własnymi słowami |
+| `vocabbot-server research <plik>` | dzienniki osób, które zgadzają się obecnie na badania, w jednym archiwum zip (`-` zapisuje je na standardowe wyjście) |
 
 Opcja `--open-signup` (albo `VOCABBOT_OPEN_SIGNUP=1` w `deploy/.env`)
 pozwala zakładać konta bez zaproszenia.
+
+## Zgoda na badania
+
+Serwer może prosić uczących się o zgodę na użycie dzienników powtórek
+w badaniach nad modelami pamięci. Nie prosi o nią, dopóki administrator nie
+poda, kto prowadzi badania i jak się z nim skontaktować, ponieważ uczący się
+czyta to przed podjęciem decyzji: `--research "Ola Nowak, ola@example.org"`,
+`VOCABBOT_SERVER_RESEARCH`, `VOCABBOT_RESEARCH` w `deploy/.env` albo
+`RESEARCH` dla `scripts/deploy_vps.sh`.
+
+- Oba formularze zakładania konta (w przeglądarce i z aplikacji czatu)
+  pokazują wtedy osobne pole, które nigdy nie jest zaznaczone z góry. Konto
+  powstaje także bez tej zgody i nic w VocabBocie od niej nie zależy.
+- Na stronie konta można wyrazić zgodę później oraz wycofać ją jednym
+  przyciskiem, bez podawania hasła. Strona prywatności opisuje badania.
+- Baza przechowuje czas wyrażenia zgody, wersję jej treści (`RESEARCH_TERMS`
+  w `server/accounts.py`) i losowy identyfikator. Nowa wersja wyłącza
+  wcześniejsze zgody do czasu, aż uczący się zgodzą się ponownie, dlatego
+  należy ją podnieść, gdy teksty zmieniają zakres lub cel zbierania danych.
+- `vocabbot-server research <plik>` zbiera dzienniki kont, które w tej
+  chwili wyrażają zgodę, każdy w folderze nazwanym losowym identyfikatorem
+  i w postaci `vocabbot export --share`: bez wpisanych odpowiedzi, własnych
+  słów, notatek i prawdziwych dat. Wypisuje identyfikatory z liczbą
+  odpowiedzi i dni nauki, nigdy loginy.
+
+Teksty obiecują, że dziennik zniknie ze zbioru w ciągu 30 dni od wycofania
+zgody lub usunięcia konta. Aby dotrzymać tej obietnicy, zbieraj dzienniki
+ponownie co najmniej tak często, zastępuj nowym plikiem poprzedni i usuwaj
+to, co zostało z niego rozpakowane:
+
+```
+ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > research.zip
+```
 
 ## Strona sesji, strona konta i foldery
 
@@ -161,7 +196,8 @@ pozwala zakładać konta bez zaproszenia.
   z datą ostatniego użycia i odłącza każde z nich, pobiera dane jako
   archiwum zip w postaci folderu nauki, przechowuje opcjonalny adres e-mail
   do odzyskania hasła (wyłącznie jako skrót scrypt) i usuwa konto po
-  podaniu hasła.
+  podaniu hasła. Na serwerze, który prosi o zgodę na badania, pozwala ją
+  także wyrazić i wycofać.
 - **Foldery nauki.** `vocabbot login` loguje program na serwerze (przez
   przeglądarkę albo kodem potwierdzonym na `/device`) i łączy folder
   z kontem. `/sync` przyjmuje wiersze, których konto nie ma, i oddaje te,
@@ -221,7 +257,8 @@ Serwer przechowuje login, skrót hasła, plan, dziennik odpowiedzi, własne
 słowa, notatki, zgłoszenia błędów w kursie, strefę czasową konta oraz listę
 połączonych aplikacji i komputerów z datą ostatniego użycia. Adres e-mail
 jest opcjonalny i trafia na serwer wyłącznie jako skrót. Serwer nie
-potrzebuje imienia.
+potrzebuje imienia. Serwer, który prosi o zgodę na badania, przechowuje także
+czas wyrażenia zgody i wersję jej treści.
 Aplikacja czatu przetwarza rozmowę według własnych zasad i przekazuje
 serwerowi wyłącznie wywołania narzędzi VocabBota. Strona `/privacy` podaje
 uczącemu się te same informacje po polsku i po angielsku.

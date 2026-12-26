@@ -122,8 +122,10 @@ vocabbot-server --data /var/lib/vocabbot serve --url https://<domain>
 
 Every option has an environment variable: `VOCABBOT_SERVER_URL`,
 `VOCABBOT_SERVER_DATA`, `VOCABBOT_SERVER_TIMEZONE`,
-`VOCABBOT_SERVER_OPEN_SIGNUP` and `VOCABBOT_SERVER_PROXIES` (the proxies whose
-`X-Forwarded-For` the server trusts).
+`VOCABBOT_SERVER_OPEN_SIGNUP`, `VOCABBOT_SERVER_RESEARCH` (see
+[The consent to research](#the-consent-to-research)) and
+`VOCABBOT_SERVER_PROXIES` (the proxies whose `X-Forwarded-For` the server
+trusts).
 
 ## Accounts
 
@@ -137,9 +139,43 @@ accounts with the same program (in Docker, after
 | `vocabbot-server accounts` | the accounts with their last activity, and the invitations |
 | `vocabbot-server password <login>` | a new password from standard input; the account's connections end |
 | `vocabbot-server delete <login> --yes` | removes the account with its plan, log and own words |
+| `vocabbot-server research <file>` | the logs of the learners who agree to research now, as one zip (`-` writes it to standard output) |
 
 `--open-signup` (or `VOCABBOT_OPEN_SIGNUP=1` in `deploy/.env`) lets anyone
 open an account without an invitation.
+
+## The consent to research
+
+A server can ask its learners for a consent to research on memory models with
+their review logs. It asks nobody until the administrator names who does the
+research and how to reach them, because the learner reads both before the
+decision: `--research "Ola Nowak, ola@example.org"`,
+`VOCABBOT_SERVER_RESEARCH`, `VOCABBOT_RESEARCH` in `deploy/.env`, or
+`RESEARCH` for `scripts/deploy_vps.sh`.
+
+- Both sign-up forms (the browser's and the chat application's) then show a
+  separate box, never ticked beforehand. An account opens without it as well,
+  and nothing in VocabBot depends on it.
+- The account page gives the consent later and withdraws it with one button,
+  without the password. The privacy page describes the research.
+- The database keeps the time of the consent, the version of its wording
+  (`RESEARCH_TERMS` in `server/accounts.py`) and a random id. A new version
+  ends the earlier consents until the learners agree again, so raise it when
+  the texts change what is collected or why.
+- `vocabbot-server research <file>` collects the logs of the accounts that
+  agree at that moment, each in a folder named by the random id and in the
+  form of `vocabbot export --share`: without typed answers, own words, notes
+  and true dates. It lists the ids with the numbers of answers and learning
+  days, and never a login.
+
+The texts promise that a log leaves the collection within 30 days after its
+learner withdraws the consent or deletes the account. To keep the promise,
+collect again at least that often, put the new file in place of the earlier
+one and delete what was unpacked from it:
+
+```
+ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > research.zip
+```
 
 ## The session page, the account page and folders
 
@@ -159,7 +195,8 @@ open an account without an invitation.
   computers with their last use and disconnects any of them, gives the data
   as a zip in the form of a learning folder, keeps an optional e-mail address
   for password recovery (only as a scrypt hash) and removes the account after
-  the password.
+  the password. On a server that asks for the consent to research it also
+  gives and withdraws the consent.
 - **Learning folders.** `vocabbot login` signs the program in (through the
   browser, or with a code confirmed on `/device`) and links a folder to the
   account. `/sync` takes the lines the account lacks and returns the ones
@@ -219,7 +256,8 @@ The server keeps the login, the password hash, the plan, the log of answers,
 own words, notes, reports of mistakes in the course, the account's time zone
 and the list of connected applications and computers with their last use.
 The e-mail address is optional and reaches the server only as a hash. The
-server needs no name. The chat application processes the conversation under its own
+server needs no name. A server that asks for the consent to research also
+keeps when an account agreed and to which wording. The chat application processes the conversation under its own
 terms and sends the server only the calls of VocabBot's tools. The page
 `/privacy` tells the learner the same in Polish and English.
 

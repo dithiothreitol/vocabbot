@@ -315,11 +315,21 @@ class SignIn:
         error: str | None = None,
         login: str = "",
         tab: str = "login",
+        agreed: bool = False,
     ) -> HTMLResponse:
         app, host = self._client(client_id)
         loc = loc.at(f"/login?request={quote(request_id)}")
         page = pages.sign_in(
-            loc, request_id, app, host, self.settings.open_signup, error, login, tab
+            loc,
+            request_id,
+            app,
+            host,
+            self.settings.open_signup,
+            error,
+            login,
+            tab,
+            research=self.settings.research,
+            agreed=agreed,
         )
         status = 429 if error == "throttled" else 400 if error else 200
         return pages.respond(loc, page, status)
@@ -342,13 +352,16 @@ class SignIn:
         password = str(form.get("password") or "")
         address = request.client.host if request.client else "unknown"
         tab = "signup" if form.get("action") == "signup" else "login"
+        agreed = bool(self.settings.research) and form.get("research") == "yes"
         if self.throttle.blocked(address, login):
-            return self._form(loc, request_id, client_id, "throttled", login, tab)
+            return self._form(loc, request_id, client_id, "throttled", login, tab, agreed)
         account: Account | None
         zone = browser_zone(form.get("tz"))
         if tab == "signup":
             if password != str(form.get("password2") or ""):
-                return self._form(loc, request_id, client_id, "password_mismatch", login, tab)
+                return self._form(
+                    loc, request_id, client_id, "password_mismatch", login, tab, agreed
+                )
             invite = str(form.get("invite") or "")
             try:
                 account = await anyio.to_thread.run_sync(
@@ -357,8 +370,10 @@ class SignIn:
             except SignupError as exc:
                 if exc.code == "bad_invite":
                     self.throttle.fail(address, login)
-                return self._form(loc, request_id, client_id, exc.code, login, tab)
+                return self._form(loc, request_id, client_id, exc.code, login, tab, agreed)
             self.registry.set_timezone(account.id, zone)
+            if agreed:
+                self.registry.set_research(account.id, True)
         else:
             account = await anyio.to_thread.run_sync(self.registry.verify, login, password)
             if account is None:

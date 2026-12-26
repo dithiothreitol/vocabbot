@@ -779,7 +779,31 @@ def _login_fields(loc: Locale, login: str, focus: bool) -> str:
     )
 
 
-def _signup_fields(loc: Locale, login: str, focus: bool, *, email: bool, invite: bool) -> str:
+def _consent(loc: Locale, who: str, agreed: bool) -> str:
+    """The consent to research with the log: a box of its own, never ticked beforehand."""
+    checked = " checked" if agreed else ""
+    hint = (
+        f'{loc.t("research.check_hint", who=who)} <a class="link" href="/privacy#research"'
+        f' target="_blank" rel="noopener">{loc.t("research.more")}</a>'
+    )
+    return (
+        '<div class="check"><input type="checkbox" id="research" name="research" value="yes"'
+        f' aria-describedby="research-hint"{checked}>'
+        f'<label for="research">{loc.t("research.check")}</label>'
+        f'<p class="hint" id="research-hint">{hint}</p></div>'
+    )
+
+
+def _signup_fields(
+    loc: Locale,
+    login: str,
+    focus: bool,
+    *,
+    email: bool,
+    invite: bool,
+    research: str,
+    agreed: bool,
+) -> str:
     fields = (
         _field(
             "login",
@@ -826,6 +850,8 @@ def _signup_fields(loc: Locale, login: str, focus: bool, *, email: bool, invite:
             extra='autocomplete="off" autocapitalize="characters" spellcheck="false"'
             ' placeholder="ABCD-EFGH-JKMN" maxlength="20"',
         )
+    if research:
+        fields += _consent(loc, research, agreed)
     return fields
 
 
@@ -847,6 +873,9 @@ def sign_in(
     error: str | None = None,
     login: str = "",
     tab: str = "login",
+    *,
+    research: str = "",
+    agreed: bool = False,
 ) -> str:
     """The sign-in that connects a chat application (OAuth)."""
     hidden = _hidden("request", request_id) + '<input type="hidden" name="tz" value="">'
@@ -868,6 +897,8 @@ def sign_in(
             tab == "signup",
             email=False,
             invite=not open_signup,
+            research=research,
+            agreed=agreed,
         )
         + f'<button class="btn primary block" type="submit">{loc.t("signup_button")}</button>'
         "</form>"
@@ -889,6 +920,9 @@ def web_sign_in(
     error: str | None = None,
     login: str = "",
     tab: str = "login",
+    *,
+    research: str = "",
+    agreed: bool = False,
 ) -> str:
     """The sign-in of the session page and the account page: a browser session of 30 days."""
     hidden = _hidden("next", target) + '<input type="hidden" name="tz" value="">'
@@ -914,6 +948,8 @@ def web_sign_in(
             tab == "signup",
             email=mail_ready,
             invite=not open_signup,
+            research=research,
+            agreed=agreed,
         )
         + f'<button class="btn primary block" type="submit">{loc.t("web.signup_button")}</button>'
         "</form>"
@@ -1101,10 +1137,12 @@ def account(
     mail_ready: bool,
     grants: list[Any],
     can_export: bool,
+    research: str = "",
+    research_since: float | None = None,
     message: str | None = None,
     error: str | None = None,
 ) -> str:
-    """The account page: the connections, the e-mail for recovery, the data, the removal."""
+    """The account page: connections, the recovery e-mail, the data, research, the removal."""
     token = _hidden("csrf", csrf)
     if grants:
         rows = "".join(
@@ -1178,6 +1216,24 @@ def account(
         )
     else:
         cards += _set(loc.t("web.data_title"), loc.t("web.export_none"))
+    if research or research_since is not None:
+        # a learner who agreed can withdraw even after the server stopped asking
+        if research_since is not None:
+            desc = loc.t("research.on", when=when(research_since, loc.lang))
+            button, look = "withdraw", "secondary"
+        else:
+            desc = loc.t("research.off", who=research)
+            button, look = "agree", "primary"
+        cards += _set(
+            loc.t("research.title"),
+            desc,
+            foot=f'<a class="link" href="/privacy#research">{loc.t("research.more")}</a>'
+            if research
+            else "",
+            actions=f'<button class="btn {look} sm" type="submit">'
+            f"{loc.t(f'research.{button}')}</button>",
+            form=token + _hidden("action", f"research_{button}"),
+        )
     cards += _set(
         loc.t("web.delete_title"),
         loc.t("web.delete_lead"),
@@ -1696,13 +1752,20 @@ def home(loc: Locale, resource: str) -> str:
     )
 
 
-def privacy(loc: Locale) -> str:
+def privacy(loc: Locale, research: str = "") -> str:
+    """What the server keeps; `research` names who does research with the consent for it."""
     headings = items(loc.lang, "privacy_headings")
     texts = items(loc.lang, "privacy")
+    parts = [("", str(h), str(t)) for h, t in zip(headings, texts, strict=True)]
+    if research:
+        # the last section says what the data serves, which the consent changes
+        text = loc.say("research.privacy", who=research)
+        section = (' id="research"', loc.say("research.privacy_heading"), text)
+        parts[-1:] = [section, ("", parts[-1][1], loc.say("research.privacy_use"))]
     sections = "".join(
-        f'<section class="doc-sec"><span class="num">{number:02d}</span><div>'
-        f"<h2>{escape(str(heading))}</h2><p>{escape(str(text))}</p></div></section>"
-        for number, (heading, text) in enumerate(zip(headings, texts, strict=True), start=1)
+        f'<section class="doc-sec"{anchor}><span class="num">{number:02d}</span><div>'
+        f"<h2>{escape(heading)}</h2><p>{escape(text)}</p></div></section>"
+        for number, (anchor, heading, text) in enumerate(parts, start=1)
     )
     head = (
         f'<div class="doc-head"><span class="eyebrow">{_icon("shield")}VocabBot</span>'

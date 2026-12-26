@@ -13,6 +13,10 @@
 # SMTP_PASSWORD in the environment or in the repository's .env, never from a command line.
 # Without SMTP_HOST the server keeps the SMTP settings it has.
 #
+# RESEARCH="Ola Nowak, ola@example.org" asks learners for a consent to research with their
+# review logs and names who does it. RESEARCH= (empty) stops asking; without it the server
+# keeps what it has.
+#
 # The image is built here and sent over SSH (`docker save | ssh docker load`), so the
 # server holds no code. Its tag is the version and the commit, with `-dirty` for
 # uncommitted changes. The domain's A record must point at the server before Caddy can
@@ -47,6 +51,14 @@ for host in ${REDIRECT_FROM:-}; do
 done
 ssh "$VPS" 'mkdir -p /opt/vocabbot'
 scp -q deploy/vps/compose.yml deploy/vps/backup.sh "$work/vocabbot.caddy" "$VPS:/opt/vocabbot/"
+# docker compose fills in $NAME in an env file, except inside single quotes; a value
+# with a single quote of its own goes unquoted with every $ doubled instead
+envline() {
+  case "$2" in
+    *\'*) printf '%s=%s\n' "$1" "${2//\$/\$\$}" ;;
+    *) printf "%s='%s'\n" "$1" "$2" ;;
+  esac
+}
 if [ -n "${SMTP_HOST:-}" ]; then
   password=${SMTP_PASSWORD:-}
   if [ -z "$password" ] && [ -f .env ]; then
@@ -56,14 +68,6 @@ if [ -n "${SMTP_HOST:-}" ]; then
     esac
   fi
   : "${password:?SMTP_PASSWORD is not set and .env has none}"
-  # docker compose fills in $NAME in an env file, except inside single quotes; a value
-  # with a single quote of its own goes unquoted with every $ doubled instead
-  envline() {
-    case "$2" in
-      *\'*) printf '%s=%s\n' "$1" "${2//\$/\$\$}" ;;
-      *) printf "%s='%s'\n" "$1" "$2" ;;
-    esac
-  }
   (
     umask 077
     {
@@ -78,6 +82,11 @@ if [ -n "${SMTP_HOST:-}" ]; then
   scp -q "$work/smtp.env" "$VPS:/opt/vocabbot/smtp.env"
   ssh "$VPS" 'chmod 600 /opt/vocabbot/smtp.env'
   echo "SMTP: $SMTP_USER at $SMTP_HOST:${SMTP_PORT:-465} (${SMTP_SECURITY:-ssl})"
+fi
+if [ -n "${RESEARCH+set}" ]; then
+  envline VOCABBOT_SERVER_RESEARCH "$RESEARCH" > "$work/research.env"
+  scp -q "$work/research.env" "$VPS:/opt/vocabbot/research.env"
+  echo "research: ${RESEARCH:-nobody asks}"
 fi
 
 ssh "$VPS" "VOCABBOT_IMAGE='$image' VOCABBOT_DOMAIN='$DOMAIN' VOCABBOT_PROXY_NETWORK='$PROXY_NETWORK' CADDY='$CADDY' CADDY_SITES='$CADDY_SITES' bash -s" < deploy/vps/remote.sh

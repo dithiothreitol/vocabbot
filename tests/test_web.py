@@ -62,13 +62,14 @@ class Served:
 def serve(tmp_path: Path) -> Iterator[Callable[..., Served]]:
     running: list[tuple[uvicorn.Server, threading.Thread]] = []
 
-    def start(name: str = "server", mail: Mail | None = None) -> Served:
+    def start(name: str = "server", mail: Mail | None = None, research: str = "") -> Served:
         port = _free_port()
         settings = Settings(
             url=f"http://127.0.0.1:{port}",
             data=tmp_path / name,
             timezone="UTC",
             mail=mail or Mail(host="smtp.test", sender="vocabbot@test"),
+            research=research,
         )
         app = build(settings)
         server = uvicorn.Server(
@@ -363,6 +364,103 @@ def test_the_account_page_lists_unlinks_exports_and_deletes(
     assert served.registry.find("ola") is None
     assert not (served.settings.learners / owner.id).exists()
     assert web.get("/api/today").status_code == 401
+
+
+RESEARCHER = "Jan Testowy <jan@example.org>"
+
+
+def test_a_learner_agrees_to_research_at_sign_up_and_withdraws(
+    serve: Callable[..., Served], tmp_path: Path
+) -> None:
+    from vocabbot.server.research import collect
+
+    served = serve(research=RESEARCHER)
+    registry, learners = served.registry, served.settings.learners
+    with httpx2.Client(base_url=served.url, follow_redirects=False, timeout=30) as web:
+        page = web.get("/app/login").text
+        # the box is separate, names who does the research and is never ticked beforehand
+        box = re.search(r'<input type="checkbox"[^>]*name="research"[^>]*>', page)
+        assert box and "checked" not in box[0] and "required" not in box[0]
+        assert html.escape(RESEARCHER) in page
+        form = {"login": "ola", "password": PASSWORD, "action": "signup", "research": "yes"}
+        refused = web.post("/app/login", data={**form, "password2": "other"})
+        kept = re.search(r'<input type="checkbox"[^>]*name="research"[^>]*>', refused.text)
+        assert refused.status_code == 400 and kept and "checked" in kept[0]
+        invite = registry.create_invite()
+        done = web.post("/app/login", data={**form, "password2": PASSWORD, "invite": invite})
+        assert done.status_code == 303
+        token = csrf(web)
+        owner = registry.find("ola")
+        assert owner is not None and registry.research_since(owner.id) is not None
+        # without a plan there is nothing to collect yet
+        data, logs = collect(learners, registry.researched())
+        assert zipfile.ZipFile(io.BytesIO(data)).namelist() == [] and logs[0].answers == 0
+        preview = api(web, token, "setup", {"languages": ["de:a1"], "new_per_day": 3})
+        api(web, token, "commit", {"token": preview["token"]})
+        for _ in range(2):
+            item = api(web, token, "next")["items"][0]
+            api(web, token, "answer", {"card": item["card"], "answer": "tajna odpowiedz"})
+        other = browser(served, "jan")  # an account opened without the consent
+        jan = registry.find("jan")
+        assert jan is not None and registry.research_since(jan.id) is None
+        other_token = csrf(other)
+        preview = api(other, other_token, "setup", {"languages": ["de:a1"], "new_per_day": 3})
+        api(other, other_token, "commit", {"token": preview["token"]})
+        item = api(other, other_token, "next")["items"][0]
+        api(other, other_token, "answer", {"card": item["card"], "answer": "x"})
+        [(account_id, ident)] = registry.researched()
+        assert account_id == owner.id and ident not in (owner.id, "ola")
+        data, logs = collect(learners, registry.researched())
+        assert [(log.ident, log.answers, log.days) for log in logs] == [(ident, 2, 1)]
+        zipped = zipfile.ZipFile(io.BytesIO(data))
+        assert {name.split("/")[0] for name in zipped.namelist()} == {ident}
+        text = "".join(zipped.read(name).decode() for name in zipped.namelist())
+        for secret in ("ola", owner.id, "tajna", time.strftime("%Y-%m-%d"), "Europe/Warsaw"):
+            assert secret not in text
+        # the unpacked folder reads as a learner's folder
+        zipped.extractall(tmp_path / "research")
+        assert len(store.Learner(tmp_path / "research" / ident).rows()[0]) == 2
+        # the withdrawal is one button without a password, and it needs the form token
+        withdraw = {"action": "research_withdraw"}
+        assert web.post("/account", data=withdraw).status_code == 400
+        assert registry.researched()
+        gone = web.post("/account", data={**withdraw, "csrf": token})
+        assert gone.status_code == 200 and "Zgoda została wycofana" in gone.text
+        assert registry.researched() == [] and registry.research_since(owner.id) is None
+        assert ident.encode() not in b"".join(collect(learners, registry.researched())[0:1])
+        # a later consent on the account page gets another id, and a second click keeps it
+        agree = {"action": "research_agree", "csrf": token}
+        assert "Zgoda na udział w badaniach" in web.post("/account", data=agree).text
+        [(_, second)] = registry.researched()
+        web.post("/account", data=agree)
+        assert second != ident and registry.researched() == [(owner.id, second)]
+        web.post("/account", data={"action": "delete", "password": PASSWORD, "csrf": token})
+        assert registry.researched() == []
+    for lang, words in (("pl", "za Twoją zgodą"), ("en", "with your consent")):
+        page = httpx2.get(f"{served.url}/privacy", params={"lang": lang}).text
+        assert 'id="research"' in page and words in page and html.escape(RESEARCHER) in page
+        assert "wyłącznie Twojej nauce" not in page and "only for your learning" not in page
+
+
+def test_a_server_without_research_asks_for_no_consent(serve: Callable[..., Served]) -> None:
+    served = serve()
+    web = browser(served, "ola")
+    owner = served.registry.find("ola")
+    assert owner is not None
+    token = csrf(web)
+    for path in ("/account", "/privacy"):
+        assert "research" not in web.get(path).text
+    with httpx2.Client(base_url=served.url, timeout=30) as stranger:
+        assert "research" not in stranger.get("/app/login").text
+        assert "wyłącznie Twojej nauce" in stranger.get("/privacy").text
+    # neither form can record a consent nobody was asked for
+    web.post("/account", data={"action": "research_agree", "csrf": token})
+    assert served.registry.research_since(owner.id) is None
+    # a learner who agreed before the server stopped asking can still withdraw
+    served.registry.set_research(owner.id, True)
+    assert "research_withdraw" in web.get("/account").text
+    web.post("/account", data={"action": "research_withdraw", "csrf": token})
+    assert served.registry.research_since(owner.id) is None
 
 
 def test_password_recovery_by_an_optional_email(serve: Callable[..., Served]) -> None:
@@ -839,7 +937,7 @@ def test_the_recovery_message_speaks_the_language_of_the_page(
 
 
 def test_the_sign_in_of_a_chat_application_speaks_english(serve: Callable[..., Served]) -> None:
-    served = serve()
+    served = serve(research=RESEARCHER)
     redirect = "http://localhost:3030/callback"
     with httpx2.Client(base_url=served.url, follow_redirects=False, timeout=30) as web:
         client = web.post(
@@ -867,5 +965,15 @@ def test_the_sign_in_of_a_chat_application_speaks_english(serve: Callable[..., S
         )
         assert wrong.status_code == 400 and "Incorrect username or password" in wrong.text
         assert f'href="/login?request={request_id}&amp;lang=pl"' in wrong.text
+        # an account opened from the chat application can agree to research there too
+        form = {"request": request_id, "action": "signup", "login": "ola", "password": PASSWORD}
+        form.update(password2=PASSWORD, invite=served.registry.create_invite(), research="yes")
+        unsure = web.post("/login", data={**form, "password2": "other"})
+        assert (
+            unsure.status_code == 400 and 'aria-describedby="research-hint" checked' in unsure.text
+        )
+        assert web.post("/login", data=form).status_code == 303
+        ola = served.registry.find("ola")
+        assert ola is not None and served.registry.research_since(ola.id) is not None
         assert "Link has expired" not in web.get("/login", params={"request": "nothing"}).text
         assert "The link has expired" in web.get("/login", params={"request": "nothing"}).text

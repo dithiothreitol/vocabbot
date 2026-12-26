@@ -184,25 +184,40 @@ class Web:
     async def sign_in(self, request: Request) -> Response:
         mail_ready = self.settings.mail.ready
         open_signup = self.settings.open_signup
+        research = self.settings.research
         loc = self._loc(request)
         if request.method == "GET":
             target = self._next(request.query_params.get("next"))
             if self.account_of(request) is not None:
                 return RedirectResponse(target, status_code=303)
-            return pages.respond(loc, pages.web_sign_in(loc, target, open_signup, mail_ready))
+            page = pages.web_sign_in(loc, target, open_signup, mail_ready, research=research)
+            return pages.respond(loc, page)
         if not self.origin_ok(request):
-            page = pages.web_sign_in(loc, "/app/", open_signup, mail_ready, "origin")
+            page = pages.web_sign_in(
+                loc, "/app/", open_signup, mail_ready, "origin", research=research
+            )
             return pages.respond(loc, page, 403)
         form = await request.form()
         target = self._next(form.get("next"))
         login = str(form.get("login") or "")[:100]
         password = str(form.get("password") or "")
         tab = "signup" if form.get("action") == "signup" else "login"
+        agreed = bool(research) and form.get("research") == "yes"
         address = self._address(request)
         loc = loc.at(f"/app/login?next={quote(target)}")
 
         def refuse(error: str, status: int = 400) -> Response:
-            page = pages.web_sign_in(loc, target, open_signup, mail_ready, error, login, tab)
+            page = pages.web_sign_in(
+                loc,
+                target,
+                open_signup,
+                mail_ready,
+                error,
+                login,
+                tab,
+                research=research,
+                agreed=agreed,
+            )
             return pages.respond(loc, page, 429 if error == "throttled" else status)
 
         if self.throttle.blocked(address, login):
@@ -228,6 +243,8 @@ class Web:
                     self.throttle.fail(address, login)
                 return refuse(exc.code)
             self.registry.set_timezone(account.id, zone)
+            if agreed:
+                self.registry.set_research(account.id, True)
             if email:
                 await anyio.to_thread.run_sync(self.registry.set_email, account.id, email)
         else:
@@ -267,6 +284,8 @@ class Web:
             mail_ready=self.settings.mail.ready,
             grants=self.registry.grants(account.id),
             can_export=(self.service.folder(account.id) / store.PLAN).is_file(),
+            research=self.settings.research,
+            research_since=self.registry.research_since(account.id),
             message=loc.say(message) if message else None,
             error=error,
         )
@@ -298,6 +317,13 @@ class Web:
         if action == "email_remove":
             self.registry.set_email(account.id, None)
             return self._account_page(request, account, "web.removed_email")
+        # a withdrawal is as easy as the consent: neither asks for the password
+        if action == "research_agree" and self.settings.research:
+            self.registry.set_research(account.id, True)
+            return self._account_page(request, account, "research.agreed")
+        if action == "research_withdraw":
+            self.registry.set_research(account.id, False)
+            return self._account_page(request, account, "research.withdrawn")
         if action == "unlink":
             self.registry.drop_account_grant(account.id, str(form.get("grant") or ""))
             return self._account_page(request, account, "web.unlinked")

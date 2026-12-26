@@ -40,9 +40,10 @@ zrealizowałem tego samego dnia, a za Twoją zgodą wchodzą razem do wersji
 i zrealizowałem 8.12.2026; wszedł do wersji `1.0.0-rc.15`, wydanej
 i wdrożonej tego samego dnia. Etap 16 (dziennik do przekazania),
 zrealizowany 18.12.2026, wszedł do wersji `1.0.0-rc.16`, wydanej
-i wdrożonej 25.12.2026. Do wersji 1.0 pozostaje
-pilotaż według `docs/pilot.pl.md`. Wersję angielską
-planu zawiera `development-plan.md`.
+i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
+i zrealizowany lokalnie 26.12.2026, czeka na Twoją zgodę na wydanie
+i wdrożenie. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
+Wersję angielską planu zawiera `development-plan.md`.
 
 ---
 
@@ -2678,6 +2679,50 @@ zielone. Serwer `vocabbot-server:1.0.0rc16-8aac951` działa pod
 `https://vocabbot.run`, wdrożony przed publikacją programu. Wydanie
 przywraca też oryginalny tekst licencji Apache 2.0 w `LICENSE`: od
 pierwszego commita miał na końcu dziesięć obcych wierszy.
+
+### Etap 17. Zgoda na badania na serwerze
+
+Etap dodałeś 26.12.2026: uczący się z kontem nie powinien pobierać
+i przekazywać pliku, tylko wyrazić zgodę przy zakładaniu konta i móc ją
+wycofać. Dziennik takiego konta jest już na serwerze, więc zgoda wystarcza.
+`vocabbot export --share` zostaje dla osób, które uczą się bez konta.
+
+Zakres:
+
+1. Ustawienie serwera `research` z nazwą osoby prowadzącej badania
+   i kontaktem. Bez niego serwer nie prosi o zgodę, a strona prywatności
+   się nie zmienia, więc cudze serwery niczego nie zbierają.
+2. Osobne, niezaznaczone pole w obu formularzach zakładania konta oraz
+   karta na stronie konta: zgoda albo jej wycofanie jednym przyciskiem.
+   Dotychczasowe konta mogą wyrazić zgodę na stronie konta.
+3. Zapis czasu zgody, wersji jej treści i losowego identyfikatora.
+   Wycofanie zgody i usunięcie konta kasują identyfikator.
+4. `vocabbot-server research PLIK`: jeden zip z dziennikami osób, które
+   w tej chwili wyrażają zgodę, w postaci `export --share`.
+5. Teksty stron po polsku i po angielsku, strona prywatności,
+   `docs/server`, PRIVACY wtyczki, CHANGELOG i skrypty wdrożenia.
+
+Kryteria akceptacji:
+
+- Test: pole nie jest zaznaczone z góry, konto powstaje bez zgody, a błąd
+  w formularzu zachowuje wybór.
+- Test: zbiór zawiera tylko konta z aktualną zgodą i nie zawiera loginu,
+  identyfikatora konta, wpisanej odpowiedzi, prawdziwej daty ani strefy
+  czasowej.
+- Test: po wycofaniu zgody i po usunięciu konta dziennika nie ma
+  w następnym zbiorze, a ponowna zgoda dostaje inny identyfikator.
+- Test: serwer bez ustawienia nie pokazuje pola i nie zapisuje zgody.
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody. Przed
+wdrożeniem podajesz nazwę i kontakt osoby prowadzącej badania, bo zobaczy
+je każdy uczący się. Teksty obiecują usunięcie dziennika ze zbioru
+w ciągu 30 dni od wycofania zgody, więc zbiór trzeba co najmniej tak
+często pobierać na nowo.
+
+Stan na 26.12.2026: zakres zrealizowany. Kontrole: pytest 361 testów na Pythonie 3.15 oraz 333 testy
+i 1 pominięty na 3.10, `build.py skills`, `validate.py`,
+`session_test.py --check` 9 z 9 sesji, `claude plugin validate ./plugin
+--profile directory --strict` przechodzi (wersja 2.1.358 programu `claude`).
 
 ---
 

@@ -517,7 +517,7 @@ def build(settings: Settings) -> Starlette:
 
     async def privacy(request: Request) -> Response:
         loc = page_locale(request)
-        return pages.respond(loc, pages.privacy(loc))
+        return pages.respond(loc, pages.privacy(loc, settings.research))
 
     async def health(request: Request) -> Response:
         return JSONResponse({"ok": True, "version": __version__})

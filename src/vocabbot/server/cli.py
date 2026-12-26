@@ -5,11 +5,12 @@
     vocabbot-server accounts
     vocabbot-server password LOGIN        (the new password on standard input)
     vocabbot-server delete LOGIN --yes
+    vocabbot-server research FILE         (the logs of the learners who agree; - for stdout)
 
 Every option has an environment variable as its default (VOCABBOT_SERVER_URL,
-VOCABBOT_SERVER_DATA, VOCABBOT_SERVER_TIMEZONE, VOCABBOT_SERVER_OPEN_SIGNUP),
-which suits a container. Password recovery by e-mail needs an SMTP account:
-VOCABBOT_SERVER_SMTP_HOST, _PORT, _USER, _PASSWORD, _FROM and _SECURITY
+VOCABBOT_SERVER_DATA, VOCABBOT_SERVER_TIMEZONE, VOCABBOT_SERVER_OPEN_SIGNUP,
+VOCABBOT_SERVER_RESEARCH), which suits a container. Password recovery by e-mail
+needs an SMTP account: VOCABBOT_SERVER_SMTP_HOST, _PORT, _USER, _PASSWORD, _FROM and _SECURITY
 (starttls, ssl or none); the password comes only from the environment.
 """
 
@@ -69,6 +70,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="let anyone open an account without an invitation",
     )
     serve.add_argument(
+        "--research",
+        default=env("VOCABBOT_SERVER_RESEARCH", ""),
+        metavar="WHO",
+        help="ask learners for a consent to research with their logs; WHO names the person"
+        " who does it and a contact, as the learner reads them (default: ask nobody)",
+    )
+    serve.add_argument(
         "--forwarded-allow-ips",
         default=env("VOCABBOT_SERVER_PROXIES", "127.0.0.1"),
         help="the reverse proxies whose X-Forwarded-For the server trusts",
@@ -87,6 +95,11 @@ def build_parser() -> argparse.ArgumentParser:
     delete = sub.add_parser("delete", help="delete an account and all its learning data")
     delete.add_argument("login")
     delete.add_argument("--yes", action="store_true", help="confirm the deletion")
+
+    research = sub.add_parser(
+        "research", help="collect the logs of the learners who agree to research now"
+    )
+    research.add_argument("file", help="the zip to write in place of the earlier one; - for stdout")
     return parser
 
 
@@ -128,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
                 timezone=args.timezone,
                 open_signup=args.open_signup,
                 mail=mail,
+                research=args.research.strip(),
             )
         except (ValueError, KeyError) as exc:
             print(f"vocabbot-server: {exc}", file=sys.stderr)
@@ -149,12 +163,28 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "accounts":
         for row in registry.accounts():
-            print(f"{row.login}\tcreated {_when(row.created)}\tseen {_when(row.seen)}")
+            since = registry.research_since(row.id)
+            agreed = f"\tresearch since {_when(since)}" if since is not None else ""
+            print(f"{row.login}\tcreated {_when(row.created)}\tseen {_when(row.seen)}{agreed}")
         for invite in registry.invites():
             print(
                 f"invitation\t{invite.note or '-'}\tuses left {invite.uses}"
                 f"\tvalid until {_when(invite.expires)}"
             )
+        return 0
+    if args.command == "research":
+        from vocabbot.server.research import collect
+
+        data_zip, logs = collect(data / "learners", registry.researched())
+        if args.file == "-":
+            sys.stdout.buffer.write(data_zip)
+            sys.stdout.buffer.flush()
+        else:
+            Path(args.file).write_bytes(data_zip)
+        for log in logs:
+            print(f"{log.ident}\t{log.note}", file=sys.stderr)
+        held = sum(log.answers > 0 for log in logs)
+        print(f"{len(logs)} learners agree, {held} logs collected", file=sys.stderr)
         return 0
     account = registry.find(args.login)
     if account is None:

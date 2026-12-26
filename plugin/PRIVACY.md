@@ -41,6 +41,11 @@ without the time zone. Notes, reports, own words and the list of approved
 changes stay out, and a random id names the file. The program sends nothing:
 the learner decides whether and to whom the file goes.
 
+A server may ask for a consent to use the same kind of log of an account in
+research on memory models. The consent is optional and the account page
+withdraws it at any time; the server's privacy page says who does the
+research.
+
 ## What VocabBot keeps out
 
 VocabBot asks for no name, address or other personal detail; an account on a

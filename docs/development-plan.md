@@ -45,8 +45,10 @@ least 28 days of your learning. You added Stage 15 (the order of reviews by
 risk, the planner of the Nucifraga plan) and I carried it out on 8.12.2026;
 it went into version `1.0.0-rc.15`, released and deployed on the same day.
 Stage 16 (a log to pass on), carried out on 18.12.2026, went into version
-`1.0.0-rc.16`, released and deployed on 25.12.2026. Version 1.0 still needs the pilot described in
-`docs/pilot.md`.
+`1.0.0-rc.16`, released and deployed on 25.12.2026. Stage 17 (a consent to
+research on the server), added and carried out locally on 26.12.2026, waits
+for your approval of its release and deployment. Version 1.0 still needs the
+pilot described in `docs/pilot.md`.
 
 ---
 
@@ -2734,6 +2736,51 @@ result, and CI is green. The server `vocabbot-server:1.0.0rc16-8aac951` runs
 at `https://vocabbot.run`, deployed before publishing the program. The
 release also restores the original text of the Apache License 2.0 in
 `LICENSE`: ten foreign lines had stood at its end since the first commit.
+
+### Stage 17. A consent to research on the server
+
+You added the stage on 26.12.2026: a learner with an account should not have
+to download and pass on a file, but agree when the account is opened and be
+able to withdraw. The log of such an account is already on the server, so the
+consent is enough. `vocabbot export --share` stays for those who learn
+without an account.
+
+Scope:
+
+1. The server's setting `research` with the name of the person who does the
+   research and a contact. Without it the server asks for no consent and its
+   privacy page stays as it is, so other people's servers collect nothing.
+2. A separate box, not ticked beforehand, in both sign-up forms, and a card
+   on the account page: the consent or its withdrawal with one button.
+   Existing accounts can agree on the account page.
+3. A record of the time of the consent, the version of its wording and a
+   random id. A withdrawal and the removal of the account delete the id.
+4. `vocabbot-server research FILE`: one zip with the logs of the learners who
+   agree at that moment, in the form of `export --share`.
+5. The texts of the pages in Polish and English, the privacy page,
+   `docs/server`, the plugin's PRIVACY, the CHANGELOG and the deployment
+   scripts.
+
+Acceptance criteria:
+
+- A test: the box is not ticked beforehand, an account opens without the
+  consent, and a mistake in the form keeps the choice.
+- A test: the collection holds only accounts with a present consent, and no
+  login, account id, typed answer, true date or time zone.
+- A test: after a withdrawal and after the removal of the account the log is
+  not in the next collection, and a new consent gets another id.
+- A test: a server without the setting shows no box and records no consent.
+
+Cost: none. The release and the deployment need your separate approval.
+Before the deployment you give the name and the contact of the person who
+does the research, because every learner will see them. The texts promise to
+remove a log from the collection within 30 days after a withdrawal, so the
+collection has to be downloaded again at least that often.
+
+Status on 26.12.2026: the scope is done. Checks: pytest 361 tests on Python 3.15 and 333 tests with 1
+skipped on 3.10, `build.py skills`, `validate.py`, `session_test.py --check`
+9 of 9 sessions, `claude plugin validate ./plugin --profile directory
+--strict` passes (version 2.1.358 of `claude`).
 
 ---
 

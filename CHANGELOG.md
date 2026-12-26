@@ -3,6 +3,24 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 17 of the plan: a consent to research on the server, so that a learner
+with an account does not have to pass a file on.
+
+### Added
+
+- The server can ask for a consent to use the review log in research on memory
+  models: a separate box in both sign-up forms, never ticked beforehand, and
+  a card on the account page that gives the consent or withdraws it with one
+  button. It asks only when the administrator names who does the research
+  (`--research`, `VOCABBOT_SERVER_RESEARCH`), and the privacy page then
+  describes the research.
+- `vocabbot-server research FILE` collects the logs of the learners who agree
+  at that moment into one zip, each as `vocabbot export --share` writes it
+  and under a random id. `vocabbot-server accounts` shows since when an
+  account agrees.
+
 ## 1.0.0-rc.16 - 2026-12-25
 
 Stage 16 of the plan: a log to pass on, for the Nucifraga plan's collection

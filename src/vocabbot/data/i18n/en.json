@@ -122,6 +122,21 @@
     "cta_title": "Start with your first words",
     "cta_lead": "Accounts are created with an invitation code from the server administrator. You can set up your first learning plan in a few minutes, with or without a placement test.",
     "footer_tagline": "Vocabulary learning with spaced repetition.",
+    "research": {
+      "check": "I agree to the use of my review log in research on memory models (optional).",
+      "check_hint": "The research is done by {who}. The log goes there without your username, typed answers, the text of your own words and true dates. The account works the same without this consent, and you can withdraw it at any time on the account page.",
+      "more": "About the research",
+      "title": "Taking part in memory research",
+      "off": "You can agree to the use of your review log in research on memory models, including your learning so far. The research is done by {who}. The log goes there without your username, typed answers, the text of your own words and true dates. The account works the same without this consent, and you can withdraw it here at any time.",
+      "on": "Your consent to the use of your review log in research on memory models has been in force since {when}. After you withdraw it, the log will be removed from the research collection within 30 days. Results and models made before then will stay unchanged.",
+      "agree": "I agree",
+      "withdraw": "Withdraw consent",
+      "agreed": "Your consent to take part in the research has been saved.",
+      "withdrawn": "Your consent has been withdrawn. The log will be removed from the research collection within 30 days.",
+      "privacy_heading": "Memory research with your consent",
+      "privacy": "When you create an account, or later on the account page, you can agree to the use of your review log in research on the Nucifraga memory models. The research is done by {who}. The log is used to check the predictions of these models and to train them. It holds the cards, the grades, the times of answers and the gaps between them, and the settings of the plan, including learning from before the consent. It does not hold your username, typed answers, the text of your own words or notes, and all dates are shifted. The logs are not published or passed on to other people. Research results and trained models may be published. You can withdraw the consent at any time on the account page. After you withdraw it or delete the account, the log will be removed from the research collection within 30 days, and results and models made before then will stay unchanged.",
+      "privacy_use": "Your data is used for your learning and, if you agree to it, the review log is also used for the research described above. The server does not sell your data or share it for any other purpose. On the account page you can download all your data as an archive and delete the account together with the data."
+    },
     "web": {
       "sign_in_title": "Sign in to VocabBot",
       "sign_in_lead": "The learning session is available in your computer or phone browser. Sign in with the same account you use in your chat app and the program.",
