@@ -46,8 +46,8 @@ risk, the planner of the Nucifraga plan) and I carried it out on 8.12.2026;
 it went into version `1.0.0-rc.15`, released and deployed on the same day.
 Stage 16 (a log to pass on), carried out on 18.12.2026, went into version
 `1.0.0-rc.16`, released and deployed on 25.12.2026. Stage 17 (a consent to
-research on the server), added and carried out locally on 26.12.2026, waits
-for your approval of its release and deployment. Version 1.0 still needs the
+research on the server), added and carried out on 26.12.2026, went into
+version `1.0.0-rc.17`, released and deployed on the same day. Version 1.0 still needs the
 pilot described in `docs/pilot.md`.
 
 ---
@@ -2781,6 +2781,14 @@ Status on 26.12.2026: the scope is done. Checks: pytest 361 tests on Python 3.15
 skipped on 3.10, `build.py skills`, `validate.py`, `session_test.py --check`
 9 of 9 sessions, `claude plugin validate ./plugin --profile directory
 --strict` passes (version 2.1.358 of `claude`).
+
+Release and deployment with your approval of 26.12.2026: commit `7f7b578`,
+tag `v1.0.0-rc.17`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc17` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc17-7f7b578` runs at `https://vocabbot.run` and asks
+for the consent; it was deployed after a backup of the data and before
+publishing the program. No account had given the consent at the deployment.
 
 ---
 

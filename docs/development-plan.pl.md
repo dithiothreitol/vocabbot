@@ -41,8 +41,8 @@ i zrealizowałem 8.12.2026; wszedł do wersji `1.0.0-rc.15`, wydanej
 i wdrożonej tego samego dnia. Etap 16 (dziennik do przekazania),
 zrealizowany 18.12.2026, wszedł do wersji `1.0.0-rc.16`, wydanej
 i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
-i zrealizowany lokalnie 26.12.2026, czeka na Twoją zgodę na wydanie
-i wdrożenie. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
+i zrealizowany 26.12.2026, wszedł do wersji `1.0.0-rc.17`, wydanej
+i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
 ---
@@ -2723,6 +2723,14 @@ Stan na 26.12.2026: zakres zrealizowany. Kontrole: pytest 361 testów na Pythoni
 i 1 pominięty na 3.10, `build.py skills`, `validate.py`,
 `session_test.py --check` 9 z 9 sesji, `claude plugin validate ./plugin
 --profile directory --strict` przechodzi (wersja 2.1.358 programu `claude`).
+
+Wydanie i wdrożenie za Twoją zgodą z 26.12.2026: commit `7f7b578`, tag
+`v1.0.0-rc.17`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc17` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc17-7f7b578`
+działa pod `https://vocabbot.run` z włączoną prośbą o zgodę, wdrożony po
+kopii zapasowej danych i przed publikacją programu. W chwili wdrożenia
+żadne konto nie miało zgody.
 
 ---
 
