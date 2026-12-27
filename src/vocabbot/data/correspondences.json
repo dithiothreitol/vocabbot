@@ -4,12 +4,14 @@
     {
       "endings": {
         "es": "ción",
+        "pt": "ção",
         "it": "zione",
         "fr": "tion"
       },
-      "concepts": 131,
+      "concepts": 125,
       "example": {
         "es": "información",
+        "pt": "informação",
         "it": "informazione",
         "fr": "information"
       }
@@ -17,12 +19,14 @@
     {
       "endings": {
         "es": "sión",
+        "pt": "são",
         "it": "sione",
         "fr": "sion"
       },
-      "concepts": 32,
+      "concepts": 27,
       "example": {
         "es": "televisión",
+        "pt": "televisão",
         "it": "televisione",
         "fr": "télévision"
       }
@@ -30,38 +34,44 @@
     {
       "endings": {
         "es": "dad",
+        "pt": "dade",
         "it": "tà",
         "fr": "té"
       },
-      "concepts": 49,
+      "concepts": 47,
       "example": {
-        "es": "universidad",
-        "it": "università",
-        "fr": "université"
+        "es": "sociedad",
+        "pt": "sociedade",
+        "it": "società",
+        "fr": "société"
       }
     },
     {
       "endings": {
         "es": "mente",
+        "pt": "mente",
         "it": "mente",
         "fr": "ment"
       },
-      "concepts": 28,
+      "concepts": 26,
       "example": {
-        "es": "probablemente",
-        "it": "probabilmente",
-        "fr": "probablement"
+        "es": "completamente",
+        "pt": "completamente",
+        "it": "completamente",
+        "fr": "complètement"
       }
     },
     {
       "endings": {
         "es": "ista",
+        "pt": "ista",
         "it": "ista",
         "fr": "iste"
       },
-      "concepts": 16,
+      "concepts": 15,
       "example": {
         "es": "lista",
+        "pt": "lista",
         "it": "lista",
         "fr": "liste"
       }
@@ -69,25 +79,29 @@
     {
       "endings": {
         "es": "encia",
+        "pt": "ência",
         "it": "enza",
         "fr": "ence"
       },
-      "concepts": 23,
+      "concepts": 21,
       "example": {
-        "es": "diferencia",
-        "it": "differenza",
-        "fr": "différence"
+        "es": "experiencia",
+        "pt": "experiência",
+        "it": "esperienza",
+        "fr": "expérience"
       }
     },
     {
       "endings": {
         "es": "able",
+        "pt": "ável",
         "it": "abile",
         "fr": "able"
       },
-      "concepts": 20,
+      "concepts": 19,
       "example": {
         "es": "probable",
+        "pt": "provável",
         "it": "probabile",
         "fr": "probable"
       }
@@ -95,12 +109,14 @@
     {
       "endings": {
         "es": "ible",
+        "pt": "ível",
         "it": "ibile",
         "fr": "ible"
       },
-      "concepts": 12,
+      "concepts": 11,
       "example": {
         "es": "terrible",
+        "pt": "terrível",
         "it": "terribile",
         "fr": "terrible"
       }
@@ -108,12 +124,14 @@
     {
       "endings": {
         "es": "oso",
+        "pt": "oso",
         "it": "oso",
         "fr": "eux"
       },
-      "concepts": 17,
+      "concepts": 15,
       "example": {
         "es": "delicioso",
+        "pt": "delicioso",
         "it": "delizioso",
         "fr": "délicieux"
       }
@@ -121,12 +139,14 @@
     {
       "endings": {
         "es": "ivo",
+        "pt": "ivo",
         "it": "ivo",
         "fr": "if"
       },
       "concepts": 33,
       "example": {
         "es": "educativo",
+        "pt": "educativo",
         "it": "educativo",
         "fr": "éducatif"
       }
@@ -134,12 +154,14 @@
     {
       "endings": {
         "es": "ico",
+        "pt": "ico",
         "it": "ico",
         "fr": "ique"
       },
       "concepts": 49,
       "example": {
         "es": "único",
+        "pt": "único",
         "it": "unico",
         "fr": "unique"
       }
@@ -147,12 +169,14 @@
     {
       "endings": {
         "es": "ario",
+        "pt": "ário",
         "it": "ario",
         "fr": "aire"
       },
-      "concepts": 15,
+      "concepts": 14,
       "example": {
         "es": "necesario",
+        "pt": "necessário",
         "it": "necessario",
         "fr": "nécessaire"
       }
@@ -160,25 +184,29 @@
     {
       "endings": {
         "es": "or",
+        "pt": "or",
         "it": "ore",
         "fr": "eur"
       },
-      "concepts": 46,
+      "concepts": 41,
       "example": {
-        "es": "color",
-        "it": "colore",
-        "fr": "couleur"
+        "es": "valor",
+        "pt": "valor",
+        "it": "valore",
+        "fr": "valeur"
       }
     },
     {
       "endings": {
         "es": "ía",
+        "pt": "ia",
         "it": "ia",
         "fr": "ie"
       },
-      "concepts": 26,
+      "concepts": 24,
       "example": {
         "es": "tecnología",
+        "pt": "tecnologia",
         "it": "tecnologia",
         "fr": "technologie"
       }
@@ -186,12 +214,14 @@
     {
       "endings": {
         "es": "al",
+        "pt": "al",
         "it": "ale",
         "fr": "al"
       },
-      "concepts": 53,
+      "concepts": 48,
       "example": {
         "es": "social",
+        "pt": "social",
         "it": "sociale",
         "fr": "social"
       }
@@ -199,12 +229,14 @@
     {
       "endings": {
         "es": "ar",
+        "pt": "ar",
         "it": "are",
         "fr": "er"
       },
-      "concepts": 148,
+      "concepts": 150,
       "example": {
         "es": "pensar",
+        "pt": "pensar",
         "it": "pensare",
         "fr": "penser"
       }

@@ -3,13 +3,16 @@
 The engine, not the model, decides how good an answer was. An exact answer is
 "know"; one small difference (a missing accent, one typo in a longer word,
 another article of the right gender, another form of the same word) is
-"almost"; anything else is "dont_know". The gender belongs to a German,
-Spanish, French or Italian noun, so an article of another gender, or no
-article where the article shows the gender or the plural, is "dont_know" too.
+"almost"; anything else is "dont_know". The gender belongs to a noun of every
+course language but English, so an article of another gender, or no article
+where the article shows the gender or the plural, is "dont_know" too. Another
+right word for the same thing is graded by its own gender (la computadora
+beside el ordenador).
 A capital letter and a hyphen are remarks: they are named and leave the grade
 as it is, except for the letter case in German, where it is a part of the
-word. British and American spellings are both right. The error classes go to
-the review log, where status and the coach read them.
+word. British and American spellings are both right, and so are European and
+Brazilian ones in Portuguese. The error classes go to the review log, where
+status and the coach read them.
 """
 
 from __future__ import annotations
@@ -79,6 +82,10 @@ class Rules:
     other_elided: tuple[str, ...] = ()
     # what replaces the reflexive suffix in the plain verb: Italian lavarsi, lavare
     reflexive_base: str = ""
+    # the reflexive pronoun before the verb, where a variety puts it there: Brazilian se lavar
+    reflexive_before: str | None = None
+    # articles that are a preposition when no noun follows: Portuguese a (a pé)
+    prepositions: tuple[str, ...] = ()
     # a word and its other right spelling (color, colour), both ways
     spellings: dict[str, str] = field(default_factory=dict)
     # by part of speech, the words British and American English use for one thing (truck, lorry)
@@ -143,10 +150,12 @@ def rules(code: str) -> Rules:
         article_variants=dict(data.get("article_variants", {})),
         other_elided=tuple(data.get("other_elided_articles", ())),
         reflexive_base=str(data.get("reflexive", {}).get("base", "")),
+        reflexive_before=data.get("reflexive", {}).get("before"),
+        prepositions=tuple(data.get("article_prepositions", ())),
         spellings={
             word: other
-            for american, british in data.get("spellings", {}).items()
-            for word, other in ((american, british), (british, american))
+            for one, second in data.get("spellings", {}).items()
+            for word, other in ((one, second), (second, one))
         },
         regional={
             pos: {word: tuple(others) for word, others in words.items()}
@@ -174,7 +183,7 @@ def without_reflexive(expected: str, entry: dict[str, Any], lang: Rules) -> str 
 def core_of(entry: dict[str, Any]) -> str:
     """The word alone, without its article or reflexive pronoun: 'Hund', 'laver'."""
     lang = rules(str(entry["lang"]))
-    _, core = split_article(normalize(str(entry["display"])), lang)
+    _, core = _split(normalize(str(entry["display"])), entry, lang)
     low = core.casefold()
     for prefix in lang.reflexive_prefixes if entry.get("pos") == "verb" else ():
         start = prefix if prefix.endswith("'") else prefix + " "
@@ -253,6 +262,18 @@ def split_article(text: str, lang: Rules) -> tuple[str | None, str]:
     return None, text
 
 
+def _split(text: str, entry: dict[str, Any], lang: Rules) -> tuple[str | None, str]:
+    """`split_article` for an answer to this entry: "a" in "a pé" is a preposition, no article."""
+    article, core = split_article(text, lang)
+    if (
+        article is not None
+        and entry.get("pos") != "noun"
+        and article.casefold() in lang.prepositions
+    ):
+        return None, text
+    return article, core
+
+
 def _case_differs(given: str, expected: str, initial: bool) -> bool:
     if given.casefold() != expected.casefold():
         pairs = [(given[:1], expected[:1])]
@@ -317,9 +338,13 @@ def core_errors(
 
 
 def article_errors(
-    given: str | None, expected: str | None, entry: dict[str, Any], lang: Rules
+    given: str | None, expected: str | None, core: str, entry: dict[str, Any], lang: Rules
 ) -> list[str] | None:
-    """Errors in the article, or None when the split comparison does not apply."""
+    """Errors in the article, or None when the split comparison does not apply.
+
+    `expected` and `core` are the article and the word of the accepted form the answer is
+    compared with; its article decides the gender where it is not the gender of the entry.
+    """
     optional = lang.optional_prefixes.get(str(entry.get("pos", "")), ())
     if expected is None:
         if given is None or given.casefold() in optional:
@@ -328,13 +353,21 @@ def article_errors(
             return ["article"]  # "el enero" for "enero"
         return None
     gender = str(entry["gender"]) if entry.get("gender") else None
+    # "un agua" for "el agua" is right: a feminine noun with a stressed a takes el and un
+    euphonic = (
+        lang.feminine_el
+        and gender == "f"
+        and expected.casefold() == "el"
+        and plain(core.casefold()).startswith(("a", "ha"))
+    )
+    own = lang.genders_of(expected)
+    if gender is not None and own and gender not in own and not euphonic:
+        gender = next((g for g in sorted(own) if g != "pl"), "pl")
     if given is None:
         return ["no_article"] if lang.shows_gender(expected, gender) else ["article"]
     if given.casefold() == expected.casefold():
         return []
     genders = lang.genders_of(given)
-    # "un agua" for "el agua" is right: a feminine noun with a stressed a takes el and un
-    euphonic = lang.feminine_el and gender == "f" and expected.casefold() == "el"
     if gender is not None and genders and gender not in genders and not euphonic:
         return ["gender"]
     return ["article"]
@@ -359,8 +392,8 @@ def grade_from(errors: Iterable[str], lang: Rules, *, lenient: bool = False) -> 
 def _comparisons(
     given: str, expected: str, entry: dict[str, Any], lang: Rules, lenient: bool
 ) -> Iterator[Verdict]:
-    g_article, g_core = split_article(given, lang)
-    e_article, e_core = split_article(expected, lang)
+    g_article, g_core = _split(given, entry, lang)
+    e_article, e_core = _split(expected, entry, lang)
     whole = core_errors(given, expected, lang, initial=True, typo_length=len(plain(e_core)))
     if g_article is None or e_article is None or g_article.casefold() == e_article.casefold():
         # "la livre" for "le livre" is one letter away, but the article is not a typo
@@ -378,7 +411,7 @@ def _comparisons(
             yield Verdict(grade_from(errors, lang, lenient=lenient), tuple(errors), expected)
     if g_article is None and e_article is None:
         return
-    articles = article_errors(g_article, e_article, entry, lang)
+    articles = article_errors(g_article, e_article, e_core, entry, lang)
     if articles is None:
         return
     core = core_errors(g_core, e_core, lang, initial=g_article is None)
@@ -538,11 +571,19 @@ def _grade_one(
         return _spelled_elsewhere(given, best, siblings, near)
     for form in accepted_forms(entry):
         base = without_reflexive(normalize(form), entry, lang)
-        if base and _best(given, [base], entry, lang, lenient=True).grade == KNOW:
+        if base is None:
+            continue
+        near_forms = [base]
+        if lang.reflexive_before:
+            near_forms.append(f"{lang.reflexive_before} {base}")
+        if _best(given, near_forms, entry, lang, lenient=True).grade == KNOW:
             return Verdict(ALMOST, ("reflexive",), form)
     for sibling in siblings:
         sibling_lang = rules(str(sibling["lang"]))
-        candidates = [*accepted_forms(sibling), str(sibling.get("lemma") or "")]
+        forms = accepted_forms(sibling)
+        # a word of the other language counts without its article too
+        cores = [_split(normalize(form), sibling, sibling_lang)[1] for form in forms]
+        candidates = [*forms, str(sibling.get("lemma") or ""), *cores]
         match = _best(given, candidates, sibling, sibling_lang, lenient=True)
         if match.grade != DONT_KNOW and "typo" not in match.errors:
             return Verdict(DONT_KNOW, ("wrong_language",), match.matched, str(sibling["lang"]))

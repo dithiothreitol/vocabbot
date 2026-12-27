@@ -3,11 +3,11 @@
 [English](README.md) · **Polski**
 
 VocabBot uczy słownictwa w jednym, dwóch lub trzech językach równocześnie:
-angielskim, niemieckim, hiszpańskim, francuskim i włoskim, od poziomu A1 do B2, dla
-osób, których językiem bazowym jest polski. Nauka przebiega tak jak w kursach
-słownictwa SuperMemo: nowe słowa według częstości, trzy oceny każdej
-odpowiedzi, powtórki w dniu wyznaczonym przez algorytm oraz utrwalanie słów
-z błędną odpowiedzią. Jeden silnik obsługuje trzy drogi nauki: program
+angielskim, niemieckim, hiszpańskim, francuskim, włoskim i portugalskim (odmiana
+europejska), od poziomu A1 do B2, dla osób, których językiem bazowym jest
+polski. Nauka przebiega tak jak w kursach słownictwa SuperMemo: nowe słowa
+według częstości, trzy oceny każdej odpowiedzi, powtórki w dniu wyznaczonym
+przez algorytm oraz utrwalanie słów z błędną odpowiedzią. Jeden silnik obsługuje trzy drogi nauki: program
 `vocabbot` w terminalu, wtyczkę dla Claude'a i Codexa, która prowadzi tę samą
 sesję w czacie, oraz serwer ze stroną sesji w przeglądarce i połączeniem
 z aplikacjami czatu.
@@ -47,12 +47,13 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   Zgodność daje „wiem”, drobne potknięcie (znak diakrytyczny, jedna litera
   w dłuższym słowie, inna forma słowa, inny rodzajnik tego samego rodzaju)
   daje „prawie”, pozostałe odpowiedzi dają „nie wiem”. Rodzajnik należy do
-  rzeczownika niemieckiego, hiszpańskiego, francuskiego i włoskiego, więc
-  jego brak albo zły rodzaj daje „nie wiem” z podanym powodem. Wielka litera
-  i łącznik są tylko uwagą, z wyjątkiem pisowni niemieckich rzeczowników.
-  Pisownia brytyjska i amerykańska są równie poprawne. Gdy uczący się wpisze
-  inne słowo kursu o tym samym znaczeniu, silnik niczego nie zapisuje i pyta
-  jeszcze raz. Słowo znane przed kursem ma ocenę „znane wcześniej”.
+  rzeczownika niemieckiego, hiszpańskiego, francuskiego, włoskiego
+  i portugalskiego, więc jego brak albo zły rodzaj daje „nie wiem” z podanym
+  powodem. Wielka litera i łącznik są tylko uwagą, z wyjątkiem pisowni
+  niemieckich rzeczowników. Pisownia brytyjska i amerykańska są równie
+  poprawne, podobnie jak brazylijskie słowa i pisownia w portugalskim. Gdy
+  uczący się wpisze inne słowo kursu o tym samym znaczeniu, silnik niczego nie
+  zapisuje i pyta jeszcze raz. Słowo znane przed kursem ma ocenę „znane wcześniej”.
   Utrwalanie ma dwie oceny: „wiem” zdejmuje kartę z utrwalania, każda inna
   odpowiedź ją tam zostawia. Ocenę można zmienić tego samego dnia.
 - **Kolejność powtórek.** Sesja podaje najpierw karty najbardziej zagrożone
@@ -117,18 +118,20 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
 | hiszpański | 1009 | 1126 | 1713 | 1733 |
 | francuski | 1004 | 1140 | 1704 | 1731 |
 | włoski | 1003 | 1134 | 1681 | 1758 |
+| portugalski | 1012 | 1143 | 1709 | 1739 |
 
 Kursy powstały z otwartych danych: poziomy z listy CEFR-J, tłumaczenia,
 rodzaj, formy i wymowa z Wikisłownika (przez kaikki.org), kolejność z danych
 wordfreq, a zdania przykładowe z polskimi tłumaczeniami z Tatoeby. Claude
 Sonnet 5.5 przejrzał znaczenia i odpowiedniki wszystkich 6600 pojęć, a po
-dodaniu włoskiego także włoskie odpowiedniki 6700 pojęć. W próbie
-1200 haseł błędne znaczenie, odpowiednik lub rodzaj miało 1,2% haseł. Dla
-haseł bez zdania w Tatoebie zdanie napisał Claude Sonnet 5.5 i sprawdził je
-przegląd przykładów, dzięki czemu przykład ma 99,5% haseł. Odnośnik do
-nagrania w Wikimedia Commons (Wikisłownik, Lingua Libre) ma 81,5% haseł, od
-98–99% haseł angielskich do 27–79% haseł włoskich. Własne słowa z dowolnego
-tekstu uzupełniają kurs.
+dodaniu włoskiego i portugalskiego także odpowiedniki 6700 pojęć w tych
+językach. W próbie 1200 haseł, pobranej przed dodaniem portugalskiego, błędne
+znaczenie, odpowiednik lub rodzaj miało 1,2% haseł. Dla haseł bez zdania
+w Tatoebie zdanie napisał Claude Sonnet 5.5 i sprawdził je przegląd
+przykładów, dzięki czemu przykład ma 99,6% haseł. Odnośnik do nagrania
+w Wikimedia Commons (Wikisłownik, Lingua Libre) ma 72,5% haseł, od 98–99%
+haseł angielskich do 6–69% portugalskich, w których czytają wyłącznie osoby
+z Portugalii. Własne słowa z dowolnego tekstu uzupełniają kurs.
 
 ## Instalacja
 

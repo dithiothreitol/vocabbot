@@ -76,12 +76,20 @@
   candidate sentences a build writes into `.cache/work`), `generated.jsonl`
   keeps the sentences the model wrote for entries without one and their
   review (`generate.py`), and `overrides.json` corrects single entries after
-  the merge step. `audio.py` lists the Lingua Libre recordings (Spanish,
-  Italian) during `fetch` and picks one recording per entry; the courses keep
-  Commons file names, never the files. All of them
-  are committed, so a build repeats without the API. A concept enters the
+  the merge step. A language added after the first review has its own file
+  (`review_lang.py`: `review-it.jsonl`, `review-pt.jsonl`). `audio.py` lists
+  the Lingua Libre recordings (Spanish, Italian, Portuguese) during `fetch`
+  and picks one recording per entry; the courses keep Commons file names,
+  never the files. All of them are committed, so a build repeats without the
+  API. A concept enters the
   courses only with a decision of the review or the editors. Raise `VERSION`
   in `build.py` when the sources or the rules change.
+- The Portuguese course teaches the variety of Portugal: IPA and recordings
+  only from there (`VARIETY` in `wiktionary.py`, `SPEAKERS` in `audio.py`), no
+  Brazilian sentences (`BRAZILIAN` in `build.py`). The Brazilian word is a
+  right answer: another word goes to the entry's `accept`, another spelling to
+  `spellings` of `data/lang/pt.json`, which the build writes; never edit that
+  field by hand.
 - `docs/development-plan.pl.md` is the staged plan. Read the current stage
   before starting work, and update it when a stage closes.
 

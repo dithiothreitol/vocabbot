@@ -19,6 +19,7 @@ SOURCES = CACHE / "sources"
 WORK = CACHE / "work"
 TOOLS = Path(__file__).resolve().parent
 COURSES = REPO / "src" / "vocabbot" / "data" / "courses"
+LANGUAGE_RULES = REPO / "src" / "vocabbot" / "data" / "lang"
 
 WIKTIONARY = SOURCES / "raw-wiktextract-data.jsonl.gz"
 CEFRJ = SOURCES / "olp-cefrj-vocabulary-profile-1.5.csv"
@@ -85,6 +86,17 @@ DOWNLOADS[TATOEBA / "ita_sentences_detailed.tsv.bz2"] = (
 for other in ("eng", "deu", "spa", "fra", *(p for p in EXTRA_PIVOTS.values() if p != "ita")):
     DOWNLOADS[TATOEBA / f"ita-{other}_links.tsv.bz2"] = (
         f"{TATOEBA_BASE}/ita/ita-{other}_links.tsv.bz2"
+    )
+
+# Portuguese as a course language, in the same way: no other course looks for a translation
+# through Portuguese, so it is not among the pivots
+TATOEBA_LANG["pt"] = "por"
+DOWNLOADS[TATOEBA / "por_sentences_detailed.tsv.bz2"] = (
+    f"{TATOEBA_BASE}/por/por_sentences_detailed.tsv.bz2"
+)
+for other in ("pol", "eng", "deu", "spa", "fra", *EXTRA_PIVOTS.values()):
+    DOWNLOADS[TATOEBA / f"por-{other}_links.tsv.bz2"] = (
+        f"{TATOEBA_BASE}/por/por-{other}_links.tsv.bz2"
     )
 
 

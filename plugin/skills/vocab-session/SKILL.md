@@ -4,8 +4,8 @@ description: >
   The daily VocabBot vocabulary session in the chat: reviews due today, new
   words and the drill of words that went wrong, one card at a time (or a few
   at once, as the learner sets it), in one to three languages (English,
-  German, Spanish, French, Italian). The engine grades every typed answer and
-  sets every due date. Use when the learner says: let's
+  German, Spanish, French, Italian, Portuguese). The engine grades every typed
+  answer and sets every due date. Use when the learner says: let's
   learn, daily session, review my words, next words, vocabulary practice;
   po polsku: sesja, codzienna sesja, powtórki, uczymy się, nowe słówka,
   dalej, zaczynamy naukę słówek.

@@ -52,6 +52,7 @@ GENDERS = {
     "es": ("m", "f", "pl"),
     "fr": ("m", "f", "pl"),
     "it": ("m", "f", "pl"),
+    "pt": ("m", "f", "pl"),
 }
 ENTRY_ID = re.compile(r"^(?P<lang>[a-z]{2})-(?P<concept>c\d{5}|u[0-9a-f]{6})$")
 CARD_ID = re.compile(r"^(?P<entry>[a-z]{2}-(?:c\d{5}|u[0-9a-f]{6}))#(?P<direction>[pr])$")

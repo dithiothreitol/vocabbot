@@ -3,9 +3,10 @@
 English, German and French recordings come with the Wiktionary extract (the
 `audio` field of a record). Spanish and Italian ones mostly do not, because
 Wiktionary keeps them inside the pronunciation templates of these languages,
-which the extract does not expand. For them `fetch` lists the Lingua Libre
-recordings on Commons (one category per language) into
-.cache/sources/lingualibre/<code>.txt and records the listing in the manifest.
+which the extract does not expand, and Portuguese ones come only in part. For
+them `fetch` lists the Lingua Libre recordings on Commons (one category per
+language) into .cache/sources/lingualibre/<code>.txt and records the listing in
+the manifest.
 
 The courses keep only the file name; the engine turns it into the address of
 the file on Commons (`vocabbot.courses.audio_url`), so the package holds no
@@ -25,7 +26,21 @@ from pathlib import Path
 
 from sources import SOURCES, described, read_manifest, write_manifest
 
-LINGUALIBRE = {"es": "spa", "it": "ita"}
+LINGUALIBRE = {"es": "spa", "it": "ita", "pt": "por"}
+# A file name does not tell the variety of the speaker. The course teaches European
+# Portuguese, so only the speakers whose recordings Wiktionary marks as Portugal count
+# (at least five recordings marked so); most of the others are Brazilian.
+SPEAKERS = {
+    "pt": frozenset(
+        [
+            "Santamarcanda",
+            "Nelson Ricardo 2500",
+            "Waldyrious",
+            "Sérgio R R Santos",
+            "Gaygarin",
+        ]
+    )
+}
 FOLDER = SOURCES / "lingualibre"
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "vocab-course-pipeline/1.0 (python-urllib)"
@@ -130,6 +145,8 @@ def parse(title: str) -> list[tuple[str, str, str | None]]:
 def index(lang: str, folder: Path = FOLDER) -> dict[str, str]:
     """A recording for every word Lingua Libre has in the language, by the word in lower case.
 
+    A language in SPEAKERS keeps the recordings of those speakers only.
+
     Among several recordings of one word the choice is a file without a variant
     in its name, then the speaker with the most recordings (one voice for as
     many words as possible), then the file name, so it repeats between builds.
@@ -150,6 +167,9 @@ def index(lang: str, folder: Path = FOLDER) -> dict[str, str]:
             chosen.append((title, max(known, key=lambda r: sure[r[1]])))
         else:
             chosen += [(title, reading) for reading in readings]
+    allowed = SPEAKERS.get(lang)
+    if allowed is not None:
+        chosen = [(title, reading) for title, reading in chosen if reading[1] in allowed]
     speakers = Counter(reading[1] for _, reading in chosen)
     best: dict[str, tuple[tuple[int, int, str], str]] = {}
     for title, (word, speaker, variant) in chosen:

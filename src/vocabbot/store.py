@@ -38,7 +38,7 @@ DAY = "registers/day.json"
 SHOWN = "registers/shown.json"
 # what the learner added to a day: to every language of the plan, or to one of them
 DAY_KINDS = ("extra_new", "extra_reviews")
-DAY_LANGUAGES = ("de", "en", "es", "fr", "it")
+DAY_LANGUAGES = ("de", "en", "es", "fr", "it", "pt")
 DAY_SETTINGS = (*DAY_KINDS, *(f"{kind}_{code}" for kind in DAY_KINDS for code in DAY_LANGUAGES))
 PENDING = "registers/.pending"
 SYNC = "registers/sync.json"

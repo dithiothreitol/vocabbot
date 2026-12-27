@@ -44,7 +44,9 @@ i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
 i zrealizowany 26.12.2026, wszedł do wersji `1.0.0-rc.17`, wydanej
 i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
 dodany 26.12.2026 i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.18`,
-wydanej i wdrożonej tego samego dnia.
+wydanej i wdrożonej tego samego dnia. Etap 19 (język portugalski)
+zaproponowałem 27.12.2026 na Twoją prośbę, zaakceptowałeś go tego samego dnia
+i jest zrealizowany; czeka na decyzję o wydaniu.
 Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
 sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
 wydanej i wdrożonej tego samego dnia.
@@ -2816,6 +2818,227 @@ z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc18-419aa80`
 działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
 publikacją programu.
 
+### Etap 19. Język portugalski
+
+Etap 19 zaproponowałem 27.12.2026 na Twoją prośbę i tego samego dnia go
+zaakceptowałeś razem z decyzjami z tabeli poniżej. Stan: zrealizowany, wydanie
+i wdrożenie czekają na Twoją decyzję. Portugalski (`pt`) staje się szóstym
+językiem kursów, zbudowanym tak jak włoski w Etapie 7 i uzupełnionym od razu
+o to, co dały Etapy 8 i 14: nagrania, zdanie w prawie każdym haśle i rodziny
+słów. Ustalenia i zakres opisują stan sprzed realizacji, a wynik jest na końcu
+etapu.
+
+#### Ustalenia
+
+Pomiary z 27.12.2026 na wyciągu Wikisłownika, z którego powstały obecne
+kursy, na bieżącym eksporcie Tatoeby i na liście nagrań Lingua Libre. Słowa
+kursu wybierze dopiero przegląd, więc pokrycie i podobieństwo liczyłem na
+najlepszym kandydacie z Wikisłownika dla każdego pojęcia. Ta sama metoda dla
+pary hiszpański i włoski odtworzyła wynik z Etapu 14 (46,1% i 13,7%).
+
+| Zagadnienie | Wynik | Wniosek |
+|---|---|---|
+| odpowiedniki | 6397 z 6707 pojęć kursów ma portugalskie tłumaczenie w Wikisłowniku | przegląd dostaje kandydatów dla 95% pojęć |
+| wymowa IPA | 49 822 lematy z zapisem z Portugalii, 50 840 z zapisem z Brazylii; dla słów kursu 93–95% ma zapis z Portugalii | obie odmiany mają równie dobre dane |
+| nagrania | Lingua Libre ma 10 098 nagrań; dwie osoby z największą ich liczbą (razem 4956) Wikisłownik oznacza jako Portugalię; pokrycie nagraniami osób z Portugalii: A1 75%, A2 45%, B1 28%, B2 16% | mniej niż dla włoskiego (27–79%); resztę czyta synteza mowy |
+| zdania | 37 252 zdania mają polskie tłumaczenie bezpośrednio albo przez angielski, wobec 74 389 włoskich; 17% ma cechy typowe dla odmiany brazylijskiej: 12% słowo „você”, a 6% brazylijską pisownię, słowo albo „estar” z formą na `-ndo` | więcej zdań napisze model niż dla włoskiego |
+| różnice odmian | Wikisłownik oznacza słowa jednej odmiany przy 263 pojęciach (3,9%), w tym 63 z A1: „autocarro” i „ônibus”, „casa de banho” i „banheiro” | odmianę trzeba wybrać przed przeglądem |
+| częstość | dane wordfreq mieszają odmiany i przeważa brazylijska: „ônibus” 4,89, „autocarro” 3,66 | kolejność słów wymaga częstości obu form |
+| podobieństwo do hiszpańskiego | 56,5% wspólnych pojęć ma prawie tę samą formę, w tym 31,4% identyczną | najbardziej podobna para kursów; dziś jest nią hiszpański i włoski (46,1%) |
+| odpowiedniości końcówek | każdy z 16 wzorców obejmuje po dodaniu portugalskiego co najmniej 11 pojęć (`-ção` 115, `-ar` 124) | próg 10 pojęć z Etapu 14 jest zachowany |
+| ocena odpowiedzi | próba reguł portugalskich w pamięci: rodzajniki, liczba mnoga, `-se` i znaki działają na obecnym silniku, trzy przypadki wymagają zmiany (punkt 3 zakresu) | mała zmiana silnika |
+
+#### Odmiana języka
+
+Rekomenduję odmianę europejską jako tę, której kurs uczy, i brazylijską jako
+równie poprawną w odpowiedzi. Powody:
+
+1. Kursy już dziś uczą odmian europejskich: nagrania i głosy są brytyjskie,
+   z Hiszpanii i z Francji.
+2. Etap 18 rozstrzygnął tak samo parę brytyjska i amerykańska: kurs pokazuje
+   jedną pisownię, a silnik uznaje obie.
+3. Dane o wymowie i nagrania z Portugalii wystarczają.
+
+Ceną jest mniejsza liczba zdań z Tatoeby i kolejność słów, którą trzeba
+poprawić częstością form brazylijskich. Wybór odmiany brazylijskiej odwraca
+te proporcje i zmienia wyłącznie dane: zapis IPA, listę osób z nagraniami,
+głos syntezy i polecenia dla modelu. Zakres kodu zostaje ten sam, ale zmiana
+po przeglądzie oznacza jego powtórzenie.
+
+#### Zakres
+
+1. **Źródła.** `sources.py`: zdania portugalskie i 13 plików linków, które
+   zaczynają się od portugalskiego. Portugalski nie dołącza do języków
+   pośrednich, więc ścieżki tłumaczeń pozostałych kursów się nie zmieniają.
+   `tatoeba.py` czyta dziś linki do polskiego wyłącznie dla języków
+   pośrednich, dlatego język kursu spoza tej listy trzeba w nim dodać.
+   Wyciąg Wikisłownika zostaje ten sam.
+2. **Wymowa.** `wiktionary.py` wybiera IPA i nagranie z oznaczeniem
+   „Portugal”; dziś wziąłby pierwszy zapis, czyli brazylijski. `audio.py`
+   dostaje listę osób z Portugalii, bo sama nazwa pliku nie podaje odmiany.
+   Hasło, które ma wyłącznie nagranie brazylijskie, zostaje bez nagrania
+   i czyta je głos `pt-PT`.
+3. **Reguły odpowiedzi.** `data/lang/pt.json`: `o`, `a`, `os`, `as`, `um`,
+   `uma`, czasowniki zwrotne z `-se` po łączniku. Trzy zmiany w `answers.py`:
+   - „a” na początku wyrażenia, które nie jest rzeczownikiem („a pé”), jest
+     przyimkiem; dziś „pé” dostaje „prawie” za brak rodzajnika;
+   - „se lavar”, brazylijski szyk zaimka, daje „prawie” z klasą
+     `reflexive`; dziś daje „nie wiem”;
+   - rodzaj sprawdzany jest według tej przyjętej formy, którą uczący się
+     wpisał. Dziś „el computadora” na hiszpańskie „el ordenador”, które
+     przyjmuje też „la computadora”, daje „prawie” zamiast „nie wiem”.
+     Dotyczy to 1122 haseł czterech obecnych kursów.
+4. **Formy brazylijskie.** Przegląd podaje słowo brazylijskie, gdy różni się
+   od europejskiego, a budowa dopisuje je do `accept` hasła. Pisownie
+   różniące się regularnie („económico” i „econômico”) trafiają do
+   `spellings` w `pt.json`. Para, w której druga pisownia jest też innym
+   słowem, trafia wyłącznie do swojego hasła: „fato” to w Portugalii
+   garnitur, a w Brazylii fakt.
+5. **Budowa kursu.** `build.py`: rodzajniki, liczba mnoga, rodzaj żeński
+   przymiotnika, miesiące bez rodzajnika, lista słów wulgarnych oraz ściągnięcia
+   przyimka z rodzajnikiem (`no`, `da`, `ao`, `pelo`) jako część luki, tak
+   jak hiszpańskie `del`. Bez tego „na ___” zdradza rodzaj. Kolejność słów
+   bierze większą z częstości formy europejskiej i brazylijskiej.
+6. **Przegląd modelem.** `review_lang.py --lang pt`: odpowiednik, rodzaj,
+   inne poprawne odpowiedzi i forma brazylijska, w pisowni po reformie z 1990
+   roku. `examples.py` odrzuca dla portugalskiego zdania brazylijskie,
+   a `generate.py` pisze brakujące w odmianie europejskiej. Model zostaje ten
+   sam co dla pozostałych kursów (Claude Sonnet 5.5), żeby decyzje były
+   porównywalne.
+7. **Rodziny słów.** `pt` w 16 wzorcach `correspondences.json`. Ustawienia
+   domyślne zostają: przy podobieństwie 56,5% rozdzielanie hiszpańskiego
+   i portugalskiego chroni przed mieszaniem, a `together=es,pt` jest wyborem
+   uczącego się.
+8. **Program, serwer i strony.** `GENDERS`, `DAY_LANGUAGES`, głos `pt-PT`
+   i kolor języka na karcie i na stronie sesji, nazwa języka w `pl.json`
+   i `en.json`, strona główna z sześcioma kursami i obrazy udostępnianego
+   linku. Paleta nie ma szóstego koloru języka, więc dochodzi morski. Opisy
+   dla wyszukiwarek mają dziś 156 i 164 znaki, dlatego wymagają skrócenia,
+   a nie dopisania języka.
+9. **Wtyczka i dokumenty.** Umiejętności, przewodniki serwera, manifesty,
+   README, QUICKSTART, CHANGELOG i `CLAUDE.md`; każdy dokument użytkownika po
+   polsku i po angielsku.
+
+#### Pliki
+
+| Warstwa | Pliki |
+|---|---|
+| dane | nowe `data/courses/pt/`, `data/lang/pt.json`, `tools/courses/review-pt.jsonl`; dopisane `examples.jsonl`, `generated.jsonl`, `correspondences.json`, `pl.json`, `en.json` |
+| potok | `sources.py`, `tatoeba.py`, `wiktionary.py`, `audio.py`, `build.py`, `review_lang.py`, `examples.py`, `generate.py` |
+| silnik | `answers.py`, `courses.py`, `store.py` |
+| serwer | `pages.py`, `guides/start.md`, `coach.md`, `words.md`, `static/app.js`, `card.html`, `site.css`, `social-*.png`; `scripts/make_social.py` |
+| wtyczka | `vocab-start`, `vocab-session`, `vocab-words` (`word-format.md`), `vocab-coach` (`weekly-review.md`), trzy manifesty, pliki generowane |
+| testy | `test_answers.py`, `test_pipeline.py`, `test_families.py`, `test_pyz.py`, `test_server.py`, `test_sync.py`, `test_page.py` |
+
+#### Kolejność
+
+1. Budowa kontrolna bez zmian: wynik musi być zgodny z kursami
+   w repozytorium. Bez tego późniejszej różnicy nie da się przypisać
+   portugalskiemu.
+2. Reguły odpowiedzi i silnik z testami, bez kosztów modelu.
+3. Źródła, `extract` (ostatnio 14 minut) i `review_lang.py prepare`, czyli
+   dokładna wycena przed wysłaniem.
+4. Przegląd odpowiedników, budowa i próba 40 haseł. **Punkt decyzyjny:**
+   przy więcej niż 2 błędnych hasłach poprawiam polecenie i powtarzam
+   przegląd, zanim zapłacimy za zdania.
+5. Przegląd zdań, potem zdania z modelu: najpierw próbka 200 haseł i ocena
+   40 z nich, dopiero potem całość.
+6. Serwer, strony, wtyczka, dokumenty i pełne kontrole.
+7. Wydanie i wdrożenie za Twoją zgodą, serwer przed programem.
+
+Kurs włoski przeszedł od pobrania zdań do commita w 82 minuty, a zdania
+z modelu powstały dzień później. O czasie decydują przebiegi wsadowe, które
+API kończy w ciągu najwyżej 24 godzin.
+
+#### Kryteria ukończenia
+
+| Kryterium | Sprawdzenie |
+|---|---|
+| kurs A1–B2 | co najmniej 5400 haseł (włoski ma 5576), `vocabbot course check` bez uwag |
+| zdania | co najmniej 99% haseł każdego poziomu, jak w pozostałych kursach |
+| wymowa | IPA z Portugalii w co najmniej 90% haseł; żadne nagranie osoby spoza listy z Portugalii |
+| jakość | najwyżej 2 błędne z 40 losowych haseł i najwyżej 2 z 40 zdań z modelu |
+| pozostałe kursy bez zmian | pliki haseł i `sentences.tsv` pięciu języków identyczne bajt w bajt; zmienia się wyłącznie `version` w `meta.json` |
+| ocena odpowiedzi | „o ônibus” na „o autocarro” daje „wiem”, „o mão” na „a mão” daje „nie wiem” z klasą `gender`, „a mao” daje „prawie”, „a avô” na „a avó” daje „prawie”, „pé” na „a pé” nie dostaje uwagi o rodzajniku |
+| pary mylące | „o facto” na „o fato” (garnitur) nie daje „wiem” |
+| rodziny | `together=es,pt` przechodzi dzień bez ujawnienia odpowiedzi karty, która czeka, także przy formach identycznych |
+| strony | strona główna i sesja od 320 do 1280 pikseli bez przewijania w poziomie, w obu motywach |
+| kontrole repozytorium | `ruff`, `mypy`, `pytest` na Pythonie 3.15 i 3.10, `build.py skills`, `validate.py`, `session_test.py --check`, `claude plugin validate --strict` |
+
+#### Zgodność wersji
+
+| Sytuacja | Zachowanie |
+|---|---|
+| starszy program z planem, który ma `pt` | sprawdzone na wersji rc.18: dzień działa, ale portugalski jest pomijany, a cały limit nowych słów dostają pozostałe języki; zmiana planu zgłasza brak kursu do czasu aktualizacji |
+| powtórki portugalskie na starszym urządzeniu | wiersze nieznanych kart zostają i czekają na aktualizację, jak od Etapu 12 |
+| dodane słowa dnia (`extra_new_pt`) | starsza wersja pomija to pole przy łączeniu dnia, więc serwer musi znać `pt`, zanim ukaże się program |
+| rozmiar | `vocabbot.pyz` rośnie z 3,7 do około 4,3 MB, a wtyczka z czterema kopiami o około 2,6 MB |
+
+#### Decyzje zaakceptowane 27.12.2026
+
+| Decyzja | Wybór |
+|---|---|
+| odmiana, której kurs uczy | europejska |
+| słowa i pisownia brazylijska w odpowiedzi | „wiem”, jak przy angielskim |
+| hasła, które mają tylko nagranie brazylijskie | bez nagrania, głos `pt-PT` |
+| ocena rodzaju według wpisanej formy we wszystkich kursach | tak; zmienia tylko przyszłe oceny, bo dziennik przechowuje oceny już wystawione |
+| limit kosztów modelu | 9 USD |
+
+#### Koszty i zgody
+
+| Pozycja | Koszt | Zgoda |
+|---|---|---|
+| kod, testy, dokumenty | brak kosztów modeli | akceptacja etapu |
+| przegląd odpowiedników | około 2,5 USD (włoski 2,28 USD) | w limicie 9 USD |
+| przegląd zdań z Tatoeby | około 1,3 USD (włoski 1,26 USD) | w limicie 9 USD |
+| zdania z modelu z przeglądem | 2,3–2,8 USD przy 3000–3600 hasłach bez zdania (włoski miał ich 2559) | w limicie 9 USD, po próbce |
+| symulacja sesji z modelem | 1–2 USD | osobna |
+| push, tag, wydanie, PyPI, wdrożenie | brak | osobna dla każdej czynności |
+
+Razem szacuję 6–7 USD; limit zostawia miejsce na jedną poprawkę przeglądu.
+
+#### Poza zakresem
+
+| Temat | Powód |
+|---|---|
+| osobny kurs brazylijski | identyfikatory haseł mają dwuliterowy kod języka, a różne słowa ma około 4% pojęć |
+| oznaczenie formy brazylijskiej przy haśle | wymaga nowego pola i zmian w czterech interfejsach; na początek wystarczy, że odpowiedź jest uznana |
+| ćwiczenie ściągnięć (`no`, `da`, `ao`) | to gramatyka, a kurs uczy słów |
+| warunki wersji 1.0 | rozdział 1 wymienia cztery kursy, więc portugalski nie opóźnia wersji 1.0 |
+
+#### Wynik Etapu 19 (27.12.2026)
+
+| Kryterium | Wynik |
+|---|---|
+| kurs A1–B2 | 5603 hasła (A1 1012, A2 1143, B1 1709, B2 1739), kursy w wersji 2026.12.2, kontrola kursów bez uwag |
+| zdania | 5600 haseł z 5603: 2653 zdania z Tatoeby, 2903 z modelu i 44 z redakcji (`overrides.json`) dla haseł, przy których model dwa razy się pomylił; bez zdania zostały „anti”, „a violação” i „violar” |
+| wymowa | IPA z Portugalii ma 90,7% haseł (A1 93%, B2 89%); nagranie ma 26%: A1 69%, A2 33%, B1 16%, B2 6%, czyli mniej, niż szacowałem w ustaleniach; każde pochodzi od osoby z listy albo z pliku, który Wikisłownik oznacza jako Portugalię |
+| jakość | dwie próby po 40 haseł bez błędnego słowa i dwie próby po 40 zdań z modelu bez błędnego zdania |
+| pozostałe kursy bez zmian | pliki haseł i `sentences.tsv` identyczne bajt w bajt; zmienia się `version` w `meta.json` |
+| ocena odpowiedzi | wszystkie przykłady z kryteriów sprawdzone testami, a te, które mają hasło w kursie, także na nim |
+| rodziny | symulacja 5 dni z `together=es,pt`: tabela rodziny pokazała 249 słów i wstrzymała 56, o które sesja miała dopiero zapytać, a żadnego nie ujawniła; 16 wzorców końcówek obejmuje w czterech językach od 11 do 150 pojęć |
+| strony | strona główna i sesja w szerokościach od 320 do 1280 pikseli bez przewijania w poziomie, w obu motywach, w przeglądarce Chrome |
+| kontrole repozytorium | po połączeniu z wersją rc.19: pytest 531 testów na Pythonie 3.15 i 493 na 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 10 z 10, `claude plugin validate --strict` |
+| rozmiar | `vocabbot.pyz` ma 4,3 MB |
+| koszt | 6,38 USD z limitu 9 USD: odpowiedniki 2,59, zdania z Tatoeby 1,45, zdania z modelu 1,41 i ich przegląd 0,93 |
+
+Wnioski:
+
+1. Przegląd zdań sprawdza też same słowa. Odrzucone zdania wskazały 19 haseł
+   do poprawy, na przykład brazylijskie „de meio período” i „a grafia” zamiast
+   „os gráficos”, a porównanie ze znanymi różnicami odmian kolejne 4; poprawia
+   je `editor.jsonl`.
+2. Model przepuszcza część zdań brazylijskich: 6% zaakceptowanych miało
+   „Meu pai…” bez rodzajnika, „Ele me disse” albo słowo z Brazylii. Odrzuca je
+   teraz reguła w `build.py`, także w zdaniach z modelu. Zdania z Tatoeby, które
+   nie mają takich cech, mogą nadal brzmieć brazylijsko.
+3. Ponowienie zdań (`generate.py --retry`) obejmuje wszystkie języki, dlatego
+   po nim trzeba sprawdzić, czy pozostałe kursy się nie zmieniły.
+
+Nie sprawdzałem sesji z modelem ani karty w prawdziwym Claude i ChatGPT.
+Wydanie i wdrożenie wymagają Twojej osobnej zgody, a serwer musi poznać `pt`
+przed publikacją programu.
+
 ### Etap 20. Wpisywanie młodych słów, własne słowa i kierunek na stronie
 
 Etap dodałeś 27.12.2026: spośród propozycji, które zostawił Etap 18, wybrałeś
@@ -2944,6 +3167,7 @@ zestawienia słów mylonych między językami, własne słowa z dowolnego tekstu
 | Etap 12, symulacja z modelem: połączenie folderu z kontem i dokończenie sesji w czacie | szacunkowo 1–2 USD (Sonnet w Claude Code, limit 2 USD) | osobna |
 | Etap 12, konto SMTP serwera dla odzyskiwania hasła | brak kosztów modeli; opłata według dostawcy poczty | osobna, przy wdrożeniu |
 | Etap 13, sesja w przeglądarce telefonu | brak | akceptacja etapu 18.11.2026 |
+| Etap 19, przegląd portugalskich odpowiedników i zdań oraz zdania z modelu | 6,38 USD przy Claude Sonnet 5.5 (limit 9 USD) | zatwierdzony 27.12.2026 |
 | Repozytorium GitHub, tag, wydanie, PyPI | brak | osobna dla każdej czynności |
 
 Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie
@@ -2970,6 +3194,7 @@ Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie
 | Urządzenia mają różne wersje programu albo kursu | stałe identyfikatory haseł; `/sync` podaje wersje; starsze urządzenie zachowuje wiersze nieznanych kart i radzi aktualizację |
 | Token programu wycieka z komputera | token w `~/.vocabbot/` z prawami tylko dla właściciela, poza folderem nauki; odłączenie urządzenia na stronie konta; token odświeżania wymieniany przy każdym użyciu |
 | Adres e-mail powiększa zakres danych osobowych | adres opcjonalny, na serwerze wyłącznie jego skrót; `PRIVACY` i `/privacy` opisują zmianę |
+| Kurs portugalski miesza odmianę europejską z brazylijską | wybór odmiany przed przeglądem, osobne pole na formę brazylijską, odrzucanie zdań brazylijskich, nagrania wyłącznie osób z Portugalii (Etap 19) |
 | Strona sesji otwiera serwer na ataki przez przeglądarkę | ciasteczko `HttpOnly`, `Secure` i `SameSite=Strict`, żeton CSRF przy zapisie, polityka CSP, dotychczasowy limit prób logowania |
 
 ---

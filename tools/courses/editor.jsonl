@@ -12,16 +12,23 @@
 {"id": "c00713", "pl": "jasnowłosy, blond", "de": {"word": "blond", "gender": "none", "also": []}, "es": {"word": "rubio", "gender": "none", "also": []}, "fr": {"word": "blond", "gender": "none", "also": []}}
 {"id": "c00736", "pl": "gotowany", "de": {"word": "gekocht", "gender": "none", "also": []}, "es": {"word": "hervido", "gender": "none", "also": ["cocido"]}, "fr": {"word": "bouilli", "gender": "none", "also": []}}
 {"id": "c00762", "pl": "księgarnia", "en": {"word": "bookstore", "also": ["bookshop"]}, "de": {"word": "die Buchhandlung", "gender": "f", "also": []}, "es": {"word": "la librería", "gender": "f", "also": []}, "fr": {"word": "la librairie", "gender": "f", "also": []}}
+{"id": "c00791", "pt": {"word": "curvar-se", "gender": "none", "also": ["inclinar-se", "fazer uma vénia"], "brazil": ""}}
+{"id": "c00834", "pt": {"word": "a fábrica de cerveja", "gender": "f", "also": ["a cervejeira", "a cervejaria"], "brazil": ""}}
 {"id": "c00925", "level": "a1", "pos": "intj", "start": 7, "pl": "do widzenia", "en": {"word": "goodbye", "also": ["bye"]}, "de": {"word": "auf Wiedersehen", "gender": "none", "also": ["tschüss"]}, "es": {"word": "adiós", "gender": "none", "also": ["hasta luego"]}, "fr": {"word": "au revoir", "gender": "none", "also": []}}
 {"id": "c00975", "pl": "podpis (pod zdjęciem)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c00980", "pl": "parking", "en": {"word": "car park", "also": ["parking lot"]}, "de": {"word": "der Parkplatz", "gender": "m", "also": []}, "es": {"word": "el aparcamiento", "gender": "m", "also": ["el estacionamiento"]}, "fr": {"word": "le parking", "gender": "m", "also": []}}
 {"id": "c00982", "pl": "węgiel (pierwiastek)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
+{"id": "c00986", "pt": {"word": "o cartão", "gender": "m", "also": ["a carta"], "brazil": ""}}
 {"id": "c01053", "pl": "centymetr", "en": {"word": "centimeter", "also": ["centimetre"]}, "de": {"word": "der Zentimeter", "gender": "m", "also": []}, "es": {"word": "el centímetro", "gender": "m", "also": []}, "fr": {"word": "le centimètre", "gender": "m", "also": []}}
 {"id": "c01092", "pl": "wykres", "de": {"word": "das Diagramm", "gender": "n", "also": []}, "es": {"word": "el gráfico", "gender": "m", "also": []}, "fr": {"word": "le graphique", "gender": "m", "also": []}}
 {"id": "c01131", "level": "a1", "start": 10}
 {"id": "c01200", "pl": "wspinaczka", "de": {"word": "das Klettern", "gender": "n", "also": []}, "es": {"word": "la escalada", "gender": "f", "also": []}, "fr": {"word": "l'escalade", "gender": "f", "also": []}}
 {"id": "c01268", "level": "a1", "start": 35}
+{"id": "c01535", "pt": {"word": "o cobarde", "gender": "m", "also": [], "brazil": "o covarde"}}
+{"id": "c01536", "pt": {"word": "cobarde", "gender": "none", "also": [], "brazil": "covarde"}}
 {"id": "c01579", "pl": "przechodzić (przez), przekraczać", "de": {"word": "überqueren", "gender": "none", "also": []}, "es": {"word": "cruzar", "gender": "none", "also": []}, "fr": {"word": "traverser", "gender": "none", "also": []}}
+{"id": "c01654", "pt": {"word": "bolas", "gender": "none", "also": ["raios", "poça"], "brazil": "droga"}}
+{"id": "c01671", "pt": {"word": "os dados", "gender": "pl", "also": []}}
 {"id": "c01680", "level": "a1", "start": 30}
 {"id": "c01706", "sense": "the month", "pl": "grudzień", "de": {"word": "der Dezember", "gender": "m", "also": []}, "es": {"word": "diciembre", "gender": "m", "also": [], "bare": true}, "fr": {"word": "décembre", "gender": "m", "also": [], "bare": true}, "note": "Wiktionary files the months as proper names; Spanish and French months go without an article"}
 {"id": "c01879", "pl": "dinozaur", "de": {"word": "der Dinosaurier", "gender": "m", "also": []}, "es": {"word": "el dinosaurio", "gender": "m", "also": []}, "fr": {"word": "le dinosaure", "gender": "m", "also": []}}
@@ -56,10 +63,14 @@
 {"id": "c02947", "pl": "dzień dobry (po południu)", "de": {"word": "guten Tag", "gender": "none", "also": []}, "es": {"word": "buenas tardes", "gender": "none", "also": []}, "fr": {"word": "", "gender": "none", "also": []}, "note": "French says bonjour, the entry of good morning"}
 {"id": "c02948", "level": "a1", "start": 2, "de": {"word": "guten Morgen", "gender": "none", "also": ["guten Tag"]}}
 {"id": "c02949", "pl": "dobranoc", "de": {"word": "gute Nacht", "gender": "none", "also": []}, "es": {"word": "buenas noches", "gender": "none", "also": []}, "fr": {"word": "bonne nuit", "gender": "none", "also": []}}
+{"id": "c02989", "pt": {"word": "a avozinha", "gender": "f", "also": ["a avó"], "brazil": "a vovó"}}
+{"id": "c02996", "pt": {"word": "os gráficos", "gender": "pl", "also": ["as artes gráficas", "o grafismo"], "brazil": ""}}
 {"id": "c03020", "pl": "grillowany, z grilla", "de": {"word": "gegrillt", "gender": "none", "also": []}, "es": {"word": "a la parrilla", "gender": "none", "also": []}, "fr": {"word": "grillé", "gender": "none", "also": []}}
+{"id": "c03022", "pt": {"word": "o sorriso rasgado", "gender": "m", "also": ["o sorriso aberto", "o sorriso largo"], "brazil": ""}}
 {"id": "c03028", "pl": "ziemia (grunt)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c03049", "pl": "przewodnik (książka)", "de": {"word": "der Reiseführer", "gender": "m", "also": []}, "es": {"word": "la guía", "gender": "f", "also": []}, "fr": {"word": "le guide", "gender": "m", "also": []}}
 {"id": "c03085", "pl": "podawać, wręczać", "de": {"word": "reichen", "gender": "none", "also": ["geben"]}, "es": {"word": "pasar", "gender": "none", "also": ["dar"]}, "fr": {"word": "passer", "gender": "none", "also": ["tendre"]}}
+{"id": "c03086", "pt": {"word": "a mala", "gender": "f", "also": ["a carteira", "a mala de mão"], "brazil": "a bolsa"}}
 {"id": "c03137", "level": "a1", "start": 16}
 {"id": "c03143", "level": "a1", "start": 21}
 {"id": "c03150", "pl": "dyrektor szkoły", "en": {"word": "headteacher", "also": ["principal", "head teacher"]}, "de": {"word": "der Schulleiter", "gender": "m", "also": []}, "es": {"word": "el director", "gender": "m", "also": []}, "fr": {"word": "le directeur", "gender": "m", "also": []}}
@@ -89,12 +100,15 @@
 {"id": "c03719", "pl": "kilogram, kilo", "de": {"word": "das Kilo", "gender": "n", "also": []}, "es": {"word": "el kilo", "gender": "m", "also": []}, "fr": {"word": "le kilo", "gender": "m", "also": []}}
 {"id": "c03721", "pl": "kilometr", "en": {"word": "kilometer", "also": ["kilometre"]}, "de": {"word": "der Kilometer", "gender": "m", "also": []}, "es": {"word": "el kilómetro", "gender": "m", "also": []}, "fr": {"word": "le kilomètre", "gender": "m", "also": []}}
 {"id": "c03779", "pl": "nazwisko", "en": {"word": "last name", "also": ["surname", "family name"]}, "de": {"word": "der Nachname", "gender": "m", "also": ["der Familienname"]}, "es": {"word": "el apellido", "gender": "m", "also": []}, "fr": {"word": "le nom de famille", "gender": "m", "also": ["le nom"]}}
+{"id": "c03811", "pt": {"word": "a trela", "gender": "f", "also": [], "brazil": "a guia"}}
 {"id": "c03825", "pl": "uczyć się (czegoś), nauczyć się", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c03826", "pl": "uczący się, uczeń", "de": {"word": "der Lernende", "gender": "m", "also": ["der Lerner"]}, "es": {"word": "el aprendiz", "gender": "m", "also": []}, "fr": {"word": "l'apprenant", "gender": "m", "also": []}}
 {"id": "c03832", "pl": "skóra (materiał)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
+{"id": "c03851", "pt": {"word": "o poder legislativo", "gender": "m", "also": ["a legislatura"], "brazil": ""}}
 {"id": "c03930", "pl": "litr", "en": {"word": "liter", "also": ["litre"]}, "de": {"word": "der Liter", "gender": "m", "also": []}, "es": {"word": "el litro", "gender": "m", "also": []}, "fr": {"word": "le litre", "gender": "m", "also": []}}
 {"id": "c03936", "level": "a1", "start": 27}
 {"id": "c03940", "level": "a1", "start": 29}
+{"id": "c03970", "pt": {"word": "folgadamente", "gender": "none", "also": ["frouxamente"], "brazil": ""}}
 {"id": "c04037", "pl": "makijaż", "en": {"word": "make-up", "also": ["makeup"]}, "de": {"word": "das Make-up", "gender": "n", "also": []}, "es": {"word": "el maquillaje", "gender": "m", "also": []}, "fr": {"word": "le maquillage", "gender": "m", "also": []}}
 {"id": "c04042", "pl": "centrum handlowe", "de": {"word": "das Einkaufszentrum", "gender": "n", "also": []}, "es": {"word": "el centro comercial", "gender": "m", "also": []}, "fr": {"word": "le centre commercial", "gender": "m", "also": []}}
 {"id": "c04044", "level": "a1", "start": 8}
@@ -105,8 +119,8 @@
 {"id": "c04265", "pl": "mama", "en": {"word": "mom", "also": ["mum"]}, "de": {"word": "die Mama", "gender": "f", "also": []}, "es": {"word": "la mamá", "gender": "f", "also": []}, "fr": {"word": "la maman", "gender": "f", "also": []}}
 {"id": "c04291", "level": "a1"}
 {"id": "c04305", "level": "a1", "start": 42}
-{"id": "c04335", "pl": "pan (przed nazwiskiem)", "en": {"word": "Mr", "also": ["Mr."]}, "de": {"word": "der Herr", "gender": "m", "also": []}, "es": {"word": "el señor", "gender": "m", "also": []}, "fr": {"word": "monsieur", "gender": "m", "also": [], "bare": true}}
-{"id": "c04336", "pl": "pani (przed nazwiskiem)", "en": {"word": "Mrs", "also": ["Mrs."]}, "de": {"word": "die Frau", "gender": "f", "also": []}, "es": {"word": "la señora", "gender": "f", "also": []}, "fr": {"word": "madame", "gender": "f", "also": [], "bare": true}}
+{"id": "c04335", "pl": "pan (przed nazwiskiem)", "en": {"word": "Mr", "also": ["Mr."]}, "de": {"word": "der Herr", "gender": "m", "also": []}, "es": {"word": "el señor", "gender": "m", "also": []}, "fr": {"word": "monsieur", "gender": "m", "also": [], "bare": true}, "pt": {"word": "o senhor", "gender": "m", "also": []}}
+{"id": "c04336", "pl": "pani (przed nazwiskiem)", "en": {"word": "Mrs", "also": ["Mrs."]}, "de": {"word": "die Frau", "gender": "f", "also": []}, "es": {"word": "la señora", "gender": "f", "also": []}, "fr": {"word": "madame", "gender": "f", "also": [], "bare": true}, "pt": {"word": "a senhora", "gender": "f", "also": ["a dona"]}}
 {"id": "c04377", "level": "a1", "start": 13}
 {"id": "c04429", "pl": "sąsiad", "en": {"word": "neighbor", "also": ["neighbour"]}, "de": {"word": "der Nachbar", "gender": "m", "also": []}, "es": {"word": "el vecino", "gender": "m", "also": []}, "fr": {"word": "le voisin", "gender": "m", "also": []}}
 {"id": "c04474", "level": "a1", "pos": "particle", "start": 4, "pl": "nie (odpowiedź)", "de": {"word": "nein", "gender": "none", "also": []}, "es": {"word": "", "gender": "none", "also": []}, "fr": {"word": "non", "gender": "none", "also": []}, "note": "Spanish 'no' is already the entry for nie"}
@@ -123,6 +137,7 @@
 {"id": "c04740", "pl": "za granicą, za granicę", "de": {"word": "im Ausland", "gender": "none", "also": ["ins Ausland"]}, "es": {"word": "en el extranjero", "gender": "none", "also": []}, "fr": {"word": "à l'étranger", "gender": "none", "also": []}}
 {"id": "c04765", "pl": "po południu (o godzinie)", "de": {"word": "nachmittags", "gender": "none", "also": []}, "es": {"word": "de la tarde", "gender": "none", "also": []}, "fr": {"word": "de l'après-midi", "gender": "none", "also": []}}
 {"id": "c04816", "de": {"word": "", "gender": "none", "also": []}, "note": "'der Elternteil' is rare; die Eltern is its own concept"}
+{"id": "c04837", "pt": {"word": "a tempo parcial", "gender": "none", "also": ["em part-time"], "brazil": "de meio período"}}
 {"id": "c04914", "pl": "na (każdy), za (sztukę)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c04917", "pl": "odsetek", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c04953", "pl": "benzyna", "en": {"word": "petrol", "also": ["gas", "gasoline"]}, "de": {"word": "das Benzin", "gender": "n", "also": []}, "es": {"word": "la gasolina", "gender": "f", "also": []}, "fr": {"word": "l'essence", "gender": "f", "also": []}}
@@ -134,6 +149,7 @@
 {"id": "c05120", "pl": "poczta (listy, przesyłki)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05122", "pl": "poczta (urząd)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05148", "pl": "ćwiczyć", "en": {"word": "practice", "also": ["practise"]}, "de": {"word": "üben", "gender": "none", "also": []}, "es": {"word": "practicar", "gender": "none", "also": []}, "fr": {"word": "s'entraîner", "gender": "none", "also": ["pratiquer"]}}
+{"id": "c05352", "pt": {"word": "o cachorrinho", "gender": "m", "also": ["o cachorro"], "brazil": "o filhote"}}
 {"id": "c05355", "pl": "czysty (bez domieszek)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05359", "pl": "cel, zamiar", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05397", "pl": "rzucać (np. palenie), rezygnować", "de": {"word": "aufhören", "gender": "none", "also": ["kündigen"]}, "es": {"word": "dejar", "gender": "none", "also": []}, "fr": {"word": "arrêter", "gender": "none", "also": ["quitter"]}}
@@ -146,13 +162,20 @@
 {"id": "c05755", "pl": "wzrost, podwyżka", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05776", "pl": "rakieta (kosmiczna)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c05794", "pl": "mniej więcej", "de": {"word": "ungefähr", "gender": "none", "also": []}, "es": {"word": "aproximadamente", "gender": "none", "also": []}, "fr": {"word": "environ", "gender": "none", "also": []}}
+{"id": "c05870", "pt": {"word": "a sandes", "gender": "f", "also": ["a sanduíche"], "brazil": "o sanduíche"}}
 {"id": "c05984", "pl": "wybór, selekcja", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c06012", "sense": "the month", "pl": "wrzesień", "de": {"word": "der September", "gender": "m", "also": []}, "es": {"word": "septiembre", "gender": "m", "also": [], "bare": true}, "fr": {"word": "septembre", "gender": "m", "also": [], "bare": true}, "note": "Wiktionary files the months as proper names; Spanish and French months go without an article"}
 {"id": "c06067", "level": "a1", "start": 22}
 {"id": "c06130", "pl": "chory", "de": {"word": "krank", "gender": "none", "also": []}, "es": {"word": "enfermo", "gender": "none", "also": []}, "fr": {"word": "malade", "gender": "none", "also": []}}
+{"id": "c06176", "pt": {"word": "o lava-loiça", "gender": "m", "also": ["a pia"], "brazil": "a pia"}}
 {"id": "c06205", "pl": "skóra (ciała)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
+{"id": "c06214", "pt": {"word": "a palmada", "gender": "f", "also": ["a bofetada", "o estalo"], "brazil": "o tapa"}}
+{"id": "c06246", "pt": {"word": "despedaçar", "gender": "none", "also": ["estilhaçar", "esmagar"], "brazil": ""}}
+{"id": "c06279", "pt": {"word": "pôr de molho", "gender": "none", "also": ["demolhar", "deixar de molho"], "brazil": ""}}
 {"id": "c06336", "level": "a1", "pos": "intj", "start": 20, "pl": "przepraszam, przykro mi", "en": {"word": "sorry", "also": ["excuse me"]}, "de": {"word": "Entschuldigung", "gender": "none", "also": ["es tut mir leid"]}, "es": {"word": "perdón", "gender": "none", "also": ["lo siento", "disculpe"]}, "fr": {"word": "pardon", "gender": "none", "also": ["désolé", "excusez-moi"]}}
+{"id": "c06369", "pt": {"word": "gaseificado", "gender": "none", "also": ["com gás", "espumante"], "brazil": ""}}
 {"id": "c06371", "level": "a1", "start": 33}
+{"id": "c06405", "pt": {"word": "o chapinhar", "gender": "m", "also": ["o chape"], "brazil": ""}}
 {"id": "c06420", "pl": "ośrodek sportowy", "en": {"word": "sports center", "also": ["sports centre"]}, "de": {"word": "das Sportzentrum", "gender": "n", "also": []}, "es": {"word": "el polideportivo", "gender": "m", "also": []}, "fr": {"word": "le centre sportif", "gender": "m", "also": []}}
 {"id": "c06449", "pl": "stopień (schodów), schodek", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c06499", "pl": "surowy, srogi", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
@@ -160,6 +183,7 @@
 {"id": "c06586", "pl": "studiować", "de": {"word": "studieren", "gender": "none", "also": ["lernen"]}, "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c06619", "pl": "pomyślnie, z powodzeniem", "de": {"word": "erfolgreich", "gender": "none", "also": []}, "es": {"word": "con éxito", "gender": "none", "also": []}, "fr": {"word": "avec succès", "gender": "none", "also": []}}
 {"id": "c06637", "pl": "odpowiedni", "de": {"word": "geeignet", "gender": "none", "also": []}, "es": {"word": "adecuado", "gender": "none", "also": []}, "fr": {"word": "approprié", "gender": "none", "also": []}}
+{"id": "c06678", "pt": {"word": "solidário", "gender": "none", "also": ["compreensivo"], "brazil": ""}}
 {"id": "c06732", "pl": "kostium kąpielowy", "en": {"word": "swimming costume", "also": ["swimsuit"]}, "de": {"word": "der Badeanzug", "gender": "m", "also": []}, "es": {"word": "el bañador", "gender": "m", "also": ["el traje de baño"]}, "fr": {"word": "le maillot de bain", "gender": "m", "also": []}}
 {"id": "c06775", "pl": "wysoki (o człowieku)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c06820", "es": {"word": "el televisor", "gender": "m", "also": []}}
@@ -171,14 +195,17 @@
 {"id": "c06945", "pl": "sprzątać, porządkować", "de": {"word": "aufräumen", "gender": "none", "also": []}, "es": {"word": "ordenar", "gender": "none", "also": []}, "fr": {"word": "ranger", "gender": "none", "also": []}}
 {"id": "c06957", "pl": "do (czasu), aż do", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c06981", "level": "a1", "start": 32}
+{"id": "c07011", "pt": {"word": "a tartaruga", "gender": "f", "also": []}}
 {"id": "c07020", "pl": "wycieczka (objazdowa), zwiedzanie", "de": {"word": "die Rundfahrt", "gender": "f", "also": ["die Tour"]}, "es": {"word": "el recorrido", "gender": "m", "also": ["la gira"]}, "fr": {"word": "le circuit", "gender": "m", "also": []}}
 {"id": "c07086", "pl": "podróżnik, podróżny", "en": {"word": "traveler", "also": ["traveller"]}, "de": {"word": "der Reisende", "gender": "m", "also": []}, "es": {"word": "el viajero", "gender": "m", "also": []}, "fr": {"word": "le voyageur", "gender": "m", "also": []}}
 {"id": "c07123", "pl": "spodnie", "en": {"word": "trousers", "also": ["pants"]}, "de": {"word": "die Hose", "gender": "f", "also": []}, "es": {"word": "los pantalones", "gender": "pl", "also": ["el pantalón"]}, "fr": {"word": "le pantalon", "gender": "m", "also": []}}
 {"id": "c07125", "pl": "prawdziwy (zgodny z prawdą)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
+{"id": "c07127", "pt": {"word": "o trompete", "gender": "m", "also": ["a trompete"]}}
 {"id": "c07159", "pl": "telewizja", "en": {"word": "TV", "also": ["television"]}, "de": {"word": "das Fernsehen", "gender": "n", "also": []}, "es": {"word": "la televisión", "gender": "f", "also": ["la tele"]}, "fr": {"word": "la télévision", "gender": "f", "also": ["la télé"]}}
 {"id": "c07253", "pl": "nieszczęśliwy", "de": {"word": "unglücklich", "gender": "none", "also": []}, "es": {"word": "infeliz", "gender": "none", "also": []}, "fr": {"word": "malheureux", "gender": "none", "also": []}}
 {"id": "c07372", "pl": "ważny (np. bilet)", "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c07401", "keep": false, "note": "'the very same' duplicates same (adj)"}
+{"id": "c07423", "pt": {"word": "a vivenda", "gender": "f", "also": ["a moradia", "a casa de campo"], "brazil": ""}}
 {"id": "c07443", "pl": "odwiedzający, zwiedzający", "es": {"word": "el visitante", "gender": "m", "also": []}, "note": "two concepts shared one Polish meaning; the note in brackets keeps both"}
 {"id": "c07472", "pl": "kelnerka", "de": {"word": "die Kellnerin", "gender": "f", "also": []}, "es": {"word": "la camarera", "gender": "f", "also": ["la mesera"]}, "fr": {"word": "la serveuse", "gender": "f", "also": []}}
 {"id": "c07513", "level": "a1", "start": 19}

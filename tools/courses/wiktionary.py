@@ -1,7 +1,7 @@
 """One pass over the Wiktionary extract: compact records of the words the courses need.
 
 English entries are kept for the CEFR-J headwords, with their translations
-into German, Spanish, French and Polish. German, Spanish and French entries
+into the other course languages and Polish. The entries of those languages
 are kept for every lemma (not for inflected forms), with gender, plural and
 other forms, and pronunciation: the IPA and the Wikimedia Commons file name of
 a recording. The records go to .cache/work/*.jsonl.
@@ -20,8 +20,8 @@ from vocabbot.courses import AUDIO_FILE
 
 from sources import WIKTIONARY, WORK
 
-TARGETS = ("de", "es", "fr", "it", "pl")  # Polish entries serve to check the Polish meanings
-TRANSLATION_LANGS = ("de", "es", "fr", "it", "pl")
+TARGETS = ("de", "es", "fr", "it", "pt", "pl")  # Polish entries serve to check the Polish meanings
+TRANSLATION_LANGS = ("de", "es", "fr", "it", "pt", "pl")
 POS = {
     "noun",
     "verb",
@@ -42,6 +42,7 @@ LANG_NAMES = {
     b'"lang": "Spanish"': "es",
     b'"lang": "French"': "fr",
     b'"lang": "Italian"': "it",
+    b'"lang": "Portuguese"': "pt",
     b'"lang": "Polish"': "pl",
 }
 SKIP_TAGS = {
@@ -73,6 +74,19 @@ def head_genders(expansion: str, word: str) -> list[str]:
     rest = expansion[len(word) :] if expansion.startswith(word) else expansion
     rest = rest.split("(")[0]
     return [g for g in re.findall(r"(?<![\w])([mfn])(?![\w])", rest) if g in "mfn"]
+
+
+# Wiktionary gives Brazilian pronunciation first; the course teaches the European one, so a
+# Portuguese word takes the sounds marked with this tag and never those of another variety
+VARIETY = {"pt": "Portugal"}
+
+
+def of_variety(sounds: list[dict[str, Any]], lang: str) -> list[dict[str, Any]]:
+    """The sounds of the variety the course teaches; all of them where it teaches no single one."""
+    wanted = VARIETY.get(lang)
+    if wanted is None:
+        return sounds
+    return [s for s in sounds if wanted in (s.get("tags") or []) and "Brazil" not in s["tags"]]
 
 
 def first_ipa(sounds: list[dict[str, Any]], prefer: tuple[str, ...] = ()) -> str | None:
@@ -117,7 +131,7 @@ def first_audio(sounds: list[dict[str, Any]], lang: str) -> str | None:
     """The Wikimedia Commons file name of the word's recording, standard variety first."""
     recordings = [
         s
-        for s in sounds
+        for s in of_variety(sounds, lang)
         if isinstance(s.get("audio"), str)
         and AUDIO_FILE.match(s["audio"])
         and (s.get("ogg_url") or s.get("mp3_url"))
@@ -172,6 +186,8 @@ def is_lemma(entry: dict[str, Any]) -> bool:
 def compact_target(entry: dict[str, Any]) -> dict[str, Any]:
     word = entry["word"]
     forms = entry.get("forms") or []
+    sounds = entry.get("sounds") or []
+    lang = str(entry.get("lang_code"))
     head = next(
         (h.get("expansion") for h in entry.get("head_templates") or [] if h.get("expansion")), ""
     )
@@ -185,8 +201,8 @@ def compact_target(entry: dict[str, Any]) -> dict[str, Any]:
         "word": word,
         "pos": entry.get("pos"),
         "head": head[:160],
-        "ipa": first_ipa(entry.get("sounds") or []),
-        "audio": first_audio(entry.get("sounds") or [], str(entry.get("lang_code"))),
+        "ipa": first_ipa(of_variety(sounds, lang)),
+        "audio": first_audio(sounds, lang),
         # English meanings of the word, used to check that it translates back to the English concept
         "gloss": [
             g[:120] for s in (entry.get("senses") or [])[:8] for g in (s.get("glosses") or [])[-1:]
@@ -195,8 +211,7 @@ def compact_target(entry: dict[str, Any]) -> dict[str, Any]:
     if genders:
         record["gender"] = genders
     sound_notes = " ".join(
-        str(s.get("note") or "") + " " + " ".join(s.get("tags") or [])
-        for s in entry.get("sounds") or []
+        str(s.get("note") or "") + " " + " ".join(s.get("tags") or []) for s in sounds
     )
     if (
         "aspirated" in head.lower()

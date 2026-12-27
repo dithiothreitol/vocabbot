@@ -15,8 +15,8 @@
   var LOGIN = meta("vocabbot-login");
   var VERSION = meta("vocabbot-version");
   var NS = "http://www.w3.org/2000/svg";
-  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT" };
-  var LANG_DOTS = { en: "var(--blue-solid)", de: "var(--amber-solid)", es: "var(--red-solid)", fr: "var(--purple-solid)", it: "var(--green-solid)" };
+  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT", pt: "pt-PT" };
+  var LANG_DOTS = { en: "var(--blue-solid)", de: "var(--amber-solid)", es: "var(--red-solid)", fr: "var(--purple-solid)", it: "var(--green-solid)", pt: "var(--teal-solid)" };
   var GRADE_TONE = { know: "green", known: "green", almost: "amber", dont_know: "red" };
   var GRADE_ICON = { know: "check", known: "check", almost: "approx", dont_know: "x" };
   var PHASE_TONE = { "new": "blue", review: "purple", drill: "amber" };

@@ -40,8 +40,9 @@ At most three, each tied to a number above, each phrased as an option:
   of genders for the recent nouns.
 - Many `confusions` (`mixups_30.hard` plus `near` against `typed`): a larger
   `sibling_gap_days`, or `mix=blocks`.
-- Several related languages (Spanish, Italian, French) with few `confusions`:
-  learning them by families (`together`), which keeps the same words together.
+- Several related languages (Spanish, Portuguese, Italian, French) with few
+  `confusions`: learning them by families (`together`), which keeps the same
+  words together.
 - A family set (`families.together`) with `mixups_per_100` growing over the
   weeks: back to separate languages (`together=none`).
 - A level complete soon (`levels_complete`): the next level for that

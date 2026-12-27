@@ -13,8 +13,10 @@ take off [phrase] = startować (o samolocie)
 ```
 
 - Left of `=`: the word as the learner should type it. Nouns of German,
-  Spanish, French and Italian take their article (`der`, `die`, `das`; `el`,
-  `la`; `le`, `la`; `il`, `lo`, `la`), which also sets the gender.
+  Spanish, French, Italian and Portuguese take their article (`der`, `die`,
+  `das`; `el`, `la`; `le`, `la`; `il`, `lo`, `la`; `o`, `a`), which also sets
+  the gender. A Portuguese phrase that begins with the preposition `a` needs its
+  part of speech: `a pé [adv] = pieszo`.
 - `(m)`, `(f)` or `(n)` gives the gender where the article does not show it
   (French and Italian `l'`, Spanish `el agua`).
 - `[noun]`, `[verb]`, `[adj]`, `[adv]`, `[phrase]` and the other parts of

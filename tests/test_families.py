@@ -84,14 +84,14 @@ def test_the_shape_and_the_parts_of_two_forms() -> None:
 def test_every_rule_of_endings_fits_ten_concepts_of_the_courses() -> None:
     root = Path(vocabbot.__file__).parent / "data" / "courses"
     lemmas: dict[str, dict[str, str]] = defaultdict(dict)
-    for lang in ("es", "it", "fr"):
+    for lang in ("es", "pt", "it", "fr"):
         for level in store.LEVELS:
             for line in (root / lang / f"{level}.jsonl").read_text("utf-8").splitlines():
                 entry = json.loads(line)
                 lemmas[entry["concept"]].setdefault(lang, entry["lemma"])
     found: Counter[str] = Counter()
     for words in lemmas.values():
-        if len(words) == 3:
+        if len(words) == 4:
             fitting = families.rule(words)
             if fitting:
                 found[json.dumps(fitting, sort_keys=True)] += 1
@@ -105,6 +105,7 @@ def test_every_rule_of_endings_fits_ten_concepts_of_the_courses() -> None:
         "es": "ción",
         "fr": "tion",
     }
+    assert families.rule({"es": "información", "pt": "informação"}) == {"es": "ción", "pt": "ção"}
     assert families.rule({"es": "información"}) is None
 
 

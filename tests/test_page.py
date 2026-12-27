@@ -40,6 +40,25 @@ def test_every_text_the_session_page_asks_for_exists() -> None:
     assert card <= set(TEXTS["card"]), card - set(TEXTS["card"])
 
 
+def test_every_course_language_has_a_voice_a_colour_and_a_name() -> None:
+    codes = set(assets.known_languages())
+    assert set(pages.COURSES) == codes
+    for name in ("app.js", "card.html"):
+        voices = re.search(r"var VOICES = \{([^}]*)\}", pages.static_text(name))
+        assert voices and set(re.findall(r'(\w+): "', voices[1])) == codes, name
+    dots = re.search(r"var LANG_DOTS = \{([^}]*)\}", pages.static_text("app.js"))
+    assert dots and set(re.findall(r'(\w+): "', dots[1])) == codes
+    colours = {re.sub(r"var\(|\)", "", c) for c in re.findall(r'"(var\([^"]+)"', dots[1])}
+    assert len(colours) == len(codes)
+    style, page = pages.static_text("site.css"), pages.static_text("app.html")
+    for colour in colours:
+        # in the light and in the dark theme
+        assert style.count(f"{colour}:") == page.count(f"{colour}:") == 2, colour
+    for code in codes:
+        assert f".dot.{code} " in style
+        assert code in TEXTS["lang_names"]
+
+
 def test_the_session_page_keeps_no_text_it_does_not_show() -> None:
     script = pages.static_text("app.js")
     named = set(re.findall(r'"([a-z][a-z0-9_]*)"', script))

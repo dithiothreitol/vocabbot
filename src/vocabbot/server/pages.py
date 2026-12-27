@@ -56,7 +56,7 @@ REPO = "https://github.com/dithiothreitol/vocabbot"
 PACKAGE = "https://pypi.org/project/vocabbot/"
 CODE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
 COURSE_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
-COURSES = ("en", "de", "es", "fr", "it")  # the order of the courses on the start page
+COURSES = ("en", "de", "es", "fr", "it", "pt")  # the order of the courses on the start page
 INDEXED = ("/", "/privacy")  # the pages of the sitemap
 # what the crawlers of search engines and of AI assistants leave alone: forms and the API
 PRIVATE = (
@@ -280,7 +280,7 @@ FLOATS = (
     ("en", "word"),
     ("fr", "le mot"),
     ("it", "la parola"),
-    ("en", "language"),
+    ("pt", "a língua"),
 )
 RIBBON = (
     (
@@ -289,18 +289,22 @@ RIBBON = (
         ("es", "el perro"),
         ("fr", "le chien"),
         ("it", "il cane"),
+        ("pt", "o cão"),
         ("en", "house"),
         ("de", "das Haus"),
         ("es", "la casa"),
         ("fr", "la maison"),
         ("it", "la casa"),
+        ("pt", "a casa"),
     ),
     (
+        ("pt", "o livro"),
         ("it", "il libro"),
         ("fr", "le livre"),
         ("es", "el libro"),
         ("de", "das Buch"),
         ("en", "book"),
+        ("pt", "a água"),
         ("it", "l'acqua"),
         ("fr", "l'eau"),
         ("es", "el agua"),

@@ -38,7 +38,8 @@ Konfigurację uruchamia prośba „skonfiguruj VocabBota” albo polecenie
 `/vocabbot:vocab-start`. VocabBot pyta o:
 
 - języki, od jednego do trzech spośród angielskiego, niemieckiego,
-  hiszpańskiego, francuskiego i włoskiego;
+  hiszpańskiego, francuskiego, włoskiego i portugalskiego (w odmianie
+  z Portugalii);
 - poziom każdego języka: A1–A2 dla początkujących, B1–B2 dla
   średniozaawansowanych albo krótki test poziomujący w razie wątpliwości;
 - liczbę nowych słów dziennie dla wszystkich języków razem (domyślnie 15)
@@ -72,13 +73,13 @@ w drugim.
   i przykładem, a słowo wraca tego samego dnia w utrwalaniu. Ustawienie
   planu `new_words=show` pokazuje każde nowe słowo przed pytaniem.
 - Pytanie pokazuje polskie znaczenie i zdanie z luką. Rzeczowniki
-  niemieckie, hiszpańskie, francuskie i włoskie wymagają rodzajnika. Znak „?”
+  we wszystkich językach poza angielskim wymagają rodzajnika. Znak „?”
   oznacza „nie wiem”. Przy słowie, które pamiętasz co najmniej 21 dni, możesz
   napisać „pokaż” (w terminalu sam Enter), zobaczyć odpowiedź i ocenić się:
   wiem, prawie albo nie wiem.
 - Wpisane słowo silnik ocenia od razu: wiem, prawie albo nie wiem, z podanym
   powodem. Brak rodzajnika przy rzeczowniku daje „nie wiem”, a wielka litera
-  w angielskim, hiszpańskim, francuskim i włoskim jest tylko uwagą. Gdy
+  w językach innych niż niemiecki jest tylko uwagą. Gdy
   wpiszesz inne dobre słowo o tym samym znaczeniu, pytanie wraca bez zapisu
   oceny. Słowa z błędną odpowiedzią wracają pod koniec sesji.
 - W terminalu poprawna odpowiedź zapisuje się od razu i zwija się do

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "courses"
 import audio
 import build
 import generate
+import review_lang
 import wiktionary
 
 
@@ -183,6 +184,195 @@ def test_months_go_without_an_article_where_the_language_says_so() -> None:
     assert entry["bare"] is True and entry["sources"][0] == "cefrj"
 
 
+def test_portuguese_nouns_verbs_and_their_forms() -> None:
+    lexicon = build.Lexicon()
+    lexicon.by_word["mão"].append(
+        {"word": "mão", "pos": "noun", "ipa": "/ˈmɐ̃w̃/", "plural": ["mãos"]}
+    )
+    lexicon.by_word["novo"].append({"word": "novo", "pos": "adj", "feminine": ["nova"]})
+    lexicon.by_word["lavar"].append(
+        {"word": "lavar", "pos": "verb", "ipa": "/lɐˈvaɾ/", "participle": ["lavado"]}
+    )
+
+    def word(pos: str, **decision: Any) -> build.Word:
+        found = build.reviewed_word("pt", pos, {"also": [], **decision}, lexicon)
+        assert found is not None
+        return found
+
+    hand = word("noun", word="a mão", gender="f")
+    assert (hand.display, hand.lemma, hand.forms) == ("a mão", "mão", {"plural": "as mãos"})
+    glasses = word("noun", word="os óculos", gender="pl")
+    assert (glasses.display, glasses.gender) == ("os óculos", "pl")
+    assert word("adj", word="novo").forms == {"feminine": "nova"}
+    # Wiktionary has "infecioso" only in its Brazilian spelling; "modelo" does not change
+    assert word("adj", word="infecioso").forms == {"feminine": "infeciosa"}
+    assert word("adj", word="modelo").forms == {}
+    assert word("verb", word="lavar-se").forms == {"participle": "lavado"}
+    # a plural the review did not mark is no noun in the singular
+    plural = {"word": "as mãos", "gender": "f", "also": []}
+    assert build.reviewed_word("pt", "noun", plural, lexicon) is None
+
+
+def test_portuguese_gaps_hold_the_contraction_that_shows_the_gender() -> None:
+    table = build.Word("pt", "mesa", "a mesa", "f")
+    assert build.find_gap("A mesa é nova.", table, "noun") == ("A mesa", True)
+    assert build.find_gap("O livro está na mesa.", table, "noun") == ("na mesa", False)
+    assert build.find_gap("Fui à mesa.", table, "noun") == ("à mesa", False)
+    # "a" before a masculine noun is a preposition and stays in the sentence
+    foot = build.Word("pt", "pé", "o pé", "m")
+    assert build.find_gap("Vamos a pé.", foot, "noun") == ("pé", False)
+
+
+def test_brazilian_sentences_are_left_out() -> None:
+    for text in (
+        "Você fala português?",
+        "Ela está lendo um livro.",
+        "O ônibus está atrasado.",
+        "Isso é econômico.",
+        "Me diga a verdade.",
+        "Meu pai é empresário.",
+        "Posso segurar sua mão?",
+        "Ele me disse a verdade.",
+        "O soldado me deu água.",
+        "Esqueci de desligar o gás!",
+        "O policial levantou a caixa.",
+        "Eu vou te ligar amanhã.",
+        "Pode me mostrar?",
+        "Eu toco em uma banda.",
+        "Eu nasci em 4 de junho.",
+    ):
+        assert build.other_variety(text, "pt"), text
+    for text in (
+        "Vocês falam português?",
+        "Ela está a ler um livro.",
+        "O autocarro está atrasado.",
+        "Onde estavas quando te liguei?",
+        "As ciências têm muitos ramos.",
+        "Diz-me a verdade.",
+        "O meu pai é empresário.",
+        "Ela é minha irmã.",
+        "Fiquei em minha casa.",
+        "O jantar é por minha conta.",
+        "Dói-me o estômago.",
+        "Ele não me disse a verdade.",
+        "O que nos falta?",
+        "A reunião nos Estados Unidos correu bem.",
+        "Esqueci-me de desligar o gás!",
+        "Toda a gente sabe isso.",
+        "Gosto de romances policiais.",
+        "Vou ligar-te amanhã.",
+        "Não há razão para se preocupar.",
+        "Um grama de sal numa tigela.",
+    ):
+        assert not build.other_variety(text, "pt"), text
+    assert not build.other_variety("Me llamo Ana.", "es")
+
+
+def test_the_brazilian_word_is_a_right_answer() -> None:
+    lexicon = build.Lexicon()
+    for feminine, base in (("económica", "económico"), ("econômica", "econômico")):
+        lexicon.by_word[base].append({"word": base, "pos": "adj", "feminine": [feminine]})
+
+    def word(pos: str, european: str, brazil: str, gender: str = "none") -> tuple[str, build.Word]:
+        decision = {"word": european, "gender": gender, "also": [], "brazil": brazil}
+        found = build.reviewed_word("pt", pos, decision, lexicon)
+        assert found is not None
+        return pos, found
+
+    words = [
+        word("noun", "o autocarro", "o ônibus", "m"),
+        word("adj", "económico", "econômico"),
+        word("noun", "a receção", "a recepção", "f"),
+        word("noun", "o facto", "o fato", "m"),
+        word("noun", "o fato", "o terno", "m"),
+        word("noun", "a avó", "a avó", "f"),
+        word("noun", "o telemóvel", "celular", "m"),
+        word("verb", "gabar-se", "se gabar"),
+        word("noun", "o polícia", "o policial", "m"),
+        word("noun", "o metro", "o metrô", "m"),
+        word("noun", "o metro", "o metro", "m"),
+    ]
+    spellings = build.accept_variants(words, lexicon)
+    # spellings serve the language, other words only their entry
+    assert spellings == {
+        "económica": "econômica",
+        "económico": "econômico",
+        "receção": "recepção",
+    }
+    assert [found.accept for _, found in words] == [
+        ["o ônibus"],
+        [],
+        [],
+        ["o fato"],
+        ["o terno"],
+        [],
+        ["o celular"],
+        [],
+        ["o policial"],
+        ["o metrô"],
+        [],
+    ]
+    # the word of the larger variety gives the entry its everyday place
+    assert words[0][1].frequency == build.zipf("ônibus", "pt") > build.zipf("autocarro", "pt")
+
+
+def test_a_decision_about_one_added_language_edits_only_its_entry() -> None:
+    assert build.edited_languages(None) == frozenset()
+    assert build.edited_languages({"id": "c1", "pt": {}}) == {"pt"}
+    assert build.edited_languages({"id": "c1", "pl": "pan", "pt": {}}) == set(build.LANGS)
+
+
+def test_a_spelling_that_is_another_course_word_stays_with_its_entry() -> None:
+    words = [
+        ("noun", build.Word("pt", "conselho", "o conselho", "m", variant="o concelho")),
+        ("noun", build.Word("pt", "concelho", "o concelho", "m")),
+    ]
+    assert build.accept_variants(words, build.Lexicon()) == {}
+    assert words[0][1].accept == ["o concelho"]
+
+
+def test_portuguese_pronunciation_comes_from_portugal() -> None:
+    sounds = [
+        {"ipa": "/ʒaˈne(j).ɾu/", "tags": ["Brazil"]},
+        {"ipa": "/ʒɐˈnɐj.ɾu/", "tags": ["Portugal"]},
+        {"audio": "LL-Q5146 (por)-MedK1-janeiro.wav", "ogg_url": "u", "tags": ["Brazil"]},
+        {"audio": "Pt janeiro.ogg", "ogg_url": "u"},
+    ]
+    record = {"word": "janeiro", "pos": "noun", "lang_code": "pt", "senses": [{}], "sounds": sounds}
+    january = wiktionary.compact_target(record)
+    assert january["ipa"] == "/ʒɐˈnɐj.ɾu/" and "audio" not in january
+    own = {"audio": "LL-Q5146 (por)-Santamarcanda-janeiro.wav", "ogg_url": "u"}
+    sounds.append({**own, "tags": ["Portugal"]})
+    assert wiktionary.compact_target(record)["audio"] == own["audio"]
+
+
+def test_portuguese_recordings_come_from_listed_speakers(tmp_path: Path) -> None:
+    titles = [
+        "LL-Q5146 (por)-MedK1-casa.wav",
+        "LL-Q5146 (por)-MedK1-mesa.wav",
+        "LL-Q5146 (por)-Nelson Ricardo 2500-casa.wav",
+        "LL-Q5146 (por)-Santamarcanda-guarda-chuva.wav",
+        "LL-Q5146 (por)-Santamarcanda-porta.wav",
+    ]
+    (tmp_path / "por.txt").write_text("\n".join(titles) + "\n", "utf-8")
+    assert audio.index("pt", tmp_path) == {
+        "casa": titles[2],
+        "guarda-chuva": titles[3],
+        "porta": titles[4],
+    }
+
+
+def test_the_review_of_portuguese_asks_for_the_brazilian_word() -> None:
+    item = {"id": "c00001"}
+    body = review_lang.request_body("pt", [item])
+    row = body["output_config"]["format"]["schema"]["properties"]["items"]["items"]
+    assert "brazil" in row["required"] and "people in Portugal" in body["system"]
+    italian = review_lang.request_body("it", [item])
+    row = italian["output_config"]["format"]["schema"]["properties"]["items"]["items"]
+    assert row["required"] == ["id", "word", "gender", "also"]
+    assert "Brazil" not in italian["system"] and "{" not in italian["system"]
+
+
 def test_editor_concepts_have_their_own_ids(tmp_path: Path) -> None:
     import concepts
 
@@ -316,13 +506,18 @@ def test_lingua_libre_names_give_the_word_and_one_voice(tmp_path: Path) -> None:
 
 
 def test_a_written_sentence_needs_its_gap_once_and_a_translation() -> None:
-    entry = {"level": "a1"}
+    entry = {"lang": "de", "level": "a1"}
     assert generate.problems(entry, "Der Hund schläft.", "Der Hund", "Pies śpi.") == []
     assert generate.problems(entry, "Der Hund sieht den Hund.", "Hund", "Pies.") == ["gap"]
     assert generate.problems(entry, "Die Katze schläft.", "Hund", "Kot śpi.") == ["gap"]
     long = " ".join(["Wort"] * 12) + " Hund."
     assert generate.problems(entry, long, "Hund", "Długie zdanie.") == ["length"]
     assert generate.problems(entry, "Der Hund schläft.", "Der Hund", " ") == ["polish"]
+    suit = {"lang": "pt", "level": "a1"}
+    assert generate.problems(suit, "O fato é azul.", "O fato", "Garnitur jest niebieski.") == []
+    assert generate.problems(suit, "O meu pai é alto.", "O", "Mój tata jest wysoki.") == []
+    brazilian = generate.problems(suit, "Meu fato é azul.", "fato", "Mój garnitur jest niebieski.")
+    assert brazilian == ["variety"]
 
 
 def test_only_accepted_sentences_enter_the_courses(
@@ -407,10 +602,11 @@ def test_a_correction_of_an_entry_gives_what_the_course_holds() -> None:
             if "example" in entry:
                 corrected += 1
                 assert sources == ["wordfreq", "editor", "commons"]
-                assert held[concept]["sources"][-2:] == ["editor", "commons"]
+                tail = ["editor", "commons"] if "audio" in held[concept] else ["editor"]
+                assert held[concept]["sources"][-len(tail) :] == tail
                 # a sentence of the editors needs no author from Tatoeba
                 assert f"{lang}-{concept}\t" not in attributed
-    assert corrected == 3
+    assert corrected == 47
 
 
 def test_a_reflexive_verb_keeps_no_recording_of_the_bare_verb() -> None:

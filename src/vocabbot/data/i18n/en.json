@@ -81,7 +81,7 @@
       {
         "icon": "languages",
         "title": "Up to three languages at once",
-        "text": "English, German, Spanish, French and Italian, from A1 to B2. Words from your chosen languages are interleaved in a single session."
+        "text": "English, German, Spanish, French, Italian and Portuguese, from A1 to B2. Words from your chosen languages are interleaved in a single session."
       },
       {
         "icon": "devices",
@@ -215,7 +215,7 @@
     "works_with": "Works with",
     "hero_accent": "with an AI assistant",
     "seo_title": "VocabBot · Learn vocabulary with an AI assistant",
-    "seo_description": "For Polish speakers: English, German, Spanish, French and Italian vocabulary from A1 to B2, with FSRS spaced repetition in Claude, ChatGPT, a terminal or a browser.",
+    "seo_description": "For Polish speakers: English, German, Spanish, French, Italian and Portuguese vocabulary, A1 to B2, with FSRS reviews in Claude, ChatGPT or a browser.",
     "social_alt": "VocabBot: vocabulary learning with an AI assistant and spaced repetition",
     "nav_day": "Session",
     "nav_languages": "Languages",
@@ -225,14 +225,15 @@
       "de": "German",
       "es": "Spanish",
       "fr": "French",
-      "it": "Italian"
+      "it": "Italian",
+      "pt": "Portuguese"
     },
     "stats_label": "VocabBot in numbers",
     "stats": [
       {
         "name": "languages",
         "label": "Languages",
-        "note": "English, German, Spanish, French and Italian"
+        "note": "English, German, Spanish, French, Italian and Portuguese"
       },
       {
         "name": "levels",
@@ -271,7 +272,7 @@
       }
     ],
     "langs_eyebrow": "Courses",
-    "langs_title": "Five languages from A1 to B2",
+    "langs_title": "Six languages from A1 to B2",
     "langs_lead": "The courses are designed for learners whose base language is Polish. Entries include the Polish meaning, forms, pronunciation and an example sentence.",
     "langs_total": "Total",
     "langs_caption": "{lang}: number of entries by level",
@@ -286,7 +287,7 @@
       },
       {
         "q": "Which languages can I learn?",
-        "a": "The courses cover English, German, Spanish, French and Italian from A1 to B2. A learning plan can include one, two or three languages at once. The courses are designed for Polish speakers."
+        "a": "The courses cover English, German, Spanish, French, Italian and Portuguese (the European variety) from A1 to B2. A learning plan can include one, two or three languages at once. The courses are designed for Polish speakers."
       },
       {
         "q": "How does spaced repetition work?",

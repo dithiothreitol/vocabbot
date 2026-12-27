@@ -3,8 +3,8 @@
 **English** · [Polski](README.pl.md)
 
 VocabBot teaches vocabulary in one, two or three languages at once: English,
-German, Spanish, French and Italian, from A1 to B2, for learners whose base language
-is Polish. It follows the way the SuperMemo vocabulary courses work: new
+German, Spanish, French, Italian and European Portuguese, from A1 to B2, for
+learners whose base language is Polish. It follows the way the SuperMemo vocabulary courses work: new
 words in order of frequency, three grades for every answer, reviews on the
 day an algorithm sets, and a drill of the words that went wrong. One engine
 serves three ways in: the `vocabbot` program in a terminal, a plugin for
@@ -46,11 +46,12 @@ describes a server of your own.
   rules of the language: right gives "wiem", a small slip (a diacritic, one
   letter in a longer word, another form of the word, another article of the
   same gender) gives "prawie", anything else "nie wiem". The article belongs
-  to a German, Spanish, French or Italian noun, so a missing one or a wrong
-  gender gives "nie wiem" with the reason named. A capital letter and a
-  hyphen are only a remark, except in the spelling of German nouns. British
-  and American spellings are both right. When the learner types another word
-  of the course with the same meaning, the engine saves nothing and asks once
+  to a German, Spanish, French, Italian or Portuguese noun, so a missing one
+  or a wrong gender gives "nie wiem" with the reason named. A capital letter
+  and a hyphen are only a remark, except in the spelling of German nouns.
+  British and American spellings are both right, and so are the Brazilian
+  words and spellings in Portuguese. When the learner types another word of
+  the course with the same meaning, the engine saves nothing and asks once
   more. A word known before the course gets the grade "znane wcześniej". The
   drill has two grades: "wiem" takes the card out and any other answer keeps
   it there. A grade can be changed on the same day.
@@ -110,19 +111,21 @@ describes a server of your own.
 | Spanish | 1009 | 1126 | 1713 | 1733 |
 | French | 1004 | 1140 | 1704 | 1731 |
 | Italian | 1003 | 1134 | 1681 | 1758 |
+| Portuguese | 1012 | 1143 | 1709 | 1739 |
 
 The courses are built from open data: the levels from the CEFR-J
 Vocabulary Profile, the translations, genders, forms and pronunciation from
 Wiktionary (through kaikki.org), the order from wordfreq and the example
 sentences with Polish translations from Tatoeba. Claude Sonnet 5.5 reviewed
-the meanings and equivalents of all 6600 concepts, and the Italian
-equivalents of 6700 concepts when Italian joined the courses. In a sample of 1200
-entries, 1.2% had a wrong meaning, equivalent or gender. Where Tatoeba has no
-sentence for an entry, Claude Sonnet 5.5 wrote one and the example review
-checked it, so 99.5% of the entries have an example. 81.5% of the entries link
-a recording on Wikimedia Commons (Wiktionary, Lingua Libre), from 98–99% of
-the English entries to 27–79% of the Italian ones. Learners add their own
-words from any text.
+the meanings and equivalents of all 6600 concepts, and the Italian and the
+Portuguese equivalents of 6700 concepts when each language joined the courses.
+In a sample of 1200 entries taken before Portuguese joined, 1.2% had a wrong
+meaning, equivalent or gender. Where Tatoeba has no sentence for an entry,
+Claude Sonnet 5.5 wrote one and the example review checked it, so 99.6% of the
+entries have an example. 72.5% of the entries link a recording on Wikimedia
+Commons (Wiktionary, Lingua Libre), from 98–99% of the English entries to
+6–69% of the Portuguese ones, which take only speakers from Portugal. Learners
+add their own words from any text.
 
 ## Install
 

@@ -3,8 +3,9 @@
 Every concept enters the courses through a decision: the model review
 (tools/courses/review.jsonl) or the editors (tools/courses/editor.jsonl, which
 wins where both decide). A decision names the sense, the Polish meaning and the
-German, Spanish and French equivalents with their gender. The builder adds
-article, forms and pronunciation from the Wiktionary entries, chooses an
+equivalents in the course languages with their gender. The builder adds
+article, forms and pronunciation from the Wiktionary entries, makes the
+Brazilian word or spelling of a Portuguese entry a right answer, chooses an
 example sentence with a Polish translation (the decisions of the example
 review live in tools/courses/examples.jsonl), orders every level by frequency
 after the editors' starting list, and writes one course file per language and
@@ -21,26 +22,34 @@ from typing import Any
 
 import wordfreq
 
+from vocabbot.answers import edit_distance, plain
+
 import audio
 from concepts import EDITOR_POS, Concept
 from concepts import read as read_concepts
-from sources import COURSES, TOOLS, WORK
+from sources import COURSES, LANGUAGE_RULES, TOOLS, WORK
 from tatoeba import Corpus, course_links, polish_links, read_sentences, tokens
 from wiktionary import load
 
-LANGS = ("en", "de", "es", "fr", "it")
-TARGETS = ("de", "es", "fr", "it")
+LANGS = ("en", "de", "es", "fr", "it", "pt")
+TARGETS = ("de", "es", "fr", "it", "pt")
 # the languages the review chose in one pass; a language added later has its own file
 FIRST_TARGETS = ("de", "es", "fr")
-ADDED_REVIEWS = {"it": TOOLS / "review-it.jsonl"}
+ADDED_REVIEWS = {"it": TOOLS / "review-it.jsonl", "pt": TOOLS / "review-pt.jsonl"}
 COURSE_POS = {"intj": "interj"}
 ARTICLES = {
     "de": {"m": "der", "f": "die", "n": "das"},
     "es": {"m": "el", "f": "la"},
     "fr": {"m": "le", "f": "la"},
     "it": {"m": "il", "f": "la"},
+    "pt": {"m": "o", "f": "a"},
 }
-PLURAL_ARTICLES = {"de": "die", "es": {"m": "los", "f": "las"}, "fr": "les"}
+PLURAL_ARTICLES = {
+    "de": "die",
+    "es": {"m": "los", "f": "las"},
+    "fr": "les",
+    "pt": {"m": "os", "f": "as"},
+}
 IT_VOWEL = tuple("aeiouhàèéìíòóùú")
 IT_PLURAL = ("i", "gli", "le")
 ARTICLE_WORDS = {
@@ -78,6 +87,41 @@ ARTICLE_WORDS = {
         "dei",
         "degli",
         "delle",
+    },
+    # with the contractions, which show the gender as the article does: na mesa, pelo telefone
+    "pt": {
+        "o",
+        "a",
+        "os",
+        "as",
+        "um",
+        "uma",
+        "uns",
+        "umas",
+        "do",
+        "da",
+        "dos",
+        "das",
+        "no",
+        "na",
+        "nos",
+        "nas",
+        "ao",
+        "à",
+        "aos",
+        "às",
+        "pelo",
+        "pela",
+        "pelos",
+        "pelas",
+        "num",
+        "numa",
+        "nuns",
+        "numas",
+        "dum",
+        "duma",
+        "duns",
+        "dumas",
     },
     "en": set(),
 }
@@ -159,14 +203,20 @@ OVERRIDES = TOOLS / "overrides.json"
 EDITOR = TOOLS / "editor.jsonl"
 EXAMPLES = TOOLS / "examples.jsonl"
 GENERATED = TOOLS / "generated.jsonl"
-VERSION = "2026.12.1"  # raise it with every change of the sources or of the rules
+VERSION = "2026.12.2"  # raise it with every change of the sources or of the rules
 MAX_ACCEPT = 3
 # parts of speech that count as function words when a level is put in order
 FUNCTION_POS = frozenset({"prep", "pron", "conj", "det", "particle"})
 FUNCTION_WINDOW, FUNCTION_LIMIT = 10, 3  # at most 3 function words in any 10 entries
 EXAMPLE_CANDIDATES = 3  # sentences the example review judges for one entry
 # Plural articles, for nouns used only in the plural (die Eltern, les gens, los padres)
-PLURAL_ONLY_ARTICLES = {"de": ("die",), "es": ("los", "las"), "fr": ("les",), "it": IT_PLURAL}
+PLURAL_ONLY_ARTICLES = {
+    "de": ("die",),
+    "es": ("los", "las"),
+    "fr": ("les",),
+    "it": IT_PLURAL,
+    "pt": ("os", "as"),
+}
 # A sentence with one of these words never becomes an example, whatever the
 # example review says; the review judges everything else, including violence.
 VULGAR_WORDS = {
@@ -180,6 +230,8 @@ VULGAR_WORDS = {
     r"couilles?|nique\w*|foutre|sexe|sexuel\w*|sexy|cul",
     "it": r"cazz\w*|merd\w*|stronz\w*|puttan\w*|troi[ae]|vaffanculo|fanculo|coglion\w*|"
     r"fottut\w*|fott\w*|culo|figa|fica|sesso|sessual\w*|sexy|porc[oa]\s+dio",
+    "pt": r"merd\w*|porra|caralh\w*|fod[ae]\w*|fodid\w*|put[ao]s?|cona|conas|buceta\w*|cu|cus|"
+    r"pi[rç]oca\w*|cabr[ãõ]\w*|paneleiro\w*|punheta\w*|sexo|sexua\w*|sexy",
     "pl": r"kurw\w*|chuj\w*|huj\w*|pierdol\w*|pierdziel\w*|jeb\w*|zajeb\w*|pizd\w*|dziwk\w*|"
     r"skurwysyn\w*|cip\w*|seks\w*|fiut\w*|kutas\w*|dupa|dupy|dupie|dupę|dupą|dupek|dupka",
 }
@@ -191,6 +243,51 @@ VULGAR = {
 
 def vulgar(text: str, lang: str) -> bool:
     return bool(VULGAR[lang].search(text))
+
+
+# Most Portuguese sentences of Tatoeba are Brazilian. What marks a sentence so beyond doubt never
+# reaches the example review; the review judges the rest.
+BRAZILIAN = re.compile(
+    r"(?<!\w)(?:você|(?:est(?:ou|ás?|amos|ão|ava[ms]?|ávamos)|ficou|fica|continua)\s+(?:\w+\s+)?"
+    r"(?!quando\b|segundo\b|mundo\b|lindo\b)\w+(?:ando|endo|indo)|(?!estômago|fêmea)\w*[êô][mn][aeiou]\w*|"
+    r"ônibus|trem|trens|celular(?:es)?|banheiros?|geladeiras?|sorvetes?|equipes?|bebês?|fatos?|"
+    r"café da manhã|xícaras?|aeromoças?|esportes?|times?|registr\w+|planej\w+|chec[aeo]\w*|"
+    r"cachorr\w+|sucos?|abacaxis?|resfriados?|câmeras?|usuári[ao]s?|contat\w+|(?:o|um|os|uns) "
+    r"polici(?:al|ais)|mamãe|papai|vov[óô]|cadê|né|pr[ao]s?|(?<!toda )a gente|"
+    r"quatorze|garot(?:inh)?[ao]s?|come grama|em uma?|em \d+ de [a-zç]+)(?!\w)|"
+    r"^\W*(?:me|te|lhe)\s|"
+    r"(?<!me )(?<!te )(?<!se )(?<!nos )\besquec(?:o|es?|i|eu|emos|eram|er) de\b",
+    re.IGNORECASE,
+)
+# "o meu pai" has its article in Portugal, "meu pai" has none in Brazil. After these words the
+# article is there already, or the possessive needs none ("é meu", "em minha casa").
+BEFORE_POSSESSIVE = (
+    r"[oa]s?|aos?|às?|[dn][oa]s?|pel[oa]s?|[dn]?est[ea]s?|[dn]?ess[ea]s?|[dn]?aquel[ea]s?|"
+    r"[dn]?uma?s?|[dn]?uns|és?|são|sou|somos|foi|foram|era[ms]?|ser|será|seja|algu(?:m|ns|mas?)|"
+    r"nenhu(?:m|ns|mas?)|cada|qualquer|outr[oa]s?|dois|duas|três|muit[oa]s|vári[oa]s"
+)
+BARE_POSSESSIVE = re.compile(
+    rf"(?:^\W*|[.!?;:,–-]\s+|(?<!\w)(?!(?:{BEFORE_POSSESSIVE})\s)\w+\s+)"
+    r"(?:meus?|minhas?|teus?|tuas?|seus?|suas?|noss[oa]s?|voss[oa]s?)\s+"
+    r"(?!deus\b|senhor|amor\b|car[oa]|querid|casa\b|conta\b|culpa\b|lado\b|ver\b|e\b|ou\b)\w+",
+    re.IGNORECASE,
+)
+# "ele disse-me" in Portugal is "ele me disse" in Brazil
+EARLY_PRONOUN = re.compile(
+    r"(?:^\W*|[.!?;,]\s+)(?:(?:eu|tu|el[ea]s?|nós|isso|isto|tom|mary|maria)\s+(?:nos|vos)|"
+    r"(?:eu|tu|el[ea]s?|nós|isso|isto|tom|mary|maria|[oa]s? (?!que\b)\w+)\s+"
+    r"(?:me|te|se|lhes?))\s+\w+|"
+    # "vou ligar-te" is "vou te ligar"
+    r"(?<!\w)(?:v(?:ou|ai|amos|ão)|posso|pode(?:[ms]|mos|ria)?|quer(?:o|es|em|emos|ia)?|"
+    r"dev(?:o|e|es|em|emos|ia))\s+(?:me|te|se|lhes?|nos)\s+\w+[aeio]r(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def other_variety(text: str, lang: str) -> bool:
+    """The sentence is plainly in a variety the course does not teach."""
+    marks = (BRAZILIAN, BARE_POSSESSIVE, EARLY_PRONOUN)
+    return lang == "pt" and any(mark.search(text) for mark in marks)
 
 
 IPA = re.compile(r"^(/[^/]+/|\[[^\]]+\])$")
@@ -226,8 +323,9 @@ class Lexicon:
             for prefix in ("sich ", "se ", "s'", "się "):
                 if word.startswith(prefix):
                     return self.find(word[len(prefix) :], pos)
-            if word.endswith(" się"):
-                return self.find(word[: -len(" się")], pos)
+            for suffix in (" się", "-se"):
+                if word.endswith(suffix):
+                    return self.find(word[: -len(suffix)], pos)
         return found
 
 
@@ -443,6 +541,7 @@ class Word:
     two_ways: bool = False  # Wiktionary gives the word two pronunciations
     frequency: float = 0.0
     bare: bool = False  # a noun shown without an article (Spanish and French months)
+    variant: str | None = None  # the word of the variety the course does not teach (o ônibus)
 
 
 def target_word(
@@ -474,7 +573,7 @@ def target_word(
         if record:
             built.ipa = valid_ipa(record.get("ipa"))
             built.audio = own_recording(record, word)
-            built.forms = target_forms(lang, pos, built.gender, record)
+            built.forms = target_forms(lang, pos, built.gender, record, word)
         fill_pronunciation(built, lexicon.by_word.get(word, []))
         built.frequency = zipf(word, lang)
         candidates.append((float(order), order, built))
@@ -494,14 +593,22 @@ def target_word(
     return best
 
 
-def target_forms(lang: str, pos: str, gender: str | None, record: dict[str, Any]) -> dict[str, str]:
+# Wiktionary keeps many of these as participles, or only in the Brazilian spelling
+REGULAR_ADJECTIVE_PT = re.compile(r"\w+(?:[ai]d|os|iv|[ií]c|[óá]ri|ent|ssim)o")
+
+
+def target_forms(
+    lang: str, pos: str, gender: str | None, record: dict[str, Any], word: str
+) -> dict[str, str]:
     forms: dict[str, str] = {}
     if pos == "noun" and record.get("plural") and gender:
         plural = record["plural"][0]
         if plural != "-":
             forms["plural"] = plural_display(lang, gender, plural)
-    if pos == "adj" and lang in ("es", "fr", "it") and record.get("feminine"):
+    if pos == "adj" and lang in ("es", "fr", "it", "pt") and record.get("feminine"):
         forms["feminine"] = record["feminine"][0]
+    elif pos == "adj" and lang == "pt" and REGULAR_ADJECTIVE_PT.fullmatch(word):
+        forms["feminine"] = word[:-1] + "a"
     if pos == "adj" and lang == "de" and record.get("comparative"):
         forms["comparative"] = record["comparative"][0]
     if pos == "verb":
@@ -595,7 +702,9 @@ def split_display(text: str, lang: str) -> tuple[str | None, str]:
     if lang in ("fr", "it") and text.casefold().startswith("l'"):
         return "l'", text[2:].strip()
     head, sep, rest = text.partition(" ")
-    heads = {"il", "lo", "la"} if lang == "it" else {"der", "die", "das", "el", "la", "le"}
+    heads = {"it": {"il", "lo", "la"}, "pt": {"o", "a"}}.get(
+        lang, {"der", "die", "das", "el", "la", "le"}
+    )
     if sep and head.casefold() in heads:
         return head.casefold(), rest.strip()
     return None, text
@@ -681,7 +790,9 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
         word = plural
         record = lexicon.find(word.lemma, "noun")
     elif pos == "noun":
-        plural_heads = PLURAL_ARTICLES_ANY | (set(IT_PLURAL) if lang == "it" else set())
+        plural_heads = PLURAL_ARTICLES_ANY | (
+            set(PLURAL_ONLY_ARTICLES[lang]) if lang in ("it", "pt") else set()
+        )
         if text.split()[0].casefold() in plural_heads or decision.get("gender") == "none":
             return None  # a noun the course would have to show in the plural
         article, core = split_display(text, lang)
@@ -707,11 +818,112 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
     if record:
         word.ipa = valid_ipa(record.get("ipa"))
         word.audio = own_recording(record, word.lemma)
-        if word.gender != "pl":
-            word.forms = target_forms(lang, pos, word.gender, record)
+    if word.gender != "pl":
+        word.forms = target_forms(lang, pos, word.gender, record or {}, word.lemma)
     fill_pronunciation(word, lexicon.by_word.get(word.lemma, []))
     word.frequency = zipf(word.lemma, lang)
+    if lang == "pt":
+        word.variant = brazilian(pos, word, decision, lexicon)
+        if word.variant:
+            # wordfreq counts both varieties together, and Brazil writes more: "autocarro" would
+            # come long after its everyday place without the frequency of "ônibus"
+            core = split_display(word.variant, lang)[1]
+            word.frequency = max(word.frequency, zipf(core, lang))
     return word
+
+
+def brazilian(pos: str, word: Word, decision: dict[str, Any], lexicon: Lexicon) -> str | None:
+    """The Brazilian word for the same thing, when it is not the European one."""
+    text = " ".join(str(decision.get("brazil") or "").split())
+    if pos == "verb" and text.casefold().startswith("se "):
+        text = text[3:] + "-se"  # "se gabar" is "gabar-se" with the pronoun moved
+    if not text or text.casefold() == word.display.casefold():
+        return None
+    if pos == "noun" and not word.bare:
+        article, core = split_display(text, "pt")
+        if article is None and text.split()[0].casefold() not in PLURAL_ONLY_ARTICLES["pt"]:
+            found = (lexicon.find(core, "noun") or {}).get("gender") or [word.gender]
+            if found[0] not in ARTICLES["pt"]:
+                return None
+            text = with_article(ARTICLES["pt"][found[0]], core)
+    return None if text.casefold() == word.display.casefold() else text
+
+
+REGULAR_LENGTH = 5  # shorter words one letter apart are other words (facto, fato)
+
+
+def spelling_pairs(european: str, brazilian: str) -> dict[str, str] | None:
+    """The words of two forms that differ only in spelling, or None for different words.
+
+    "económico" and "econômico" differ by an accent, "receção" and "recepção" by one letter
+    inside the word; "o autocarro" and "o ônibus", or "o polícia" and "o policial", are
+    different words.
+    """
+    ours, theirs = european.casefold().split(), brazilian.casefold().split()
+    if len(ours) != len(theirs):
+        return None
+    pairs = {}
+    for a, b in zip(ours, theirs, strict=True):
+        if a == b:
+            continue
+        one_letter = (
+            min(len(a), len(b)) >= REGULAR_LENGTH
+            and plain(a)[-2:] == plain(b)[-2:]
+            and edit_distance(plain(a), plain(b)) == 1
+        )
+        # the grader reads letters only, so a compound with a hyphen goes to the entry
+        if not (a.isalpha() and b.isalpha() and (plain(a) == plain(b) or one_letter)):
+            return None
+        pairs[a] = b
+    return pairs
+
+
+def accept_variants(words: list[tuple[str, Word]], lexicon: Lexicon) -> dict[str, str]:
+    """Make the Brazilian word of every entry a right answer; return the pairs of spellings.
+
+    A pair of spellings serves the whole language (data/lang/pt.json), so its other forms
+    are right too (económica, econômica). A different word, a spelling that is a word of the
+    course itself, or a word that another entry keeps in Brazil too ("o metro" is "o metrô" as
+    a train and "o metro" as a measure) belongs to its own entry only.
+    """
+    own = {part.casefold() for _, word in words for part in word.lemma.split()}
+    kept: set[str] = set()
+    for _, word in words:
+        there = (word.variant or word.display).casefold().split()
+        kept.update(part for part in word.display.casefold().split() if part in there)
+    spellings: dict[str, str] = {}
+    taken: set[str] = set()
+    for pos, word in words:
+        if word.variant is None:
+            continue
+        pairs = spelling_pairs(word.display, word.variant)
+        if pairs is not None:
+            core = split_display(word.variant, word.lang)[1]
+            forms = target_forms(word.lang, pos, word.gender, lexicon.find(core, pos) or {}, core)
+            for name, form in word.forms.items():
+                pairs.update(spelling_pairs(form, forms.get(name, "")) or {})
+            fits = all(
+                a not in kept
+                and b not in own
+                and spellings.get(a, b) == b
+                and (b not in taken or a in spellings)
+                for a, b in pairs.items()
+            )
+            if fits:
+                spellings.update(pairs)
+                taken.update(pairs.values())
+                continue
+        if word.variant.casefold() not in (a.casefold() for a in word.accept):
+            word.accept.append(word.variant)
+    return dict(sorted(spellings.items()))
+
+
+def write_spellings(lang: str, spellings: dict[str, str]) -> None:
+    """Keep the pairs of spellings in the answer rules of the language."""
+    path = LANGUAGE_RULES / f"{lang}.json"
+    data = json.loads(path.read_text("utf-8"))
+    data["spellings"] = spellings
+    path.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 def attach_generated(
@@ -825,12 +1037,26 @@ class Draft:
     words: dict[str, Word]
     sense: str
     reviewed: bool = False
-    edited: bool = False
+    edited: frozenset[str] = frozenset()  # the languages with a decision of the editors
     start: int | None = None  # place in the A1 starting list
 
 
-def drafts(concepts: list[Concept]) -> tuple[list[Draft], Counter[str]]:
-    """One draft per concept with a decision of the review or of the editors."""
+def edited_languages(edit: dict[str, Any] | None) -> frozenset[str]:
+    """The languages whose entries name the editors as a source.
+
+    A decision about an added language alone (Portuguese) leaves the others as they were.
+    """
+    if edit is None:
+        return frozenset()
+    named = set(edit) - {"id", "note"}
+    return frozenset(named if named <= set(ADDED_REVIEWS) else LANGS)
+
+
+def drafts(concepts: list[Concept]) -> tuple[list[Draft], Counter[str], dict[str, str]]:
+    """One draft per concept with a decision of the review or of the editors.
+
+    Also what is missing, and the pairs of European and Brazilian spellings.
+    """
     english: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     any_pos: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for record in load("english.jsonl"):
@@ -856,7 +1082,9 @@ def drafts(concepts: list[Concept]) -> tuple[list[Draft], Counter[str]]:
             if lang not in (edit or {}):
                 # Italian months go without an article, as the Spanish and French ones do
                 spanish = decision.get("es") or {}
-                if spanish.get("bare"):
+                # Portuguese says "a internet", though Spanish and Italian need no article
+                own_article = lang == "pt" and split_display(str(choice.get("word")), lang)[0]
+                if spanish.get("bare") and not own_article:
                     gender = choice.get("gender")
                     if gender not in ("m", "f"):
                         gender = spanish.get("gender")  # a month: masculine in both languages
@@ -899,11 +1127,12 @@ def drafts(concepts: list[Concept]) -> tuple[list[Draft], Counter[str]]:
                 words,
                 str(decision.get("sense") or ""),
                 reviewed=review is not None,
-                edited=edit is not None,
+                edited=edited_languages(edit),
                 start=int(start) if start is not None else None,
             )
         )
-    return out, missing
+    portuguese = [(d.concept.pos, d.words["pt"]) for d in out if "pt" in d.words]
+    return out, missing, accept_variants(portuguese, lexicons["pt"])
 
 
 # ---------------------------------------------------------------- examples
@@ -927,7 +1156,10 @@ def find_gap(text: str, word: Word, pos: str) -> tuple[str, bool] | None:
         if pos == "noun" and word.lang in ARTICLES:
             before = text[:start]
             previous = re.search(r"(\w+'|\w+\s)$", before)
-            if previous and previous.group(1).strip().casefold() in ARTICLE_WORDS[word.lang]:
+            head = previous.group(1).strip().casefold() if previous else ""
+            if head == "a" and word.lang == "pt" and word.gender != "f":
+                head = ""  # the preposition: "a pé"
+            if previous and head in ARTICLE_WORDS[word.lang]:
                 start = previous.start(1)
             elif start == 0:
                 return None  # "Schlag einen Nagel ein": at the start without an article, a verb
@@ -976,6 +1208,8 @@ def example_candidates(
             continue
         polish, route = corpus.polish[sid]
         if vulgar(sentence.text, word.lang) or vulgar(polish.text, "pl"):
+            continue
+        if other_variety(sentence.text, word.lang):
             continue
         indirect = 0 if route == "direct" else 1 if route == "en" else 3 if "+" in route else 2
         count = len(tokens(sentence.text))
@@ -1132,7 +1366,7 @@ def entry_of(draft: Draft, word: Word, example: dict[str, Any] | None) -> dict[s
         (["cefrj"] if concept.from_cefrj else [])
         + ["enwiktionary", "wordfreq"]
         + (["review"] if draft.reviewed else [])
-        + (["editor"] if draft.edited else [])
+        + (["editor"] if word.lang in draft.edited else [])
         + (["tatoeba"] if example else [])
         + (["commons"] if word.audio else [])
     )
@@ -1270,7 +1504,7 @@ def ordered(items: list[dict[str, Any]], start: dict[str, int]) -> list[dict[str
 
 def build(sample_only: bool = False) -> dict[str, Any]:
     concepts = read_concepts()
-    built, missing = drafts(concepts)
+    built, missing, spellings = drafts(concepts)
     polish = read_sentences("pl")
     to_polish = polish_links()
     between = course_links()
@@ -1342,6 +1576,8 @@ def build(sample_only: bool = False) -> dict[str, Any]:
         report["languages"][lang] = stats
         if not sample_only:
             write_course(lang, by_level)
+    if not sample_only:
+        write_spellings("pt", spellings)
     write_candidates(entries, candidates)
     (WORK / "entries.json").write_bytes(json.dumps(entries, ensure_ascii=False).encode("utf-8"))
     merges = "".join("\t".join(m) + "\n" for m in MERGES)

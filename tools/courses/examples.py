@@ -35,7 +35,14 @@ CANDIDATES = WORK / "example-candidates.jsonl"
 REQUESTS = WORK / "examples-requests.jsonl"
 BATCH = WORK / "examples-batch.json"
 DECISIONS = TOOLS / "examples.jsonl"
-LANGUAGES = {"en": "English", "de": "German", "es": "Spanish", "fr": "French", "it": "Italian"}
+LANGUAGES = {
+    "en": "English",
+    "de": "German",
+    "es": "Spanish",
+    "fr": "French",
+    "it": "Italian",
+    "pt": "European Portuguese",
+}
 POS_NAMES = {
     "noun": "noun",
     "verb": "verb",
@@ -52,7 +59,7 @@ POS_NAMES = {
 }
 ISSUES = ["none", "sense", "part_of_speech", "idiom", "translation", "content", "unnatural"]
 
-SYSTEM = """You check example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French and Italian at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
+SYSTEM = """You check example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian and European Portuguese at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
 
 Each item is one course entry: the language, the word, its part of speech, its Polish meaning, the English headword and sense the entry stands for, and up to three candidate sentences, each with its gap (the part the learner types) and its Polish translation.
 
@@ -61,8 +68,9 @@ Choose the first candidate that meets every condition:
 2. The Polish translation renders the whole sentence faithfully, and the entry's Polish meaning, or a natural form of it, is what the gap means in the sentence.
 3. The sentence is natural standard language suitable for adult learners: no vulgar or sexual content, no slurs, no graphic violence, nothing hateful or demeaning.
 4. A learner understands the sentence without further context.
+5. A European Portuguese sentence is what people in Portugal say and write. Reject Brazilian usage: você or a gente as the ordinary "you" or "we", estar with a gerund (está fazendo), an object pronoun at the start of the sentence (Me diga), ter for haver (tem um livro na mesa), Brazilian spelling (econômico, fato for facto) and vocabulary (ônibus, trem, celular).
 
-Answer pick with the number of that candidate, or 0 when no candidate meets every condition. Answer issue with what is wrong with the first candidate (none when you pick it): sense, part_of_speech, idiom, translation, content or unnatural. Answer with one object per item, in the order of the items."""
+Answer pick with the number of that candidate, or 0 when no candidate meets every condition. Answer issue with what is wrong with the first candidate (none when you pick it): sense, part_of_speech, idiom, translation, content or unnatural (Brazilian usage counts as unnatural). Answer with one object per item, in the order of the items."""
 
 SCHEMA = {
     "type": "object",

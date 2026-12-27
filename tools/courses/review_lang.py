@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 import time
 from datetime import date
@@ -50,6 +51,36 @@ LANGUAGES = {
         ),
         "genders": ["m", "f", "pl", "none"],
     },
+    "pt": {
+        "name": "European Portuguese",
+        "form": (
+            "a noun with its definite article in the singular (o, a), a verb in the infinitive"
+            " (with -se after a hyphen when the verb is reflexive in this sense, as in"
+            " lavar-se), an adjective in the masculine singular. Months go without an article"
+            " (janeiro), and so do possessives and other determiners (seu, nenhum). A noun the"
+            " sense needs in the plural takes its plural article (os óculos, as calças) and the"
+            " gender pl."
+        ),
+        "genders": ["m", "f", "pl", "none"],
+        # the field of the word another variety uses, and what the model is told about it
+        "variety": "brazil",
+        "variety_rule": (
+            "The course teaches the Portuguese of Portugal, so word and also hold only what"
+            " people in Portugal say and write (o autocarro, a casa de banho, o comboio, o"
+            " telemóvel, o pequeno-almoço), in the spelling of the 1990 Orthographic Agreement"
+            " as Portugal applies it (a ação, económico, o facto, a receção). Where several"
+            " words are right, word is the one people in Portugal use most in everyday speech,"
+            " not the one Brazil prefers (a prenda before o presente, partir before quebrar, o"
+            " lava-loiça before a pia). Candidates marked Brazil, and words used mostly in"
+            " Brazil (a boate, o cartão-postal), are not for word or also. An answer under also"
+            " must fit the Polish meaning as well as word does; leave also empty rather than"
+            " add a word that is only close to it. Under brazil give the standard Brazilian"
+            " word for the same sense, neutral and not slang, in the same citation form, when"
+            " Brazil normally uses another word or another spelling (o ônibus, o banheiro,"
+            " econômico, o fato, a recepção); when Brazil normally says and writes the same as"
+            " word, leave brazil empty."
+        ),
+    },
 }
 
 SYSTEM = """You add {name} to a vocabulary course for adult Polish speakers at CEFR levels A1 to B2.
@@ -58,10 +89,12 @@ Each item is a concept the course already teaches: the English headword with its
 
 For each item give the most common standard {name} equivalent of exactly that sense, the word a learner at that level should learn for the Polish meaning, in its citation form: {form} Give the gender of a noun as {genders}, and none for other words. Prefer a candidate when one is right for the sense; otherwise give the right word. Add up to two other answers that are equally correct for that sense, in the same citation form, under "also". When {name} has no single common word for the sense, leave word empty.
 
-Answer with one object per item, in the order of the items."""
+{variety}Answer with one object per item, in the order of the items."""
 
 
 def schema(lang: str) -> dict[str, Any]:
+    variety = LANGUAGES[lang].get("variety")
+    extra = {variety: {"type": "string"}} if variety else {}
     return {
         "type": "object",
         "properties": {
@@ -74,8 +107,9 @@ def schema(lang: str) -> dict[str, Any]:
                         "word": {"type": "string"},
                         "gender": {"type": "string", "enum": LANGUAGES[lang]["genders"]},
                         "also": {"type": "array", "items": {"type": "string"}},
+                        **extra,
                     },
-                    "required": ["id", "word", "gender", "also"],
+                    "required": ["id", "word", "gender", "also", *extra],
                     "additionalProperties": False,
                 },
             }
@@ -107,6 +141,8 @@ def candidates(records: list[dict[str, Any]], lang: str) -> list[str]:
                 for t in item.get("tags") or []
                 if t in ("masculine", "feminine", "neuter")
             ]
+            if LANGUAGES[lang].get("variety"):
+                genders += [t for t in item.get("tags") or [] if t in ("Portugal", "Brazil")]
             label = f"{word} [{'/'.join(genders)}]" if genders else word
             sense = str(item.get("sense") or "")[:60]
             entry = f"{label} ({sense})" if sense else label
@@ -162,7 +198,10 @@ def items(lang: str) -> list[dict[str, Any]]:
 def request_body(lang: str, chunk: list[dict[str, Any]]) -> dict[str, Any]:
     spec = LANGUAGES[lang]
     system = SYSTEM.format(
-        name=spec["name"], form=spec["form"], genders=", ".join(spec["genders"][:-1])
+        name=spec["name"],
+        form=spec["form"],
+        genders=", ".join(spec["genders"][:-1]),
+        variety=f"{spec['variety_rule']}\n\n" if spec.get("variety") else "",
     )
     lines = "\n".join(json.dumps(item, ensure_ascii=False) for item in chunk)
     return {
@@ -184,11 +223,15 @@ def done_ids(lang: str) -> set[str]:
     return {json.loads(line)["id"] for line in path.read_text("utf-8").splitlines() if line.strip()}
 
 
-def prepare(lang: str, only_missing: bool = False) -> dict[str, Any]:
+def prepare(lang: str, only_missing: bool = False, sample: int | None = None) -> dict[str, Any]:
     pending = items(lang)
     if only_missing:
         done = done_ids(lang)
         pending = [item for item in pending if item["id"] not in done]
+    if sample is not None:
+        # a few concepts to judge the instructions by, before the whole is paid for
+        picked = random.Random(f"{lang}-sample").sample(pending, min(sample, len(pending)))
+        pending = sorted(picked, key=lambda item: str(item["id"]))
     chunks = [pending[i : i + ITEMS_PER_REQUEST] for i in range(0, len(pending), ITEMS_PER_REQUEST)]
     WORK.mkdir(parents=True, exist_ok=True)
     total_chars = 0
@@ -212,8 +255,10 @@ def prepare(lang: str, only_missing: bool = False) -> dict[str, Any]:
     }
 
 
-def submit(lang: str, max_usd: float, only_missing: bool) -> dict[str, Any]:
-    estimate = prepare(lang, only_missing)
+def submit(
+    lang: str, max_usd: float, only_missing: bool, sample: int | None = None
+) -> dict[str, Any]:
+    estimate = prepare(lang, only_missing, sample)
     if estimate["estimated_usd"] > max_usd:
         raise SystemExit(
             f"estimated {estimate['estimated_usd']} USD is above the limit of {max_usd} USD"
@@ -295,6 +340,9 @@ def collect(lang: str, wait: bool) -> dict[str, Any]:
         for item in answer:
             if item.get("id") in asked:
                 choice = {"word": item["word"], "gender": item["gender"], "also": item["also"]}
+                variety = LANGUAGES[lang].get("variety")
+                if variety:
+                    choice[variety] = item[variety]
                 reviewed[item["id"]] = {
                     "id": item["id"],
                     lang: choice,
@@ -328,12 +376,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--only-missing", action="store_true", help="only concepts without a decision yet"
     )
+    parser.add_argument("--sample", type=int, help="only so many concepts, chosen at random")
     parser.add_argument("--wait", action="store_true", help="wait until the batch has ended")
     args = parser.parse_args(argv)
     if args.step == "prepare":
-        result = prepare(args.lang, args.only_missing)
+        result = prepare(args.lang, args.only_missing, args.sample)
     elif args.step == "submit":
-        result = submit(args.lang, args.max_usd, args.only_missing)
+        result = submit(args.lang, args.max_usd, args.only_missing, args.sample)
     else:
         result = collect(args.lang, args.wait)
     print(json.dumps(result, indent=1, ensure_ascii=False))

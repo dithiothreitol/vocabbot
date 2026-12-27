@@ -35,6 +35,7 @@ from typing import Any
 from vocabbot.courses import _example_problems
 
 import examples
+from build import other_variety
 from review import PRICE_INPUT, PRICE_OUTPUT, client
 from sources import TOOLS, WORK
 
@@ -49,7 +50,7 @@ GENERATED = TOOLS / "generated.jsonl"
 MAX_WORDS = {"a1": 8, "a2": 10, "b1": 12, "b2": 15}
 MAX_ATTEMPTS = 2
 
-SYSTEM = """You write example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French and Italian at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
+SYSTEM = """You write example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian and European Portuguese at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
 
 Each item is one course entry: the language, the CEFR level, the word as the course shows it (a noun with its definite article), its part of speech, its Polish meaning, and the English headword and sense the entry stands for.
 
@@ -60,6 +61,7 @@ Write one sentence for every item:
 4. gap is the exact part of the sentence the learner types for the word: the word as it appears in the sentence, together with its article when the article shown stands right before it. gap appears exactly once in the sentence as whole words, with the same letters and capitals.
 5. polish is a faithful, natural Polish translation of the whole sentence, in which the entry's Polish meaning, or a natural form of it, renders the gap.
 6. The content is neutral and everyday: no vulgar or sexual content, no violence, no politics or religion, no real people or brands. Common first names such as Tom, Anna or Marco are fine.
+7. European Portuguese is the Portuguese of Portugal: tu for a friend, estar a with the infinitive (está a ler), the object pronoun after the verb in a plain statement (chama-se), the vocabulary of Portugal (autocarro, comboio, telemóvel) and the spelling of the 1990 Orthographic Agreement as Portugal applies it (ação, económico, facto).
 
 Answer with one object per item, in the order of the items."""
 
@@ -340,7 +342,8 @@ def results(review: bool, wait: bool) -> tuple[str, Any, dict[str, dict[str, Any
 
 def problems(entry: dict[str, Any], text: str, gap: str, polish: str) -> list[str]:
     """What keeps a sentence out of the course before the review sees it: the course check
-    of an example (the gap once as whole words, a translation), one line, and the length."""
+    of an example (the gap once as whole words, a translation), one line, the length and
+    the marks of a variety the course does not teach, except in the entry's own word."""
     out = []
     found = _example_problems({"text": text, "gap": gap, "pl": polish})
     if any(p.startswith("example.text") for p in found) or "\n" in text or len(text) > 200:
@@ -351,6 +354,9 @@ def problems(entry: dict[str, Any], text: str, gap: str, polish: str) -> list[st
         out.append("length")
     if any(p.startswith("example.pl") for p in found) or "\n" in polish:
         out.append("polish")
+    others = text.replace(gap, "_") if gap else text  # "_" reads as a word
+    if all(other_variety(part, entry["lang"]) for part in (text, others)):
+        out.append("variety")
     return out
 
 

@@ -50,6 +50,9 @@ research on the server), added and carried out on 26.12.2026, went into
 version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
 (corrections after a review of the whole), added on 26.12.2026 and carried out
 on 27.12.2026, went into version `1.0.0-rc.18`, released and deployed on the
+same day. I proposed Stage 19 (Portuguese) on 27.12.2026 at your request; you
+accepted it the same day, it is carried out and waits for a decision about its
+release.
 same day. You added Stage 20 (typing of young words, own
 words and the direction of the cards on the session page) on 27.12.2026; it was
 carried out, released as version `1.0.0-rc.19` and deployed on the same day. Version 1.0 still needs
@@ -2875,6 +2878,233 @@ matching GitHub. CI is green. The server
 `vocabbot-server:1.0.0rc18-419aa80` runs at `https://vocabbot.run`; it was
 deployed after a backup of the data and before publishing the program.
 
+### Stage 19. Portuguese
+
+I proposed Stage 19 on 27.12.2026 at your request, and you accepted it the
+same day with the decisions in the table below. State: carried out; the release
+and the deployment wait for your decision. Portuguese (`pt`) becomes the sixth
+language of the courses, built as Italian was in Stage 7 and given from the
+start what Stages 8 and 14 added: recordings, a sentence in almost every entry
+and word families. The findings and the scope describe the state before the
+work, and the result stands at the end of the stage.
+
+#### Findings
+
+Measured on 27.12.2026 on the Wiktionary extract the present courses were
+built from, on the current Tatoeba export and on the list of Lingua Libre
+recordings. Only the review will choose the words of the course, so I counted
+coverage and similarity on the best Wiktionary candidate for each concept.
+The same method reproduced the Stage 14 result for Spanish and Italian (46.1%
+and 13.7%).
+
+| Topic | Result | Conclusion |
+|---|---|---|
+| equivalents | 6397 of the 6707 concepts of the courses have a Portuguese translation in Wiktionary | the review gets candidates for 95% of the concepts |
+| IPA | 49,822 lemmas with a transcription from Portugal, 50,840 with one from Brazil; 93–95% of the course words have one from Portugal | both varieties have equally good data |
+| recordings | Lingua Libre has 10,098 recordings; Wiktionary marks the two speakers with the most of them (4956 together) as Portugal; coverage by recordings of speakers from Portugal: A1 75%, A2 45%, B1 28%, B2 16% | less than for Italian (27–79%); speech synthesis reads the rest |
+| sentences | 37,252 sentences have a Polish translation, direct or through English, against 74,389 for Italian; 17% have features typical of the Brazilian variety: 12% the word "você", and 6% a Brazilian spelling, a Brazilian word or "estar" with a form in `-ndo` | the model will write more sentences than for Italian |
+| differences between the varieties | Wiktionary marks words of one variety for 263 concepts (3.9%), 63 of them in A1: "autocarro" and "ônibus", "casa de banho" and "banheiro" | the variety has to be chosen before the review |
+| frequency | the wordfreq data mix the varieties, and the Brazilian one prevails: "ônibus" 4.89, "autocarro" 3.66 | the order of words needs the frequency of both forms |
+| similarity to Spanish | 56.5% of the shared concepts have nearly the same form, 31.4% an identical one | the most similar pair of courses; today it is Spanish and Italian (46.1%) |
+| correspondences of endings | with Portuguese added, each of the 16 patterns covers at least 11 concepts (`-ção` 115, `-ar` 124) | the threshold of 10 concepts from Stage 14 holds |
+| grading of answers | the Portuguese rules tried in memory: articles, plurals, `-se` and diacritics work on the present engine, three cases need a change (point 3 of the scope) | a small change of the engine |
+
+#### The variety of the language
+
+I recommend the European variety as the one the course teaches and the
+Brazilian one as equally right in an answer. The reasons:
+
+1. The courses already teach European varieties: the recordings and voices are
+   British, from Spain and from France.
+2. Stage 18 settled the British and American pair in the same way: the course
+   shows one spelling and the engine accepts both.
+3. The data on pronunciation and the recordings from Portugal are sufficient.
+
+The price is fewer Tatoeba sentences and an order of words that has to be
+corrected with the frequency of the Brazilian forms. Choosing the Brazilian
+variety reverses these proportions and changes the data only: the IPA, the
+list of speakers, the voice of the synthesis and the prompts for the model.
+The scope of the code stays the same, but a change after the review means
+repeating it.
+
+#### Scope
+
+1. **Sources.** `sources.py`: the Portuguese sentences and the 13 link files
+   that start from Portuguese. Portuguese does not join the pivot languages,
+   so the translation paths of the other courses do not change. `tatoeba.py`
+   reads links to Polish for the pivot languages only, so a course language
+   outside that list has to be added there. The Wiktionary extract stays the
+   same.
+2. **Pronunciation.** `wiktionary.py` chooses the IPA and the recording marked
+   "Portugal"; today it would take the first transcription, which is the
+   Brazilian one. `audio.py` gets a list of speakers from Portugal, because a
+   file name alone does not give the variety. An entry that has only a
+   Brazilian recording stays without one, and the `pt-PT` voice reads it.
+3. **Answer rules.** `data/lang/pt.json`: `o`, `a`, `os`, `as`, `um`, `uma`,
+   reflexive verbs with `-se` after a hyphen. Three changes in `answers.py`:
+   - "a" at the start of a phrase that is not a noun ("a pé") is a
+     preposition; today "pé" gets "almost" for a missing article;
+   - "se lavar", the Brazilian position of the pronoun, gives "almost" with
+     the class `reflexive`; today it gives "dont_know";
+   - the gender is checked by the accepted form the learner typed. Today "el
+     computadora" for Spanish "el ordenador", which also accepts "la
+     computadora", gives "almost" instead of "dont_know". This concerns 1122
+     entries of four present courses.
+4. **Brazilian forms.** The review gives the Brazilian word where it differs
+   from the European one, and the build adds it to the entry's `accept`.
+   Spellings that differ regularly ("económico" and "econômico") go to
+   `spellings` in `pt.json`. A pair whose second spelling is also another word
+   goes to its own entry only: "fato" is a suit in Portugal and a fact in
+   Brazil.
+5. **The build of the course.** `build.py`: articles, plurals, the feminine of
+   adjectives, months without an article, the list of vulgar words, and
+   contractions of a preposition with an article (`no`, `da`, `ao`, `pelo`) as
+   part of the gap, like Spanish `del`. Without this "na ___" gives the gender
+   away. The order of words takes the higher frequency of the European and the
+   Brazilian form.
+6. **The review by the model.** `review_lang.py --lang pt`: the equivalent, the
+   gender, other right answers and the Brazilian form, in the spelling after
+   the reform of 1990. For Portuguese, `examples.py` rejects Brazilian
+   sentences and `generate.py` writes the missing ones in the European
+   variety. The model stays the same as for the other courses (Claude Sonnet
+   5.5), so that the decisions are comparable.
+7. **Word families.** `pt` in the 16 patterns of `correspondences.json`. The
+   defaults stay: at a similarity of 56.5% keeping Spanish and Portuguese
+   apart protects against mixing them, and `together=es,pt` is the learner's
+   choice.
+8. **The program, the server and the pages.** `GENDERS`, `DAY_LANGUAGES`, the
+   `pt-PT` voice and the colour of the language on the card and on the session
+   page, the name of the language in `pl.json` and `en.json`, the start page
+   with six courses and the pictures of a shared link. The palette has no
+   sixth language colour, so a sea green joins it. The descriptions for search
+   engines have 156 and 164 characters today, so they need shortening, not
+   one more language.
+9. **The plugin and the documents.** The skills, the server's guides, the
+   manifests, README, QUICKSTART, CHANGELOG and `CLAUDE.md`; every user-facing
+   document in Polish and in English.
+
+#### Files
+
+| Layer | Files |
+|---|---|
+| data | new `data/courses/pt/`, `data/lang/pt.json`, `tools/courses/review-pt.jsonl`; additions to `examples.jsonl`, `generated.jsonl`, `correspondences.json`, `pl.json`, `en.json` |
+| pipeline | `sources.py`, `tatoeba.py`, `wiktionary.py`, `audio.py`, `build.py`, `review_lang.py`, `examples.py`, `generate.py` |
+| engine | `answers.py`, `courses.py`, `store.py` |
+| server | `pages.py`, `guides/start.md`, `coach.md`, `words.md`, `static/app.js`, `card.html`, `site.css`, `social-*.png`; `scripts/make_social.py` |
+| plugin | `vocab-start`, `vocab-session`, `vocab-words` (`word-format.md`), `vocab-coach` (`weekly-review.md`), three manifests, the generated files |
+| tests | `test_answers.py`, `test_pipeline.py`, `test_families.py`, `test_pyz.py`, `test_server.py`, `test_sync.py`, `test_page.py` |
+
+#### Order
+
+1. A control build without changes: its result must match the courses in the
+   repository. Without it a later difference cannot be put down to Portuguese.
+2. The answer rules and the engine with tests, at no model cost.
+3. The sources, `extract` (14 minutes last time) and `review_lang.py prepare`,
+   which gives the exact price before anything is sent.
+4. The review of the equivalents, a build and a sample of 40 entries.
+   **Decision point:** with more than 2 wrong entries I correct the prompt and
+   repeat the review before we pay for the sentences.
+5. The review of the sentences, then the sentences from the model: first a
+   sample of 200 entries with 40 of them assessed, and only then the whole.
+6. The server, the pages, the plugin, the documents and the full checks.
+7. The release and the deployment with your approval, the server before the
+   program.
+
+The Italian course went from downloading the sentences to the commit in 82
+minutes, and the sentences from the model came a day later. The batch runs
+decide the time; the API ends each within 24 hours at most.
+
+#### Completion criteria
+
+| Criterion | Check |
+|---|---|
+| an A1–B2 course | at least 5400 entries (Italian has 5576), `vocabbot course check` without remarks |
+| sentences | at least 99% of the entries of every level, as in the other courses |
+| pronunciation | IPA from Portugal in at least 90% of the entries; no recording of a speaker outside the list from Portugal |
+| quality | at most 2 wrong among 40 random entries and at most 2 among 40 sentences from the model |
+| the other courses unchanged | the entry files and `sentences.tsv` of five languages identical byte for byte; only `version` in `meta.json` changes |
+| grading of answers | "o ônibus" for "o autocarro" gives "know", "o mão" for "a mão" gives "dont_know" with the class `gender`, "a mao" gives "almost", "a avô" for "a avó" gives "almost", "pé" for "a pé" gets no remark about an article |
+| misleading pairs | "o facto" for "o fato" (a suit) does not give "know" |
+| families | `together=es,pt` goes through a day without revealing the answer of a waiting card, also with identical forms |
+| pages | the start page and the session from 320 to 1280 pixels without horizontal scrolling, in both themes |
+| repository checks | `ruff`, `mypy`, `pytest` on Python 3.15 and 3.10, `build.py skills`, `validate.py`, `session_test.py --check`, `claude plugin validate --strict` |
+
+#### Compatibility of versions
+
+| Situation | Behaviour |
+|---|---|
+| an older program with a plan that has `pt` | checked on version rc.18: the day works, but Portuguese is left out and the other languages get the whole limit of new words; a change of the plan reports the missing course until the update |
+| Portuguese reviews on an older device | the rows of unknown cards stay and wait for the update, as since Stage 12 |
+| words added for a day (`extra_new_pt`) | an older version leaves this field out when it merges a day, so the server must know `pt` before the program is released |
+| size | `vocabbot.pyz` grows from 3.7 to about 4.3 MB, and the plugin with its four copies by about 2.6 MB |
+
+#### Decisions accepted on 27.12.2026
+
+| Decision | Choice |
+|---|---|
+| the variety the course teaches | European |
+| Brazilian words and spellings in an answer | "know", as with English |
+| entries that have only a Brazilian recording | no recording, the `pt-PT` voice |
+| grading the gender by the typed form in all courses | yes; it changes future grades only, because the log keeps the grades already given |
+| the limit of model costs | 9 USD |
+
+#### Costs and approvals
+
+| Item | Cost | Approval |
+|---|---|---|
+| code, tests, documents | no model costs | the approval of the stage |
+| the review of the equivalents | about 2.5 USD (Italian 2.28 USD) | within the limit of 9 USD |
+| the review of the Tatoeba sentences | about 1.3 USD (Italian 1.26 USD) | within the limit of 9 USD |
+| sentences from the model with their review | 2.3–2.8 USD for 3000–3600 entries without a sentence (Italian had 2559) | within the limit of 9 USD, after the sample |
+| a simulated session with a model | 1–2 USD | a separate one |
+| push, tag, release, PyPI, deployment | none | a separate one for each |
+
+I estimate 6–7 USD together; the limit leaves room for one correction of the
+review.
+
+#### Out of scope
+
+| Topic | Reason |
+|---|---|
+| a separate Brazilian course | entry ids carry a two-letter language code, and about 4% of the concepts have different words |
+| a mark of the Brazilian form at an entry | it needs a new field and changes in four interfaces; for a start it is enough that the answer is accepted |
+| practice of the contractions (`no`, `da`, `ao`) | this is grammar, and the course teaches words |
+| the conditions of version 1.0 | section 1 names four courses, so Portuguese does not delay version 1.0 |
+
+#### Result of Stage 19 (27.12.2026)
+
+| Criterion | Result |
+|---|---|
+| course A1–B2 | 5603 entries (A1 1012, A2 1143, B1 1709, B2 1739), courses in version 2026.12.2, the course check without remarks |
+| sentences | 5600 of 5603 entries: 2653 sentences from Tatoeba, 2903 from the model and 44 from the editors (`overrides.json`) for entries where the model failed twice; "anti", "a violação" and "violar" stay without a sentence |
+| pronunciation | 90.7% of the entries have an IPA from Portugal (A1 93%, B2 89%); 26% have a recording: A1 69%, A2 33%, B1 16%, B2 6%, which is less than I estimated in the findings; every one comes from a speaker on the list or from a file Wiktionary marks as Portugal |
+| quality | two samples of 40 entries without a wrong word and two samples of 40 model sentences without a wrong sentence |
+| the other courses unchanged | the entry files and `sentences.tsv` identical byte for byte; `version` in `meta.json` changes |
+| grading | every example of the criteria covered by tests, and those that have an entry in the course checked on it too |
+| families | a simulation of 5 days with `together=es,pt`: the family table showed 249 words and held back 56 whose question was still to come, and none was revealed; the 16 patterns of endings cover from 11 to 150 concepts in four languages |
+| pages | the start page and the session at widths from 320 to 1280 pixels without horizontal scrolling, in both themes, in Chrome |
+| repository checks | after joining version rc.19: pytest 531 tests on Python 3.15 and 493 on 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 10 of 10, `claude plugin validate --strict` |
+| size | `vocabbot.pyz` has 4.3 MB |
+| cost | 6.38 USD of the 9 USD limit: equivalents 2.59, Tatoeba sentences 1.45, model sentences 1.41 and their review 0.93 |
+
+Conclusions:
+
+1. The review of the sentences checks the words themselves too. The refused
+   sentences pointed at 19 entries to correct, for example the Brazilian "de
+   meio período" and "a grafia" in place of "os gráficos", and a comparison
+   with known differences between the varieties at 4 more; `editor.jsonl`
+   corrects them.
+2. The model lets some Brazilian sentences through: 6% of the accepted ones had
+   "Meu pai…" without an article, "Ele me disse" or a word from Brazil. A rule
+   in `build.py` now refuses them, in model sentences too. Tatoeba sentences
+   without such marks may still sound Brazilian.
+3. A retry of sentences (`generate.py --retry`) covers all languages, so after
+   it one has to check that the other courses have not changed.
+
+I did not check sessions with a model or the card in the real Claude and
+ChatGPT. The release and the deployment need your separate approval, and the
+server has to know `pt` before the program is published.
+
 ### Stage 20. Typing of young words, own words and the direction on the page
 
 You added the stage on 27.12.2026: of the proposals Stage 18 left open, you
@@ -3002,6 +3232,7 @@ of words confused between languages, own words from any text.
 | Stage 12, a simulation with a model: linking a folder to an account and finishing the session in the chat | an estimate of 1–2 USD (Sonnet in Claude Code, a limit of 2 USD) | separate |
 | Stage 12, the server's SMTP account for password recovery | no model costs; a fee as the mail provider charges | separate, at deployment |
 | Stage 13, the session in a phone's browser | none | acceptance of the stage on 18.11.2026 |
+| Stage 19, the review of the Portuguese equivalents and sentences, and the sentences from the model | 6.38 USD with Claude Sonnet 5.5 (limit 9 USD) | approved on 27.12.2026 |
 | GitHub repository, tag, release, PyPI | none | separate for every step |
 
 The name `vocabbot` was free on PyPI and on the `dithiothreitol` GitHub
@@ -3028,6 +3259,7 @@ account on 14.11.2026.
 | Devices have different versions of the program or of the course | entry ids that stay; `/sync` gives the versions; an older device keeps the rows of cards it does not know and advises an update |
 | The program's token leaks from a computer | the token in `~/.vocabbot/` with rights for the owner only, outside the learner's folder; unlinking a device on the account page; a refresh token that changes at every use |
 | An e-mail address widens the personal data | the address is optional and the server keeps only its hash; `PRIVACY` and `/privacy` describe the change |
+| The Portuguese course mixes the European and the Brazilian variety | the choice of the variety before the review, a separate field for the Brazilian form, rejection of Brazilian sentences, recordings only of speakers from Portugal (Stage 19) |
 | The session page opens the server to attacks through a browser | a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`, a CSRF token for writes, the CSP, the limit of sign-in attempts as before |
 
 ---

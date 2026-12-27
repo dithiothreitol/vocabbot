@@ -110,9 +110,13 @@ candidates judged by the example review (`examples.jsonl`); a filter of
 vulgar words guards the entries without a decision. An entry without a
 Tatoeba sentence gets one written by the model and judged by the same review
 (`generate.py`, `generated.jsonl`). A recording is the Wikimedia Commons file
-name of the word: from the Wiktionary extract, or for Spanish and Italian
-from the Lingua Libre listings that `fetch` stores (`audio.py`); the engine
-turns the name into an address on Commons. Within a level, any ten entries
+name of the word: from the Wiktionary extract, or for Spanish, Italian and
+Portuguese from the Lingua Libre listings that `fetch` stores (`audio.py`);
+the engine turns the name into an address on Commons. The Portuguese course
+teaches the European variety: IPA and recordings come from Portugal, plainly
+Brazilian sentences never become candidates, and the Brazilian word of an entry
+is a right answer (in the entry's `accept`, or in the `spellings` of
+`data/lang/pt.json`, which the build writes). Within a level, any ten entries
 in a row hold at most three function words. These files and
 `overrides.json` are committed, so a build repeats without the API and gives
 the same files.

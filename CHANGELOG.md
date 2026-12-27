@@ -3,6 +3,29 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 19 of the plan: Portuguese.
+
+### Added
+
+- **A Portuguese course**, A1 to B2, in the variety of Portugal: spelling,
+  words, IPA and recordings, with the `pt-PT` voice where there is no
+  recording. The Brazilian word or spelling is a right answer too ("o ônibus"
+  for "o autocarro", "econômico" for "económico"). "se lavar" for "lavar-se"
+  is almost right.
+- Portuguese in the word families (`together`), with its endings in the table
+  of regular correspondences.
+
+### Changed
+
+- **Grading in every course but English.** Another right word for the same
+  thing is graded by its own gender. For "el ordenador", which also accepts
+  "la computadora", the answer "el computadora" is now "nie wiem" instead of
+  "prawie", "una computadora" is "prawie" instead of "nie wiem", and
+  "computadora" without its article is "nie wiem", as "ordenador" already was.
+  Grades already in the log stay as they are.
+
 ## 1.0.0-rc.19 - 2026-12-27
 
 Stage 20 of the plan: typing of young words, own words on the session page and

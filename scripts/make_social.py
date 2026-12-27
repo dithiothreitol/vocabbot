@@ -58,6 +58,7 @@ def page(lang: str) -> str:
             ("ES", "#e5484d"),
             ("FR", "#8e4ec6"),
             ("IT", "#45a557"),
+            ("PT", "#0fa3b1"),
         )
     )
     return (
@@ -66,7 +67,7 @@ def page(lang: str) -> str:
         f'<div class="copy"><div class="brand">{mark}VocabBot</div>'
         f"<h1>{escape(str(own['hero_title']))}<span>{escape(str(own['hero_accent']))}</span></h1>"
         f"<p>{escape(str(own['footer_tagline']))}</p>"
-        f'<div class="langs">{langs}<span class="lv">A1 · A2 · B1 · B2</span></div></div>'
+        f'<div class="langs">{langs}<span class="lv">A1–B2</span></div></div>'
         '<div class="host">vocabbot.run</div>'
         '<div class="stage"><div class="card">'
         f'<div class="head">{mark}VocabBot<b>{escape(mock["counter"])}</b></div>'

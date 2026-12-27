@@ -19,12 +19,14 @@ from sources import EXTRA_PIVOTS, TATOEBA, TATOEBA_LANG
 TOKEN = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", re.UNICODE)
 MIN_TOKENS, MAX_TOKENS = 3, 20
 PIVOTS = ("en", "de", "fr", "es", *EXTRA_PIVOTS)
+# course languages that no translation goes through; their own links are read all the same
+NOT_PIVOTS = ("pt",)
 
 
 def course_links() -> dict[tuple[str, str], dict[int, list[int]]]:
-    """Links from a course language to another pivot, for translations in two steps."""
+    """Links from a course language to a pivot, for translations in two steps."""
     out = {}
-    for a in PIVOTS:
+    for a in (*PIVOTS, *NOT_PIVOTS):
         for b in PIVOTS:
             path = TATOEBA / f"{TATOEBA_LANG[a]}-{TATOEBA_LANG[b]}_links.tsv.bz2"
             if a != b and path.is_file():
@@ -63,7 +65,7 @@ def read_links(a: str, b: str) -> dict[int, list[int]]:
 
 
 def polish_links() -> dict[str, dict[int, list[int]]]:
-    return {code: read_links(code, "pl") for code in PIVOTS}
+    return {code: read_links(code, "pl") for code in (*PIVOTS, *NOT_PIVOTS)}
 
 
 def tokens(text: str) -> list[str]:

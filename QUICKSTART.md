@@ -37,7 +37,8 @@ nothing.
 Say "skonfiguruj VocabBota" (or type `/vocabbot:vocab-start`). VocabBot asks
 for:
 
-- the languages, one to three of English, German, Spanish, French and Italian;
+- the languages, one to three of English, German, Spanish, French, Italian
+  and Portuguese (as spoken in Portugal);
 - the level of each: A1–A2 for beginners, B1–B2 for the intermediate, or a
   short placement test when you are not sure;
 - the number of new words a day for all languages together (15 by default)
@@ -70,15 +71,15 @@ in one and end in the other.
   and the word comes back the same day in the drill. `new_words=show` in the
   plan shows every new word before its question.
 - Questions show the Polish meaning and a sentence with a gap. Type the word
-  with its article for nouns of German, Spanish, French and Italian. "?"
+  with its article for nouns of every language but English. "?"
   means you do not know. At a word you remember for 21 days or longer you may
   say "pokaż" (in the terminal an empty Enter) to see the answer and grade
   yourself: wiem, prawie or nie wiem.
 - The engine grades a typed word at once: wiem, prawie or nie wiem, with the
   reason. A noun without its article gets "nie wiem", and a capital letter in
-  English, Spanish, French or Italian is only a remark. When you type another
-  right word with the same meaning, the question comes again and no grade is
-  saved. Words that went wrong come back at the end of the session.
+  any language but German is only a remark. When you type another right word
+  with the same meaning, the question comes again and no grade is saved.
+  Words that went wrong come back at the end of the session.
 - In the terminal a right answer is saved at once and folds into one line.
   After a mistake you see your answer next to the right one with the
   differing letters marked; Enter saves the proposed grade and 1, 2 and 3

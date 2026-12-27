@@ -340,6 +340,74 @@ def test_spelling_that_is_no_mistake(entry: dict, given: str, grade: str, errors
     assert (verdict.grade, verdict.errors) == (grade, errors), verdict
 
 
+@pytest.mark.parametrize(
+    ("entry", "given", "grade", "errors"),
+    [
+        (word("pt", "a mão", gender="f"), "a mão", "know", ()),
+        (word("pt", "a mão", gender="f"), "o mão", "dont_know", ("gender",)),
+        (word("pt", "a mão", gender="f"), "um mão", "dont_know", ("gender",)),
+        (word("pt", "a mão", gender="f"), "uma mão", "almost", ("article",)),
+        (word("pt", "a mão", gender="f"), "mão", "dont_know", ("no_article",)),
+        (word("pt", "a mão", gender="f"), "a mao", "almost", ("diacritic",)),
+        (word("pt", "a avó", gender="f"), "a avô", "almost", ("diacritic",)),
+        (word("pt", "a avó", gender="f"), "o avô", "dont_know", ("wrong",)),
+        (word("pt", "os óculos", gender="pl"), "os óculos", "know", ()),
+        (word("pt", "os óculos", gender="pl"), "o óculos", "dont_know", ("gender",)),
+        (word("pt", "janeiro", gender="m", bare=True), "janeiro", "know", ()),
+        # the Brazilian word is right, and its article still shows its gender
+        (word("pt", "o autocarro", gender="m", accept=["o ônibus"]), "o ônibus", "know", ()),
+        (word("pt", "o fato", gender="m"), "o facto", "dont_know", ("wrong",)),
+        # "a" before a word that is no noun is a preposition
+        (word("pt", "a pé", "adverb"), "a pé", "know", ()),
+        (word("pt", "a pé", "adverb"), "pé", "dont_know", ("wrong",)),
+        (word("pt", "lavar-se", "verb"), "lavar-se", "know", ()),
+        (word("pt", "lavar-se", "verb"), "lavar se", "know", ("spacing",)),
+        (word("pt", "lavar-se", "verb"), "lavar", "almost", ("reflexive",)),
+        # the Brazilian place of the pronoun
+        (word("pt", "lavar-se", "verb"), "se lavar", "almost", ("reflexive",)),
+        # the pronoun after a hyphen belongs to the suffix, other hyphens do not
+        (word("pt", "o guarda-chuva", gender="m"), "o guarda-chuva", "know", ()),
+    ],
+)
+def test_portuguese_answers(entry: dict, given: str, grade: str, errors: tuple[str, ...]) -> None:
+    verdict = answers.grade(given, entry)
+    assert (verdict.grade, verdict.errors) == (grade, errors), verdict
+
+
+@pytest.mark.parametrize(
+    ("given", "grade", "errors"),
+    [
+        ("la computadora", "know", ()),
+        ("una computadora", "almost", ("article",)),
+        ("el computadora", "dont_know", ("gender",)),
+        ("un computadora", "dont_know", ("gender",)),
+        ("computadora", "dont_know", ("no_article",)),
+        ("el ordenador", "know", ()),
+        ("la ordenador", "dont_know", ("gender",)),
+    ],
+)
+def test_another_right_word_is_graded_by_its_own_gender(
+    given: str, grade: str, errors: tuple[str, ...]
+) -> None:
+    entry = word("es", "el ordenador", gender="m", accept=["la computadora"])
+    verdict = answers.grade(given, entry)
+    assert (verdict.grade, verdict.errors) == (grade, errors), verdict
+    # without its article it is still recognised as a word of the other language
+    german = word("de", "der Rechner", gender="m")
+    other = answers.grade("computadora", german, siblings=[entry])
+    assert (other.errors, other.other_lang) == (("wrong_language",), "es")
+
+
+def test_the_gender_of_an_accepted_plural_and_of_the_euphonic_article() -> None:
+    people = word("de", "der Mensch", gender="m", accept=["die Leute"])
+    assert answers.grade("das Leute", people).errors == ("gender",)
+    water = word("es", "el agua", gender="f")
+    assert answers.grade("un agua", water).errors == ("article",)
+    # a masculine word beside a feminine one takes el for its gender, not for its sound
+    machine = word("es", "la máquina", gender="f", accept=["el equipo"])
+    assert answers.grade("la equipo", machine).errors == ("gender",)
+
+
 def test_another_word_with_the_same_meaning_gets_no_grade() -> None:
     writer = word("en", "writer", gloss="pisarz, autor")
     author = word("en", "author", gloss="autor, pisarz")
