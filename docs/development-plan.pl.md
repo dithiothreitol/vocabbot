@@ -43,8 +43,8 @@ zrealizowany 18.12.2026, wszedł do wersji `1.0.0-rc.16`, wydanej
 i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
 i zrealizowany 26.12.2026, wszedł do wersji `1.0.0-rc.17`, wydanej
 i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
-dodany 26.12.2026 i zrealizowany 27.12.2026, czeka na Twoją zgodę na wydanie
-i wdrożenie. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
+dodany 26.12.2026 i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.18`,
+wydanej i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
 ---
@@ -2804,6 +2804,13 @@ Pythonie 3.15 oraz 446 na 3.10 (testy potoku kursów wymagają pakietu
 w szerokościach od 320 do 1280 pikseli. Obraz serwera buduje się z `uv.lock`,
 a uruchomiony z niego serwer odpowiada. Karty w prawdziwym Claude i ChatGPT
 oraz sesje z modelem nie były sprawdzane po zmianach.
+
+Wydanie i wdrożenie za Twoją zgodą z 27.12.2026: commit `419aa80`, tag
+`v1.0.0-rc.18`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc18` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc18-419aa80`
+działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
+publikacją programu.
 
 ---
 

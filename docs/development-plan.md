@@ -49,9 +49,8 @@ Stage 16 (a log to pass on), carried out on 18.12.2026, went into version
 research on the server), added and carried out on 26.12.2026, went into
 version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
 (corrections after a review of the whole), added on 26.12.2026 and carried out
-on 27.12.2026, waits for your approval of its release and deployment. Version
-1.0 still needs the
-pilot described in `docs/pilot.md`.
+on 27.12.2026, went into version `1.0.0-rc.18`, released and deployed on the
+same day. Version 1.0 still needs the pilot described in `docs/pilot.md`.
 
 ---
 
@@ -2865,6 +2864,13 @@ Status on 27.12.2026: the scope is done. Checks: pytest 475 tests on Python
 browser at widths from 320 to 1280 pixels. The server's image builds from
 `uv.lock`, and the server started from it answers. The card in the real Claude and
 ChatGPT and the sessions with a model were not checked after the changes.
+
+Release and deployment with your approval of 27.12.2026: commit `419aa80`,
+tag `v1.0.0-rc.18`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc18` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc18-419aa80` runs at `https://vocabbot.run`; it was
+deployed after a backup of the data and before publishing the program.
 
 ---
 
