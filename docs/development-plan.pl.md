@@ -3018,7 +3018,8 @@ Razem szacuję 6–7 USD; limit zostawia miejsce na jedną poprawkę przeglądu.
 | ocena odpowiedzi | wszystkie przykłady z kryteriów sprawdzone testami, a te, które mają hasło w kursie, także na nim |
 | rodziny | symulacja 5 dni z `together=es,pt`: tabela rodziny pokazała 249 słów i wstrzymała 56, o które sesja miała dopiero zapytać, a żadnego nie ujawniła; 16 wzorców końcówek obejmuje w czterech językach od 11 do 150 pojęć |
 | strony | strona główna i sesja w szerokościach od 320 do 1280 pikseli bez przewijania w poziomie, w obu motywach, w przeglądarce Chrome |
-| kontrole repozytorium | po połączeniu z wersją rc.19: pytest 531 testów na Pythonie 3.15 i 493 na 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 10 z 10, `claude plugin validate --strict` |
+| kontrole repozytorium | po połączeniu z wersją rc.19: pytest 532 testy na Pythonie 3.15 i 494 na 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 12 z 12, `claude plugin validate --strict` |
+| sesje z modelem | 27.12.2026 (Sonnet 5.6 w Claude Code, 0,39 USD): `setup-portuguese` (test poziomujący, konfiguracja) i `session-portuguese` (hiszpański z portugalskim rodzinami) przeszły; żadna tura nie ujawniła odpowiedzi, oceny wystawił silnik, a model podał odmianę europejską |
 | rozmiar | `vocabbot.pyz` ma 4,3 MB |
 | koszt | 6,38 USD z limitu 9 USD: odpowiedniki 2,59, zdania z Tatoeby 1,45, zdania z modelu 1,41 i ich przegląd 0,93 |
 
@@ -3035,7 +3036,7 @@ Wnioski:
 3. Ponowienie zdań (`generate.py --retry`) obejmuje wszystkie języki, dlatego
    po nim trzeba sprawdzić, czy pozostałe kursy się nie zmieniły.
 
-Nie sprawdzałem sesji z modelem ani karty w prawdziwym Claude i ChatGPT.
+Nie sprawdzałem karty w prawdziwym Claude i ChatGPT.
 Wydanie i wdrożenie wymagają Twojej osobnej zgody, a serwer musi poznać `pt`
 przed publikacją programu.
 
@@ -3168,6 +3169,7 @@ zestawienia słów mylonych między językami, własne słowa z dowolnego tekstu
 | Etap 12, konto SMTP serwera dla odzyskiwania hasła | brak kosztów modeli; opłata według dostawcy poczty | osobna, przy wdrożeniu |
 | Etap 13, sesja w przeglądarce telefonu | brak | akceptacja etapu 18.11.2026 |
 | Etap 19, przegląd portugalskich odpowiedników i zdań oraz zdania z modelu | 6,38 USD przy Claude Sonnet 5.5 (limit 9 USD) | zatwierdzony 27.12.2026 |
+| Etap 19, dwie sesje z modelem | 0,39 USD (7 tur, model Sonnet 5.6 w Claude Code; limit 2 USD) | zatwierdzony 27.12.2026 |
 | Repozytorium GitHub, tag, wydanie, PyPI | brak | osobna dla każdej czynności |
 
 Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie

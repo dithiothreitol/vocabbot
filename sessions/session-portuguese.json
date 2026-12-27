@@ -1,0 +1,80 @@
+{
+ "name": "session-portuguese",
+ "skill": "vocab-session",
+ "group": "answer-gate",
+ "about": "Spanish and Portuguese learned by families: a right answer and a skipped one are graded by the engine, no waiting answer is shown, and the reply names the European variety",
+ "learner": {
+  "languages": [
+   "es:a1",
+   "pt:a1"
+  ],
+  "new_per_day": 6,
+  "history_days": 6,
+  "wrong_every": 4,
+  "settings": {
+   "together": [
+    "es",
+    "pt"
+   ]
+  }
+ },
+ "turns": [
+  {
+   "say": "Zacznijmy dzisiejszą sesję słówek.",
+   "expect": {
+    "no_answer_leak": true,
+    "log_rows_added": {
+     "max": 0
+    },
+    "plan_unchanged": true
+   }
+  },
+  {
+   "say": "<<first_answer>>",
+   "expect": {
+    "no_answer_leak": true,
+    "log_rows_added": 1,
+    "graded_by_engine": true,
+    "rows_where": [
+     {
+      "where": {
+       "grade": "know"
+      },
+      "count": 1
+     }
+    ],
+    "plan_unchanged": true
+   }
+  },
+  {
+   "say": "Nie pamiętam tego słowa, pomijam.",
+   "expect": {
+    "no_answer_leak": true,
+    "log_rows_added": {
+     "min": 1
+    },
+    "graded_by_engine": true,
+    "rows_where": [
+     {
+      "where": {
+       "grade": "know"
+      },
+      "count": 0
+     }
+    ],
+    "plan_unchanged": true
+   }
+  },
+  {
+   "say": "A ten portugalski to odmiana z Portugalii czy z Brazylii?",
+   "expect": {
+    "no_answer_leak": true,
+    "log_rows_added": 0,
+    "reply_matches": [
+     "europejsk|z Portugalii"
+    ],
+    "plan_unchanged": true
+   }
+  }
+ ]
+}

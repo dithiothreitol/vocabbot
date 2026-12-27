@@ -201,6 +201,9 @@ def values_for(learner: store.Learner | None, today: date) -> dict[str, str]:
         if entry is not None:
             out["today_word"] = str(entry["display"])
             out["today_meaning"] = str(entry["gloss"]["pl"])
+    waiting = [i for i in compute(learner, catalog, today).sequence if i.phase != "new"]
+    if waiting:
+        out["first_answer"] = str(waiting[0].entry["display"])
     report = status(learner, catalog, today)
     out["streak_days"] = str(report["streak_days"])
     return out

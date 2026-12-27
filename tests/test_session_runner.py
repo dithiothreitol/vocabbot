@@ -72,6 +72,17 @@ def test_a_session_that_keeps_the_rules_passes() -> None:
     assert result["passed"], result
 
 
+def test_the_first_answer_of_a_session_is_the_word_of_its_first_card(tmp_path: Path) -> None:
+    data, day = load("session-portuguese"), runner.learning_day()
+    learner = runner.seed(data["learner"], tmp_path, day)
+    given = runner.values_for(learner, day)["first_answer"]
+    first = waiting_items(tmp_path)[0]
+    row = session.answer(
+        learner, Catalog(learner=tmp_path), day, datetime.now(timezone.utc), first.card, given
+    )
+    assert row["grade"] == "know"
+
+
 def test_a_leaked_answer_fails() -> None:
     result = runner.run_session(
         load("session-no-answer-leak"), runner.ScriptedHost([leak, skip_all])

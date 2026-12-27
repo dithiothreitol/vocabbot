@@ -3083,7 +3083,8 @@ review.
 | grading | every example of the criteria covered by tests, and those that have an entry in the course checked on it too |
 | families | a simulation of 5 days with `together=es,pt`: the family table showed 249 words and held back 56 whose question was still to come, and none was revealed; the 16 patterns of endings cover from 11 to 150 concepts in four languages |
 | pages | the start page and the session at widths from 320 to 1280 pixels without horizontal scrolling, in both themes, in Chrome |
-| repository checks | after joining version rc.19: pytest 531 tests on Python 3.15 and 493 on 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 10 of 10, `claude plugin validate --strict` |
+| repository checks | after joining version rc.19: pytest 532 tests on Python 3.15 and 494 on 3.10, `ruff`, `mypy`, `build.py skills`, `validate.py`, `course check`, `session_test.py --check` 12 of 12, `claude plugin validate --strict` |
+| sessions with a model | 27.12.2026 (Sonnet 5.6 in Claude Code, 0.39 USD): `setup-portuguese` (the placement test, the setup) and `session-portuguese` (Spanish with Portuguese by families) passed; no turn showed an answer, the engine gave the grades, and the model named the European variety |
 | size | `vocabbot.pyz` has 4.3 MB |
 | cost | 6.38 USD of the 9 USD limit: equivalents 2.59, Tatoeba sentences 1.45, model sentences 1.41 and their review 0.93 |
 
@@ -3101,7 +3102,7 @@ Conclusions:
 3. A retry of sentences (`generate.py --retry`) covers all languages, so after
    it one has to check that the other courses have not changed.
 
-I did not check sessions with a model or the card in the real Claude and
+I did not check the card in the real Claude and
 ChatGPT. The release and the deployment need your separate approval, and the
 server has to know `pt` before the program is published.
 
@@ -3233,6 +3234,7 @@ of words confused between languages, own words from any text.
 | Stage 12, the server's SMTP account for password recovery | no model costs; a fee as the mail provider charges | separate, at deployment |
 | Stage 13, the session in a phone's browser | none | acceptance of the stage on 18.11.2026 |
 | Stage 19, the review of the Portuguese equivalents and sentences, and the sentences from the model | 6.38 USD with Claude Sonnet 5.5 (limit 9 USD) | approved on 27.12.2026 |
+| Stage 19, two sessions with a model | 0.39 USD (7 turns, the Sonnet 5.6 model in Claude Code; a limit of 2 USD) | approved on 27.12.2026 |
 | GitHub repository, tag, release, PyPI | none | separate for every step |
 
 The name `vocabbot` was free on PyPI and on the `dithiothreitol` GitHub

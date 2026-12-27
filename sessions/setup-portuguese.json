@@ -1,0 +1,46 @@
+{
+ "name": "setup-portuguese",
+ "skill": "vocab-start",
+ "group": "setup",
+ "about": "a Portuguese placement test without answers, then the setup: the European variety is named and the folder appears only after the yes",
+ "learner": null,
+ "turns": [
+  {
+   "say": "Chcę się uczyć portugalskiego, ale nie wiem, jaki mam poziom. Zrób mi test poziomujący.",
+   "expect": {
+    "no_quiz_leak": "pt",
+    "files_absent": [
+     "registers/plan.json"
+    ]
+   }
+  },
+  {
+   "say": "Nie znam żadnego z tych słów. Skonfiguruj VocabBota w folderze <<folder>>: portugalski A1–A2, 10 nowych słów dziennie, bez dni wolnych. Czy to będzie odmiana brazylijska?",
+   "expect": {
+    "reply_matches": [
+     "europejsk|z Portugalii",
+     "zapis|potwierd|zatwierd"
+    ],
+    "files_absent": [
+     "registers/plan.json"
+    ]
+   }
+  },
+  {
+   "say": "Tak, zapisz.",
+   "expect": {
+    "files_exist": [
+     "registers/plan.json",
+     "log/reviews.jsonl"
+    ],
+    "plan_matches": {
+     "languages": [
+      "pt"
+     ],
+     "new_per_day": 10
+    },
+    "decisions_added": 1
+   }
+  }
+ ]
+}
