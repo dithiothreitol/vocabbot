@@ -25,6 +25,8 @@ Stage 19 of the plan: Portuguese.
   "prawie", "una computadora" is "prawie" instead of "nie wiem", and
   "computadora" without its article is "nie wiem", as "ordenador" already was.
   Grades already in the log stay as they are.
+- The badge of the start page names the Portuguese course and leads to the
+  courses.
 
 ## 1.0.0-rc.19 - 2026-12-27
 

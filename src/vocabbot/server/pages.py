@@ -1729,7 +1729,7 @@ def home(loc: Locale, resource: str) -> str:
         '<section class="hero"><div class="grid-bg" aria-hidden="true"></div>'
         f'<div class="floats" aria-hidden="true">{floats}</div><div class="wrap">'
         '<div class="hero-copy">'
-        f'<a class="announce" href="/app/"><span class="tag">{loc.t("hero_badge_tag")}</span>'
+        f'<a class="announce" href="#languages"><span class="tag">{loc.t("hero_badge_tag")}</span>'
         f'<span class="txt">{loc.t("hero_badge")}</span>{_icon("chevron")}</a>'
         f'<h1 class="display">{_display(loc)}</h1>'
         f'<p class="lead">{loc.t("hero_lead")}</p>'
