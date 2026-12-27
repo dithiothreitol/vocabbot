@@ -51,8 +51,8 @@ version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
 (corrections after a review of the whole), added on 26.12.2026 and carried out
 on 27.12.2026, went into version `1.0.0-rc.18`, released and deployed on the
 same day. You added Stage 20 (typing of young words, own
-words and the direction of the cards on the session page) on 27.12.2026; it is
-carried out and waits for a decision about its release. Version 1.0 still needs
+words and the direction of the cards on the session page) on 27.12.2026; it was
+carried out, released as version `1.0.0-rc.19` and deployed on the same day. Version 1.0 still needs
 the pilot described in `docs/pilot.md`.
 
 ---
@@ -2924,13 +2924,20 @@ Findings of the work:
 
 Cost: none. The release and the deployment need your separate approval.
 
-Status on 27.12.2026: the scope is done and not released. Checks: pytest 493
+Status on 27.12.2026: the scope is done. Checks: pytest 493
 tests on Python 3.15 and 464 on 3.10, `ruff`, `mypy`, `build.py skills`,
 `validate.py`, `course check`, `session_test.py --check` 10 of 10 sessions
 (with the new session `session-young-word`), `claude plugin validate ./plugin
 --profile directory --strict`, and the scenarios of the session page in the
 Edge browser at widths from 320 to 1280 pixels. The sessions with a model and
 the card in the real Claude and ChatGPT were not checked.
+
+Release and deployment with your approval of 27.12.2026: commit `7f0e5ab`,
+tag `v1.0.0-rc.19`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc19` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc19-7f0e5ab` runs at `https://vocabbot.run`; it was
+deployed after a backup of the data and before publishing the program.
 
 ---
 

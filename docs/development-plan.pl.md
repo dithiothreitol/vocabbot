@@ -46,7 +46,8 @@ i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
 dodany 26.12.2026 i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.18`,
 wydanej i wdrożonej tego samego dnia.
 Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
-sesji) dodałeś 27.12.2026; jest zrealizowany i czeka na decyzję o wydaniu.
+sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
+wydanej i wdrożonej tego samego dnia.
 Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
@@ -2865,13 +2866,20 @@ Ustalenia z prac:
 
 Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
 
-Stan na 27.12.2026: zakres zrealizowany, niewydany. Kontrole: pytest 493
+Stan na 27.12.2026: zakres zrealizowany. Kontrole: pytest 493
 testy na Pythonie 3.15 oraz 464 na 3.10, `ruff`, `mypy`, `build.py skills`,
 `validate.py`, `course check`, `session_test.py --check` 10 z 10 sesji (nowa
 sesja `session-young-word`), `claude plugin validate ./plugin --profile
 directory --strict` oraz scenariusze strony sesji w przeglądarce Edge
 w szerokościach od 320 do 1280 pikseli. Sesje z modelem oraz karta
 w prawdziwym Claude i ChatGPT nie były sprawdzane.
+
+Wydanie i wdrożenie za Twoją zgodą z 27.12.2026: commit `7f0e5ab`, tag
+`v1.0.0-rc.19`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc19` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc19-7f0e5ab`
+działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
+publikacją programu.
 
 ---
 
