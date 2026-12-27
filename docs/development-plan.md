@@ -51,9 +51,8 @@ version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
 (corrections after a review of the whole), added on 26.12.2026 and carried out
 on 27.12.2026, went into version `1.0.0-rc.18`, released and deployed on the
 same day. I proposed Stage 19 (Portuguese) on 27.12.2026 at your request; you
-accepted it the same day, it is carried out and waits for a decision about its
-release.
-same day. You added Stage 20 (typing of young words, own
+accepted it the same day, and it went after Stage 20 into version
+`1.0.0-rc.20`, released and deployed on the same day. You added Stage 20 (typing of young words, own
 words and the direction of the cards on the session page) on 27.12.2026; it was
 carried out, released as version `1.0.0-rc.19` and deployed on the same day. Version 1.0 still needs
 the pilot described in `docs/pilot.md`.
@@ -2881,8 +2880,8 @@ deployed after a backup of the data and before publishing the program.
 ### Stage 19. Portuguese
 
 I proposed Stage 19 on 27.12.2026 at your request, and you accepted it the
-same day with the decisions in the table below. State: carried out; the release
-and the deployment wait for your decision. Portuguese (`pt`) becomes the sixth
+same day with the decisions in the table below. State: carried out,
+released and deployed in version `1.0.0-rc.20`. Portuguese (`pt`) becomes the sixth
 language of the courses, built as Italian was in Stage 7 and given from the
 start what Stages 8 and 14 added: recordings, a sentence in almost every entry
 and word families. The findings and the scope describe the state before the
@@ -3103,8 +3102,16 @@ Conclusions:
    it one has to check that the other courses have not changed.
 
 I did not check the card in the real Claude and
-ChatGPT. The release and the deployment need your separate approval, and the
-server has to know `pt` before the program is published.
+ChatGPT. A trial with the code of the rc.19 server showed that an older server
+refuses the Portuguese rows with a message, and that they wait in the learner's
+folder and join the account once the new version is deployed.
+
+Release and deployment with your approval of 27.12.2026: commit `11f4aa8`,
+tag `v1.0.0-rc.20`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc20` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc20-11f4aa8` runs at `https://vocabbot.run`; it was
+deployed after a backup of the data and before publishing the program.
 
 ### Stage 20. Typing of young words, own words and the direction on the page
 

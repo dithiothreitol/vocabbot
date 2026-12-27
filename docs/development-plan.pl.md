@@ -46,7 +46,8 @@ i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
 dodany 26.12.2026 i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.18`,
 wydanej i wdrożonej tego samego dnia. Etap 19 (język portugalski)
 zaproponowałem 27.12.2026 na Twoją prośbę, zaakceptowałeś go tego samego dnia
-i jest zrealizowany; czeka na decyzję o wydaniu.
+i wszedł po Etapie 20 do wersji `1.0.0-rc.20`, wydanej i wdrożonej tego
+samego dnia.
 Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
 sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
 wydanej i wdrożonej tego samego dnia.
@@ -2821,8 +2822,8 @@ publikacją programu.
 ### Etap 19. Język portugalski
 
 Etap 19 zaproponowałem 27.12.2026 na Twoją prośbę i tego samego dnia go
-zaakceptowałeś razem z decyzjami z tabeli poniżej. Stan: zrealizowany, wydanie
-i wdrożenie czekają na Twoją decyzję. Portugalski (`pt`) staje się szóstym
+zaakceptowałeś razem z decyzjami z tabeli poniżej. Stan: zrealizowany, wydany
+i wdrożony w wersji `1.0.0-rc.20`. Portugalski (`pt`) staje się szóstym
 językiem kursów, zbudowanym tak jak włoski w Etapie 7 i uzupełnionym od razu
 o to, co dały Etapy 8 i 14: nagrania, zdanie w prawie każdym haśle i rodziny
 słów. Ustalenia i zakres opisują stan sprzed realizacji, a wynik jest na końcu
@@ -3037,8 +3038,16 @@ Wnioski:
    po nim trzeba sprawdzić, czy pozostałe kursy się nie zmieniły.
 
 Nie sprawdzałem karty w prawdziwym Claude i ChatGPT.
-Wydanie i wdrożenie wymagają Twojej osobnej zgody, a serwer musi poznać `pt`
-przed publikacją programu.
+Próba z kodem serwera rc.19 pokazała, że starszy serwer odmawia portugalskich
+wierszy z komunikatem, a one czekają w folderze ucznia i dołączają do konta po
+wdrożeniu nowej wersji.
+
+Wydanie i wdrożenie za Twoją zgodą z 27.12.2026: commit `11f4aa8`, tag
+`v1.0.0-rc.20`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc20` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc20-11f4aa8`
+działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
+publikacją programu.
 
 ### Etap 20. Wpisywanie młodych słów, własne słowa i kierunek na stronie
 
