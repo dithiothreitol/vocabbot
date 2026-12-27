@@ -242,6 +242,16 @@ def test_the_answer_shown_at_enter_and_graded_by_the_learner(
     assert "2 prawie" in drill_prompts[0] and "2 prawie" not in drill_prompts[-1]
 
 
+def test_enter_at_a_young_word_is_a_missing_answer(tmp_path: Path, catalog: Catalog) -> None:
+    learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=1, new_words="ask", typed_until=21)
+    card = compute(learner, catalog, MONDAY).new[0]
+    screen = Checking(catalog, keys=[], commands=["", correct(catalog, card)])
+    run(learner, catalog, MONDAY, screen)
+    assert not [prompt for prompt in screen.prompts if "Jak dobrze" in prompt]
+    rows = [(row["card"], row["kind"], row["auto"]) for row in learner.rows()[0]]
+    assert rows == [(card, "learn", "dont_know"), (card, "drill", "know")]
+
+
 def test_a_word_put_aside_and_a_note_in_the_terminal(tmp_path: Path, catalog: Catalog) -> None:
     learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=3, new_words="ask")
     first, second, third = compute(learner, catalog, MONDAY).new

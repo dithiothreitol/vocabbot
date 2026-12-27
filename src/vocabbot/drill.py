@@ -478,7 +478,7 @@ class Drill:
             given = self.typed_answer(item, q)
             if given is None:
                 return
-            if not given.strip() and self.view()["answer_mode"] == "self":
+            if not given.strip() and session.may_reveal(self.compute(), item.card):
                 self.self_check(item, start)
                 return
             ms = int((time.monotonic() - start) * 1000)
@@ -832,10 +832,16 @@ class Drill:
 
     # ------------------------------------------------------------ commands
 
+    def help_answer(self) -> str:
+        plan = self.learner.plan()
+        if not session.self_assessed(plan):
+            return "help_answer"
+        return "help_answer_young" if int(plan["typed_until"]) else "help_answer_self"
+
     def help(self) -> None:
         view = self.view()
         keys = [
-            "help_answer_self" if view["answer_mode"] == "self" else "help_answer",
+            self.help_answer(),
             "help_known",
             "help_undo",
             "help_stages",

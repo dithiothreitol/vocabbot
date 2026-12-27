@@ -72,10 +72,10 @@ w drugim.
   i przykładem, a słowo wraca tego samego dnia w utrwalaniu. Ustawienie
   planu `new_words=show` pokazuje każde nowe słowo przed pytaniem.
 - Pytanie pokazuje polskie znaczenie i zdanie z luką. Rzeczowniki
-  niemieckie, hiszpańskie, francuskie i włoskie wymagają rodzajnika. Zamiast
-  wpisywania możesz napisać „pokaż”, zobaczyć odpowiedź i ocenić się: wiem,
-  prawie albo nie wiem. Znak „?” oznacza „nie wiem”. W terminalu sam Enter
-  pokazuje odpowiedź do własnej oceny.
+  niemieckie, hiszpańskie, francuskie i włoskie wymagają rodzajnika. Znak „?”
+  oznacza „nie wiem”. Przy słowie, które pamiętasz co najmniej 21 dni, możesz
+  napisać „pokaż” (w terminalu sam Enter), zobaczyć odpowiedź i ocenić się:
+  wiem, prawie albo nie wiem.
 - Wpisane słowo silnik ocenia od razu: wiem, prawie albo nie wiem, z podanym
   powodem. Brak rodzajnika przy rzeczowniku daje „nie wiem”, a wielka litera
   w angielskim, hiszpańskim, francuskim i włoskim jest tylko uwagą. Gdy
@@ -99,8 +99,8 @@ w drugim.
   i otwierają następny dzień.
 - Karta ma więcej możliwości, tak jak w SuperMemo. Tłumaczenie zdania podaje
   hasło „tłumaczenie” (w terminalu `/t`, na karcie przycisk). Ustawienie
-  planu `answer_mode=type` zostawia samo wpisywanie, a
-  `sentence_translation=shown` pokazuje każde tłumaczenie od razu. Hasło
+  planu `typed_until=0` dopuszcza „pokaż” przy każdym słowie,
+  `answer_mode=type` zostawia samo wpisywanie, a `sentence_translation=shown` pokazuje każde tłumaczenie od razu. Hasło
   „nie chcę tego słowa” (w terminalu `/pomin`) odkłada słowo, a „przywróć
   słowo …” je przywraca. Hasło „zapisz notatkę: …” (w terminalu `/notatka …` po odpowiedzi) zapisuje Twoją
   notatkę, którą odtąd widać przy odpowiedzi na to słowo.
@@ -121,6 +121,9 @@ tekst albo zdjęcie strony podręcznika. VocabBot pokazuje, co doda: własne
 słowa, słowa z kursu przesunięte na początek kolejki oraz słowa pominięte,
 ponieważ są już w nauce. Zapis następuje dopiero po potwierdzeniu.
 
+Na stronie sesji zakładka Plan zawiera kartę „Własne słowa”: formularz nowego
+słowa, listę Twoich słów z przyciskiem „Popraw” i odkładanie słowa.
+
 Prośba „popraw moje słowo Feierabend: po pracy” zmienia własne słowo
 i zachowuje jego powtórki. W terminalu `vocabbot words list` pokazuje własne
 słowa z identyfikatorami kart, a `vocabbot words add --lang de --replace
@@ -133,6 +136,10 @@ w nich hasło, datę i opis, bez loginu.
 
 ## 5. Postępy i plan
 
+- Karty pytają z polskiego. Prośba „pytaj mnie też z niemieckiego na polski”,
+  wybór „Kierunek” na stronie sesji albo `vocabbot plan set
+  directions=produce,recognize` dodaje karty na polski. Każda karta liczy się
+  jak nowe słowo, więc kurs trwa około dwa razy dłużej.
 - „Jak mi idzie?”, „przegląd tygodnia” albo polecenia `vocabbot status`
   i `vocabbot forecast`.
 - „Mniej nowych słów”, „dodaj francuski”, „wstrzymaj hiszpański”, „niedziele

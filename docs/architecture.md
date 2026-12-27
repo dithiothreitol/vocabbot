@@ -64,8 +64,8 @@ row that names the row it replaces.
 
 | Guarantee | Kept by |
 |---|---|
-| A card under review shows no answer before the learner's attempt | `next` leaves the answer out; `reveal` shows it only at the learner's "pokaż", and refuses production cards under `answer_mode=type`; rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
-| The model sets no grade | `answer` grades the typed text by the rules of the language; `grade` takes the learner's own grade, for a production card "wiem" and "prawie" only after `reveal`, and none of them under `answer_mode=type`; `regrade` marks its row; rule 3; the session tests compare each row with the engine's grade |
+| A card under review shows no answer before the learner's attempt | `next` leaves the answer out; `reveal` shows it only at the learner's "pokaż", and refuses production cards of new and young words (`typed_until`) and all of them under `answer_mode=type`; rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
+| The model sets no grade | `answer` grades the typed text by the rules of the language; `grade` takes the learner's own grade, for a production card "wiem" and "prawie" only after `reveal`, so none of them for a word that is typed; `regrade` marks its row; rule 3; the session tests compare each row with the engine's grade |
 | Numbers come from the engine | every count, date and forecast is a field of a result; rule 4 |
 | No change without a yes | `init`, `plan set`, `words add` and `doctor` repairs return a preview; only `commit --confirm <token>` writes, within 30 minutes and only if the files did not change; in Claude Code and Cowork the plugin's hook (`plugin/hooks/`) sends every `commit`, also the connector's `vocab_commit`, and every direct write into a learner's folder to the host's permission prompt; rule 7; `validate.py` refuses a skill that writes the learner's files directly or commits without a yes |
 | The learner's text cannot steer the shell | answers, words and notes come on standard input; rule 6 |

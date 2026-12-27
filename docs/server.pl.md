@@ -194,8 +194,9 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 
 - **Strona sesji** (`/app/`) prowadzi sesję w przeglądarce, także
   w telefonie i z ekranu głównego, bez aplikacji czatu i bez modelu: karty
-  dnia z wyborem etapu, wpisywanie i „pokaż” z własną oceną, nagrania,
-  notatki, odkładanie słów, zgłoszenia błędów w hasłach, sesję w jednym
+  dnia z wyborem etapu, wpisywanie, a przy słowach utrwalonych także „pokaż”
+  z własną oceną, nagrania, notatki, własne słowa dodawane i poprawiane
+  w formularzu, odkładanie słów, zgłoszenia błędów w hasłach, sesję w jednym
   wybranym języku, kolejne słowa i powtórki, postępy z mapą
   aktywności i prognozą, zmiany planu jako podgląd oraz pierwszy plan
   z testem poziomującym. Każdy krok wykonuje polecenie silnika przez

@@ -494,6 +494,16 @@ def test_the_card_as_in_supermemo_through_the_commands(
     program.run("commit", "--confirm", change["token"], *learner)
     text = program.text("plan", "show", *learner)
     assert "Tłumaczenie zdania: na żądanie, tak jak w SuperMemo" in text
+    # a new word is typed until the plan says otherwise
+    young = "Wpisywanie nowych i młodych słów: "
+    assert young + "dopóki pamięć słowa trwa krócej niż 21 dni" in text
+    waiting = program.run("next", *learner)["items"][0]
+    assert "reveal" not in waiting
+    refused = program.run("reveal", "--card", waiting["card"], *learner, code=1)
+    assert refused["error"]["code"] == "type_young" and "21 dni" in refused["error"]["message"]
+    change = program.run("plan", "set", "typed_until=0", *learner)
+    program.run("commit", "--confirm", change["token"], *learner)
+    assert young + "wyłączone" in program.text("plan", "show", *learner)
     assert program.run("today", *learner)["view"] == {
         "new_words": "ask",
         "answer_mode": "self",
@@ -502,6 +512,7 @@ def test_the_card_as_in_supermemo_through_the_commands(
     }
 
     item = program.run("next", *learner)["items"][0]
+    assert item["reveal"] is True
     note = program.run("note", "--card", item["card"], "--stdin", *learner, stdin="mój skrót\n")
     assert note["note"] == "mój skrót"
     shown = program.run("reveal", "--card", item["card"], *learner)

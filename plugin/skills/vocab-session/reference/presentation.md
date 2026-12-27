@@ -5,7 +5,8 @@ from `next`.
 
 ## One card at a time (`batch` 1)
 
-A new word, asked at once under the counter:
+A new word, asked at once under the counter (a card without `reveal` ends
+with "Wpisz słowo" and never offers "pokaż"):
 
 ```
 Postęp: 6/25 · nowe 3/15 · powtórki 3/10
@@ -13,7 +14,7 @@ Postęp: 6/25 · nowe 3/15 · powtórki 3/10
 Nowe słowo · DE · pies (rzeczownik, z rodzajnikiem)
 ___ ist das treueste aller Tiere.
 
-Wpisz słowo albo napisz „pokaż”. Jeśli jeszcze go nie znasz, wpisz „?”.
+Wpisz słowo. Jeśli jeszcze go nie znasz, wpisz „?”.
 ```
 
 Its result, the first contact with the word, and the next card:
@@ -30,7 +31,7 @@ Vivimos en una ___ grande.
 Wpisz słowo albo napisz „pokaż”.
 ```
 
-"pokaż" instead of an answer (`view.answer_mode: self`, the default):
+"pokaż" instead of an answer, at a card with `reveal: true`:
 
 ```
 der Hund (r.m., l.mn. die Hunde) /hʊnt/ [🔊 wymowa](https://upload.wikimedia.org/…) = pies

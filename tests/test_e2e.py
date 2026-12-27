@@ -201,7 +201,9 @@ def test_a_learner_moves_between_a_phone_and_two_computers(
     csrf = re.search(r'name="vocabbot-csrf" content="([0-9a-f]+)"', phone.get("/app/").text)
     assert csrf
     token = csrf[1]
-    preview = api(phone, token, "setup", {"languages": ["de:a1-a2", "es:a1"], "new_per_day": 6})
+    # own grades travel between the devices too, so every word may be shown
+    plan = {"languages": ["de:a1-a2", "es:a1"], "new_per_day": 6, "settings": ["typed_until=0"]}
+    preview = api(phone, token, "setup", plan)
     assert preview["ok"], preview
     assert any("Europe/Warsaw" in line for line in preview["preview"])
     assert api(phone, token, "commit", {"token": preview["token"]})["ok"]
@@ -226,7 +228,8 @@ def test_a_learner_moves_between_a_phone_and_two_computers(
     # the second computer: its own folder and answers, linked with the account's plan
     two = tmp_path / "computer-two"
     folder_two = tmp_path / "VocabBot-two"
-    made = vocabbot(two, "init", str(folder_two), "--lang", "it:a1", "--new", "4")
+    settings = ("--set", "typed_until=0")
+    made = vocabbot(two, "init", str(folder_two), "--lang", "it:a1", "--new", "4", *settings)
     assert vocabbot(two, "commit", "--confirm", made["token"])["ok"]
     learn_in_terminal(two, folder_two, 2)
     preview = login_with_code(two, phone, url, "--learner", str(folder_two), "--plan", "account")

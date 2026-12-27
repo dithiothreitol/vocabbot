@@ -18,9 +18,10 @@
 - `known_only_first`: "znane wcześniej" works only at a word's first question.
 - `drill_two_grades`: a drill answer is graded `know` or `dont_know`; the
   day's first grade is changed with `regrade --first`.
-- `reveal_production`: the plan's `answer_mode` is `type`, so a production
-  card is answered by typing; `reveal_not_waiting`: the card is not in
-  today's session.
+- `type_young`: the word is new or young (`typed_until` in the plan), so it
+  is typed; an empty answer shows it. `reveal_production`: the plan's
+  `answer_mode` is `type`, so every production card is typed.
+  `reveal_not_waiting`: the card is not in today's session.
 - A learner's note (`word.note`) comes in results, `reveal` and `lookup`,
   never in `next`; keep it with the answer.
 - The order of the reviews is the plan's `review_order`: `risk` (the cards

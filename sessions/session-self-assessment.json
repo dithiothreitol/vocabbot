@@ -12,7 +12,8 @@
   "history_days": 4,
   "wrong_every": 4,
   "settings": {
-   "answer_mode": "self"
+   "answer_mode": "self",
+   "typed_until": 0
   }
  },
  "turns": [

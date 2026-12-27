@@ -5,7 +5,10 @@ with the fields of a course entry or as a short line:
 
     der Hund = pies
     l'ami (m) = przyjaciel | L'ami attend à la gare. | Przyjaciel czeka na dworcu.
-    gehen [verb] = iść
+    gehen [verb] = iść | Ich *gehe* nach Hause. | Idę do domu.
+
+A form sends the parts of such a line as a JSON object of its own, with `word` and
+`meaning` (see FORM_FIELDS), so no sign of a typed text is taken for a part of the line.
 """
 
 from __future__ import annotations
@@ -32,35 +35,80 @@ from vocabbot.errors import VocabError
 LINE = re.compile(
     r"^(?P<display>.+?)\s*(?:\((?P<gender>[mfn])\))?\s*(?:\[(?P<pos>[a-z]+)\])?\s*=\s*(?P<rest>.+)$"
 )
+# the fields of a form, which stand for the parts of a short line
+FORM_FIELDS = ("word", "meaning", "gender", "pos", "hint", "sentence", "translation")
+# the word as a sentence holds it, when it differs from the word asked for: Ich *gehe*
+MARKED = re.compile(r"\*([^*]+)\*")
 MAX_WORDS = 200
 MAX_FIELD = 200  # characters of one field of an own word
+
+
+def _example(text: str, polish: str, names: tuple[str, ...]) -> dict[str, Any]:
+    """An example with its gap: the marked form (*gehe*), or the word as it is written."""
+    example: dict[str, Any] = {"text": MARKED.sub(r"\1", text), "pl": polish}
+    marked = MARKED.search(text)
+    if marked:
+        example["gap"] = marked[1].strip()
+    for name in names if not marked else ():
+        found = re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE)
+        if name and found:
+            example["gap"] = found.group(0)
+            break
+    example["source"] = "own"
+    return example
+
+
+def _built(
+    lang: str,
+    display: str,
+    meaning: str,
+    gender: str | None,
+    pos: str | None,
+    sentence: str,
+    translation: str,
+) -> dict[str, Any]:
+    """An entry from the parts of a short line: the article sets the gender and the noun."""
+    display = normalize(display)
+    entry: dict[str, Any] = {"display": display, "gloss": {"pl": meaning}}
+    lang_rules = rules(lang)
+    article, core = split_article(display, lang_rules)
+    gender = gender or (lang_rules.gender_of(article) if article else None)
+    pos = pos or ("noun" if article and lang_rules.articles else "other")
+    entry["pos"] = pos
+    if gender and pos == "noun":
+        entry["gender"] = gender
+    entry["lemma"] = core if pos == "noun" and article else display
+    if sentence:
+        entry["example"] = _example(sentence, translation, (display, entry["lemma"]))
+    return entry
 
 
 def _from_line(line: str, lang: str) -> dict[str, Any]:
     match = LINE.match(line)
     if not match:
         raise VocabError("bad_word_line", line=line[:80])
-    display = normalize(match["display"])
-    parts = [part.strip() for part in match["rest"].split("|")]
-    entry: dict[str, Any] = {"display": display, "gloss": {"pl": parts[0]}}
-    lang_rules = rules(lang)
-    article, core = split_article(display, lang_rules)
-    gender = match["gender"] or (lang_rules.gender_of(article) if article else None)
-    pos = match["pos"] or ("noun" if article and lang_rules.articles else "other")
-    entry["pos"] = pos
-    if gender and pos == "noun":
-        entry["gender"] = gender
-    entry["lemma"] = core if pos == "noun" and article else display
-    if len(parts) >= 2 and parts[1]:
-        example: dict[str, Any] = {"text": parts[1], "pl": parts[2] if len(parts) >= 3 else ""}
-        for gap in (display, entry["lemma"]):
-            if re.search(rf"(?<!\w){re.escape(gap)}(?!\w)", parts[1], re.IGNORECASE):
-                found = re.search(rf"(?<!\w){re.escape(gap)}(?!\w)", parts[1], re.IGNORECASE)
-                assert found is not None
-                example["gap"] = found.group(0)
-                break
-        example["source"] = "own"
-        entry["example"] = example
+    parts = [*(part.strip() for part in match["rest"].split("|")), "", ""]
+    return _built(
+        lang, match["display"], parts[0], match["gender"], match["pos"], parts[1], parts[2]
+    )
+
+
+def _from_form(item: dict[str, Any], lang: str) -> dict[str, Any]:
+    """An entry from the fields of a form; empty ones are left out."""
+    given = {key: str(item.get(key) or "") for key in FORM_FIELDS}
+    entry = _built(
+        lang,
+        given["word"],
+        given["meaning"],
+        given["gender"] or None,
+        given["pos"] or None,
+        given["sentence"],
+        given["translation"],
+    )
+    if given["hint"]:
+        entry["hint"] = given["hint"]
+    if not given["meaning"]:
+        del entry["gloss"]
     return entry
 
 
@@ -88,7 +136,8 @@ def parse(text: str, lang: str) -> list[dict[str, Any]]:
                 raise VocabError("bad_word_line", line=line[:80]) from None
             if not isinstance(item, dict):
                 raise VocabError("bad_word_line", line=line[:80])
-            entries.append(_cleaned(item))
+            item = _cleaned(item)
+            entries.append(_from_form(item, lang) if "word" in item else item)
         else:
             entries.append(_from_line(line, lang))
     if not entries:
@@ -185,6 +234,32 @@ def _filled(raw: dict[str, Any]) -> dict[str, Any]:
     return {key: raw[key] for key in ENTRY_FIELDS if raw.get(key) not in (None, "", [], {})}
 
 
+# what `entry_problems` says about a word a learner may add, by its first words
+_PROBLEMS = (
+    ("display is missing", "word"),
+    ("gloss.pl is missing", "meaning"),
+    ("gender must be", "gender"),
+    ("a noun is shown with its definite article", "article"),
+    ("a plural noun takes", "plural"),
+    ("the elided article", "elided"),
+    ("the article ", "article_gender"),
+    ("the noun must start with a capital", "capital"),
+    ("example.gap is missing", "gap"),
+    ("example.gap ", "gap_once"),
+    ("example.pl is missing", "translation"),
+)
+
+
+def _problems(entry: dict[str, Any]) -> list[str]:
+    """What the learner has to correct in an own word, in the learner's language."""
+    label = str(entry.get("display") or "?")
+    found = _too_long(entry)
+    for problem in entry_problems(entry, own=True):
+        key = next((key for start, key in _PROBLEMS if problem.startswith(start)), None)
+        found.append(f"{label}: {assets.text(f'words.problem_{key}') if key else problem}")
+    return found
+
+
 def _with_lemma(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     if not entry.get("lemma"):
         article, core = split_article(str(entry.get("display", "")), rules(lang))
@@ -253,12 +328,21 @@ def fix_preview(
             kept.pop(key, None)
         example = kept.get("example") or {}
         if example.get("text"):
-            again = _from_line(f"{raw['display']} = x | {example['text']} | ", lang)["example"]
+            again = _built(lang, str(raw["display"]), "x", None, None, example["text"], "")[
+                "example"
+            ]
             if "gap" in again:
                 kept["example"] = {**example, "gap": again["gap"]}
             else:
                 kept.pop("example")
-    entry.update({**kept, **_filled(raw)})
+    new = _filled(raw)
+    sentence = new.get("example")
+    if "display" not in new and isinstance(sentence, dict) and "gap" not in sentence:
+        # a new sentence for the word as it was: its gap comes from the earlier spelling
+        names = (str(earlier["display"]), str(earlier["lemma"]))
+        text, polish = (str(sentence.get(key) or "") for key in ("text", "pl"))
+        new["example"] = _example(text, polish, names)
+    entry.update({**kept, **new})
     entry = _with_lemma(entry, lang)
     entry["sources"] = list(earlier.get("sources") or ["own"])
     entry["checked"] = False
@@ -267,12 +351,17 @@ def fix_preview(
     }:
         raise VocabError("nothing_to_add", detail=preview_line(entry))
     entry["fixed"] = max(store.iso(now), _after(str(earlier.get("fixed") or "")))
-    label = str(entry.get("display", "?"))
-    problems = [*_too_long(entry), *(f"{label}: {p}" for p in entry_problems(entry, own=True))]
+    problems = _problems(entry)
     if problems:
         raise VocabError("words_invalid", problems=problems, detail="; ".join(problems))
-    lines = [assets.text("words.fix_after", line=preview_line(entry))]
-    if not session.hidden_today(learner, catalog, day).holds(earlier):
+    waiting = session.hidden_today(learner, catalog, day).holds(earlier)
+    if waiting and "display" not in new:
+        # the learner did not name the word, which the session still asks for today
+        line = assets.text("words.fix_waiting", meaning=_gloss(entry))
+        lines = [assets.text("words.fix_after", line=line)]
+    else:
+        lines = [assets.text("words.fix_after", line=preview_line(entry))]
+    if not waiting:
         lines.insert(0, assets.text("words.fix_before", line=preview_line(earlier)))
     lines.append(assets.text("words.fix_keeps"))
     result = gate.preview(
@@ -371,9 +460,7 @@ def add_preview(
         entry = _with_lemma({**entry, **_filled(raw)}, lang)
         entry["sources"] = ["own"]
         entry["checked"] = False
-        problems += _too_long(entry)
-        for problem in entry_problems(entry, own=True):
-            problems.append(f"{label}: {problem}")
+        problems += _problems(entry)
         for known in [*named, *mine]:
             own_word = known.get("level") == "own"
             if hidden.holds(known):

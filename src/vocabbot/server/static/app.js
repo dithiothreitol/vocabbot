@@ -23,6 +23,8 @@
   var PHASE_ICON = { "new": "sparkles", review: "repeat", drill: "target" };
   var KEYS = { know: "1", known: "1", almost: "2", dont_know: "3" };
   var ALL_GRADES = ["know", "almost", "dont_know"];
+  var YOUNG_DAYS = 21;   // the plan's default of `typed_until`: a word remembered for less is typed
+  var OWN_SHOWN = 10;    // own words listed before "Pokaż wszystkie"
   var SETTLE = 450;      // a card that has just come up takes no tap and no Enter this long (ms)
   var BUSY_AFTER = 300;  // a slower call shows its work on the pressed button
   var TIMEOUT = 15000;   // ... and a call ends here
@@ -698,7 +700,8 @@
     input.value = S.draft || takeDraft();
     add(field, input, kbd("↵"));
     form.appendChild(field);
-    var own = S.view.answer_mode === "self";
+    // a new or young word is typed; the item says when its answer may be shown instead
+    var own = item.reveal === true;
     var row = el("div", "actions");
     row.appendChild(btn(t("check"), { variant: "primary", type: "submit", grow: true }));
     if (own) row.appendChild(btn(t("show"), { icon: "eye", grow: true, onClick: function () { reveal(item); } }));
@@ -711,7 +714,13 @@
       if (tooSoon()) return;
       // an empty answer is no answer: it shows the word, as in the terminal, or asks for one
       if (own) { reveal(item); return; }
-      toast(t("empty_answer"));
+      // beside the field: a message at the bottom would cover the button it names
+      if (!form.querySelector(".ask")) {
+        var ask = note("blue", "info", t("empty_answer"));
+        ask.className += " ask";
+        ask.setAttribute("role", "alert");
+        form.insertBefore(ask, field);
+      }
       input.focus();
     });
     card.appendChild(form);
@@ -1590,8 +1599,21 @@
       var minutes = limit("day-minutes", plan.day_minutes, 5, 240, t("limit_minutes"));
       var reviews = limit("review-limit", plan.review_limit, 10, 1000, t("limit_reviews"));
       form.appendChild(field(t("limits"), add(el("div", "row"), minutes.box, reviews.box), t("limits_hint")));
-      var mode = segmented([{ value: "self", label: t("answer_mode_self") }, { value: "type", label: t("answer_mode_type") }], plan.answer_mode);
-      form.appendChild(field(t("answer_mode"), mode));
+      // one choice for two settings: who may show the answer, and until when a word is typed
+      var modeWas = plan.answer_mode === "type" ? "type" : plan.typed_until ? "young" : "self";
+      var mode = segmented([
+        { value: "young", label: t("answer_mode_young") },
+        { value: "self", label: t("answer_mode_self") },
+        { value: "type", label: t("answer_mode_type") }
+      ], modeWas);
+      form.appendChild(field(t("answer_mode"), mode, t("answer_mode_hint", { days: plan.typed_until || YOUNG_DAYS })));
+      var waysWas = ["produce", "recognize"].filter(function (way) { return (plan.directions || []).indexOf(way) >= 0; }).join(",");
+      var ways = segmented([
+        { value: "produce", label: t("directions_produce") },
+        { value: "produce,recognize", label: t("directions_both") },
+        { value: "recognize", label: t("directions_recognize") }
+      ], waysWas);
+      form.appendChild(field(t("directions"), ways, t("directions_hint")));
       var translation = segmented([{ value: "hidden", label: t("translation_hidden") }, { value: "shown", label: t("translation_shown") }], plan.sentence_translation);
       form.appendChild(field(t("translation"), translation));
       // the languages learned by families: at least two of the plan, or none
@@ -1632,7 +1654,13 @@
         [["day_minutes", minutes], ["review_limit", reviews]].forEach(function (pair) {
           if (pair[1].input.value !== pair[1].was) settings.push(pair[0] + "=" + (pair[1].input.value || "none"));
         });
-        if (mode.value !== plan.answer_mode) settings.push("answer_mode=" + mode.value);
+        if (mode.value !== modeWas) {
+          var answers = mode.value === "type" ? "type" : "self";
+          if (answers !== plan.answer_mode) settings.push("answer_mode=" + answers);
+          var until = mode.value === "young" ? plan.typed_until || YOUNG_DAYS : 0;
+          if (mode.value !== "type" && until !== plan.typed_until) settings.push("typed_until=" + until);
+        }
+        if (ways.value !== waysWas) settings.push("directions=" + ways.value);
         if (translation.value !== plan.sentence_translation) settings.push("sentence_translation=" + translation.value);
         if (together) {
           var family = together.selected();
@@ -1653,6 +1681,7 @@
       });
       box.appendChild(form);
       box.appendChild(holder);
+      box.appendChild(ownWords(planCodes));
       var list = el("dl", "dl");
       (data.lines || []).forEach(function (line) {
         var at = line.indexOf(": ");
@@ -1667,6 +1696,129 @@
       var tested = go.test && chosen.filter(function (state) { return state.code === go.test; })[0];
       if (tested) { tested.part.test(); testBox.scrollIntoView({ block: "start" }); }
     });
+  }
+
+  // the learner's own words: added and corrected through the same preview as the plan
+  function ownWords(codes) {
+    var card = el("section", "card own-words");
+    var count = badge("");
+    count.hidden = true;
+    card.appendChild(add(el("div", "card-title"), icon("pencil"), el("h3", null, t("own_title")), count));
+    card.appendChild(el("p", "hint", t("own_lead")));
+    var place = el("div");
+    var adding = btn(t("own_add"), { icon: "plus", onClick: function () { open(null); } });
+    var listing = el("div");
+    add(card, place, add(el("div", "actions"), adding), listing);
+
+    function open(word) {
+      clear(place);
+      adding.hidden = true;
+      place.appendChild(ownForm(codes, word, function (saved) {
+        clear(place);
+        adding.hidden = false;
+        if (saved) load();
+      }));
+      place.scrollIntoView({ block: "nearest" });
+    }
+    function load(all) {
+      api("GET", "words", null, true).then(function (data) {
+        clear(listing);
+        if (!data || data.ok === false) { listing.appendChild(note("red", "alert", errorText(data))); return; }
+        var found = data.words || [];
+        count.hidden = !found.length;
+        count.textContent = String(found.length);
+        var list = el("ul", "rows");
+        found.slice(0, all ? found.length : OWN_SHOWN).forEach(function (word) { list.appendChild(line(word)); });
+        if (found.length) listing.appendChild(list);
+        if (!all && found.length > OWN_SHOWN) {
+          listing.appendChild(btn(t("own_all", { count: found.length }), { variant: "ghost", block: true, onClick: function () { load(true); } }));
+        }
+      });
+    }
+    function line(word) {
+      var row = el("li");
+      var main = el("div", "main");
+      // a word the session still asks for keeps its spelling back
+      if (word.waiting_today) main.appendChild(el("b", "muted", t("own_waiting")));
+      else main.appendChild(foreign(el("b", null, word.word), word.lang));
+      main.appendChild(el("span", null, word.meaning + (word.put_aside ? " · " + t("own_aside") : "")));
+      add(row, langBadge(word.lang), main);
+      if (word.put_aside) {
+        row.appendChild(btn(t("restore"), { size: "sm", onClick: function () { restore(word.card, load); } }));
+        return row;
+      }
+      row.appendChild(btn(t("own_edit"), { size: "sm", onClick: function () { open(word); } }));
+      row.appendChild(iconButton("archive", t("skip"), function () {
+        api("POST", "flag", { card: word.card, skip: true }).then(function (data) {
+          if (!data || data.ok === false) { toast(errorText(data), true); return; }
+          load();
+        });
+      }));
+      return row;
+    }
+    load();
+    return card;
+  }
+  // the form of one own word; `word` is the one it corrects, and `done` says whether it was saved
+  function ownForm(codes, word, done) {
+    var form = el("form", "own-form");
+    form.autocomplete = "off";
+    if (word) form.appendChild(note("blue", "pencil", add(el("div"),
+      el("div", null, word.word ? t("own_editing", { word: word.word }) : t("own_editing_waiting", { meaning: word.meaning })),
+      el("div", null, t("own_editing_hint")))));
+    function input(id, value) {
+      var node = el("input", "input");
+      node.id = id;
+      node.maxLength = 200;
+      node.value = value || "";
+      return node;
+    }
+    var lang = word ? word.lang : codes[0];
+    var written = input("own-word", word && word.word);
+    var sentence = input("own-sentence");
+    [written, sentence].forEach(function (node) { node.setAttribute("autocapitalize", "none"); node.spellcheck = false; });
+    function speak() { written.lang = lang; sentence.lang = lang; }
+    speak();
+    if (!word && codes.length > 1) {
+      form.appendChild(field(t("own_language"), segmented(codes.map(function (code) { return { value: code, label: langName(code) }; }), lang, function (code) { lang = code; speak(); })));
+    }
+    var meaning = input("own-meaning", word && word.meaning);
+    form.appendChild(field(t("own_word"), written, t("own_word_hint")));
+    form.appendChild(field(t("own_meaning"), meaning));
+    var pos = select("own-pos", [["", t("own_pos_auto")]].concat(["noun", "verb", "adj", "adv", "phrase", "other"].map(function (key) { return [key, label("pos", key)]; })), "");
+    var gender = select("own-gender", [["", t("own_gender_auto")], ["m", t("own_gender_m")], ["f", t("own_gender_f")], ["n", t("own_gender_n")], ["pl", t("own_gender_pl")]], "");
+    var translation = input("own-translation");
+    var hint = input("own-hint", word && word.hint);
+    form.appendChild(folded(t("own_more"), add(el("div"),
+      field(t("own_sentence"), sentence, t("own_sentence_hint")),
+      field(t("own_translation"), translation),
+      field(t("own_hint"), hint, t("own_hint_hint")),
+      field(t("own_pos"), pos),
+      field(t("own_gender"), gender))));
+    var holder = el("div");
+    var actions = el("div", "actions");
+    actions.appendChild(btn(t("preview"), { variant: "primary", type: "submit", grow: true, icon: "eye" }));
+    actions.appendChild(btn(t("cancel"), { variant: "ghost", onClick: function () { done(false); } }));
+    add(form, actions, holder);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (S.busy) return;
+      clear(holder);
+      // a correction leaves out what stays as it was
+      if (!word && (!written.value.trim() || !meaning.value.trim())) {
+        var needed = note("red", "alert", t("own_needed"));
+        needed.setAttribute("role", "alert");
+        holder.appendChild(needed);
+        (written.value.trim() ? meaning : written).focus();
+        return;
+      }
+      api("POST", "words", {
+        lang: lang, word: written.value, meaning: meaning.value, gender: gender.value, pos: pos.value,
+        hint: hint.value, sentence: sentence.value, translation: translation.value, replaces: word ? word.card : ""
+      }).then(function (data) { holder.appendChild(previewCard(data, function () { done(true); })); });
+    });
+    setTimeout(function () { written.focus({ preventScroll: true }); }, 0);
+    return form;
   }
 
   function levelOptions(levels, chosen) {
@@ -1957,7 +2109,7 @@
     if (S.phase === "question") {
       var typed = S.item.question && S.item.question.ask !== "meaning";
       add(helper, kbd("↵"), document.createTextNode(t(typed ? "keys_check" : "keys_meaning") +
-        (typed && S.view.answer_mode === "self" ? " · " + t("keys_show") : "")));
+        (typed && S.item.reveal ? " · " + t("keys_show") : "")));
       root.appendChild(helper);
     } else if (S.phase === "reveal") {
       gradesOf(S.revealed).forEach(function (code) { helper.appendChild(kbd(KEYS[code])); });

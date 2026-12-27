@@ -3,6 +3,36 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 20 of the plan: typing of young words, own words on the session page and
+the direction of the cards.
+
+### Added
+
+- **Own words on the session page**: the tab Plan has a form for a new word
+  with its sentence, hint and gender, the list of own words, their corrections
+  and putting a word aside. A sentence may mark the inflected form of the word
+  with asterisks (`Ich *gehe* nach Hause.`), in every format of own words.
+- **The direction of the cards on the session page**: from Polish, both ways,
+  or into Polish. The preview says how many cards a new direction brings to
+  the words already met.
+- The plan's `typed_until` (0 to 365 days, 21 by default).
+
+### Changed
+
+- **New and young words are typed.** "pokaż" with the learner's own grade works
+  once a word is remembered for 21 days, because only a typed answer shows
+  what goes wrong. This is the new default, also for plans made before;
+  `typed_until=0` brings the earlier rule back. The items of `next` hold
+  `reveal: true` where the answer may be shown.
+- **Both directions.** The second cards of words already met take turns with
+  new words instead of coming before them, and a right first answer to such a
+  card is "wiem", not "znane wcześniej".
+- What is wrong with an own word is said in Polish.
+- On the session page an empty answer brings a note beside the field, and a
+  message at the bottom no longer covers the buttons under it.
+
 ## 1.0.0-rc.18 - 2026-12-27
 
 Stage 18 of the plan: corrections after a full review of the learning rules,

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from conftest import correct, make_learner, moment
 
-from vocabbot import gate, progress, quiz, session, store, words
+from vocabbot import gate, plans, progress, quiz, session, store, words
 from vocabbot.courses import Catalog
 from vocabbot.errors import VocabError
 from vocabbot.queue import compute
@@ -132,6 +132,136 @@ def test_a_card_answered_on_another_device_is_not_answered_twice(
     assert late["repeated"] is True and late["grade"] == "know"
     assert late["given"] == correct(catalog, card)
     assert len(learner.rows()[0]) == 1
+
+
+# ---------------------------------------------------------------- young words are typed
+
+
+def _reviews(learner: store.Learner, card: str, days: list[int], *, grade: str = "know") -> None:
+    """Rows of earlier days for one card, as the learner's own grades."""
+    for index, before in enumerate(days):
+        day = MONDAY - timedelta(days=before)
+        row = {
+            "ts": store.iso(moment(day)),
+            "day": day.isoformat(),
+            "card": card,
+            "lang": card[:2],
+            "kind": "learn" if index == 0 else "review",
+            "grade": grade,
+        }
+        learner.append_review(row)
+
+
+def test_a_new_or_young_word_is_typed_and_a_settled_one_may_be_shown(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=1, typed_until=21)
+    young, settled = "de-c90001#p", "de-c90002#p"
+    _reviews(learner, settled, [190, 187, 177, 145])
+    _reviews(learner, young, [6])
+    items = {i["card"]: i for i in session.next_items(learner, catalog, MONDAY)["items"]}
+    new = compute(learner, catalog, MONDAY).new[0]
+    assert set(items) == {young, settled, new}
+    assert items[settled]["reveal"] is True
+    assert "reveal" not in items[young] and "reveal" not in items[new]
+    for card in (young, new):
+        with pytest.raises(VocabError) as refused:
+            session.reveal(catalog, card, learner, MONDAY)
+        assert refused.value.code == "type_young"
+        for grade in ("know", "almost"):
+            with pytest.raises(VocabError) as refused:
+                session.self_grade(learner, catalog, MONDAY, moment(MONDAY), card, grade, seen=True)
+            assert refused.value.code == "type_young"
+    # the settled word: shown, graded by the learner, and typed once it was forgotten
+    shown = session.reveal(catalog, settled, learner, MONDAY)
+    assert shown["word"]["word"] == correct(catalog, settled)
+    session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 1), settled, "dont_know")
+    drill = session.next_items(learner, catalog, MONDAY, stage="drill")["items"][0]
+    assert drill["card"] == settled and "reveal" not in drill
+    # "nie wiem" and "znałem to" are no recall of a shown answer
+    lost = session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 2), young, "dont_know")
+    assert (lost["kind"], lost["grade"]) == ("review", "dont_know")
+    known = session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 3), new, "known")
+    assert known["grade"] == "known"
+
+
+def test_the_plans_other_ways_of_answering_ignore_the_age_of_a_word(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    typing = make_learner(tmp_path / "type", ["de:a1-a2"], new_per_day=1, answer_mode="type")
+    card = compute(typing, catalog, MONDAY).new[0]
+    assert "reveal" not in session.next_items(typing, catalog, MONDAY)["items"][0]
+    with pytest.raises(VocabError) as refused:
+        session.reveal(catalog, card, typing, MONDAY)
+    assert refused.value.code == "reveal_production"
+    with pytest.raises(VocabError) as refused:
+        session.self_grade(typing, catalog, MONDAY, moment(MONDAY), card, "dont_know")
+    assert refused.value.code == "production_needs_answer"
+    free = make_learner(tmp_path / "free", ["de:a1-a2"], new_per_day=1, typed_until=0)
+    assert session.next_items(free, catalog, MONDAY)["items"][0]["reveal"] is True
+    assert session.reveal(catalog, card, free, MONDAY)["grades"]
+
+
+def test_a_plan_without_the_setting_types_young_words(tmp_path: Path, catalog: Catalog) -> None:
+    learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=1)
+    plan = json.loads(learner.path(store.PLAN).read_text(encoding="utf-8"))
+    del plan["typed_until"]  # a plan saved by an earlier version
+    store.write_text(learner.path(store.PLAN), store.dump_json(plan))
+    older = store.Learner(learner.root)
+    assert older.plan()["typed_until"] == 21
+    assert "reveal" not in session.next_items(older, catalog, MONDAY)["items"][0]
+
+
+# ---------------------------------------------------------------- a word in both directions
+
+
+def test_the_second_direction_of_a_learned_word_is_not_known_before(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(
+        tmp_path,
+        ["de:a1-a2"],
+        new_per_day=2,
+        new_words="ask",
+        directions=["produce", "recognize"],
+    )
+    first, second = compute(learner, catalog, MONDAY).new
+    assert first.endswith("#p") and second.endswith("#p")
+    session.answer(learner, catalog, MONDAY, moment(MONDAY), first, "")
+    session.answer(learner, catalog, MONDAY, moment(MONDAY, 1), second, correct(catalog, second))
+    # the other card of a word comes on another day than its first one
+    assert not any(card.endswith("#r") for card in compute(learner, catalog, MONDAY).new)
+    tuesday = MONDAY + timedelta(days=1)
+    learned, known = (card.replace("#p", "#r") for card in (first, second))
+    # they take turns with new words, one place each
+    new = compute(learner, catalog, tuesday).new
+    assert new[1] == learned and new[0].endswith("#p") and new[0] not in (first, second)
+    assert compute(learner, catalog, tuesday, plan={**learner.plan(), "new_per_day": 4}).new[
+        1::2
+    ] == [learned, known]
+    session.add_extra(learner, catalog, tuesday, 2)
+    grades = {}
+    for card in (learned, known):
+        shown = session.reveal(catalog, card, learner, tuesday)
+        result = session.self_grade(learner, catalog, tuesday, moment(tuesday), card, "know")
+        grades[card] = (shown["grades"][0], result["grade"])
+    # the word learned on Monday is recalled; the one known before the course stays known
+    assert grades == {learned: ("know", "know"), known: ("known", "known")}
+
+
+def test_the_preview_of_a_new_direction_counts_the_cards_of_learned_words(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(tmp_path, ["de:a1-a2", "es:a1"], new_per_day=2)
+    for number in range(1, 6):
+        _reviews(learner, f"de-c{90000 + number}#p", [3])
+    both = ["directions=produce,recognize"]
+    lines = plans.set_preview(learner, catalog, both, moment(MONDAY))["preview"]
+    assert lines[0] == "Kierunki kart: podaj słowo → podaj słowo, podaj znaczenie"
+    assert "już poznajesz: 5." in lines[1] and "najwyżej połowę" in lines[1]
+    assert lines[2].startswith("Prognoza na ")
+    paused = plans.set_preview(learner, catalog, [*both, "lang.de=paused"], moment(MONDAY))
+    assert not any("już poznajesz" in line for line in paused["preview"])
 
 
 # ---------------------------------------------------------------- changing a grade

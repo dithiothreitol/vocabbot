@@ -53,7 +53,7 @@ drill per language) and `minutes`. Then start with the stage the learner
 named ("nowe słówka", "tylko powtórki"), or with the reviews, and say once in
 one line what the learner can write: „nowe” (the new words), „powtórki” (the
 reviews), „więcej słów” (more new words); with `view.answer_mode: self` also
-„pokaż” (the answer, then the learner's own grade), and with
+„pokaż” at a settled word (the answer, then the learner's own grade), and with
 `view.sentence_translation: hidden` also „tłumaczenie”.
 
 **One language.** When the learner wants one language now ("dziś tylko
@@ -85,8 +85,10 @@ cards (`question.ask: meaning`) follow `reference/recognition.md`.
 - `view.sentence_translation: hidden` (the default): the sentence comes
   without its translation; "tłumaczenie" brings it in the next message from
   the same result. With `shown` add `sentence_pl`.
-- `view.answer_mode: self` (the default): end the question with "Wpisz słowo
-  albo napisz „pokaż”.".
+- `reveal: true` on the item: end the question with "Wpisz słowo albo napisz
+  „pokaż”.". Without it the word is new or young (its memory lasts fewer days
+  than the plan's `typed_until`), or the plan leaves typing only: end with
+  "Wpisz słowo. Jeśli go nie pamiętasz, wpisz „?”." and do not offer "pokaż".
 - `remark` on the item: show it under the question, as it is.
 - A new word (`phase: new`) stands under the label "Nowe słowo" and is asked
   at once, as any card (`new_words: ask`, the default). A learner who does not
@@ -106,13 +108,15 @@ cards (`question.ask: meaning`) follow `reference/recognition.md`.
   {"card": "de-c01997#p", "turn": 0, "answer": "der Hund"}
   EOF
   ```
-- **"pokaż" or "sprawdź"** (`view.answer_mode: self`). Run
+- **"pokaż" or "sprawdź"** (`reveal: true` on the item). Run
   `reveal --card <card> --json`; show its `word` in full, then ask for the
   grade with the names in `grades`: wiem, prawie or nie wiem, in the drill
   wiem or nie wiem, and for a new word also "znane wcześniej". The learner's
   reply goes to
   `grade --card <card> --grade <grade> --turn <turn> --next --json`, exactly as
   given. Never propose a grade.
+  At a card without `reveal` say in one line that a new or young word is
+  typed and that "?" shows the answer, and ask the same question again.
 - **"nie wiem"** without the answer on screen: `answer` with an empty string.
 - **"znałem to", "znam to słowo"** at a new word, before an answer:
   `grade --card <card> --grade known --next --json`.

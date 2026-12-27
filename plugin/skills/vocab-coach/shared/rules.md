@@ -56,8 +56,9 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
   meant to be shown first, and its question follows after the introduction.
 - A recognition card (`question.ask: meaning`) shows the foreign word; its
   meaning comes from `reveal` after the learner has tried to recall it.
-  With the plan's `answer_mode: self` a production card's word comes from
-  `reveal` too, only after the learner asked to see it ("pokaż").
+  A production card's word comes from `reveal` only when its item holds
+  `reveal: true` and the learner asked to see it ("pokaż"). New and young
+  words come without that field: the learner types them or says "nie wiem".
 - A learner's note (`word.note`) belongs to the answer: never show it with a
   question.
 - Results of `lookup` and `status` mark cards still waiting in today's
@@ -74,7 +75,7 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
 - `regrade` changes a grade of today for one card, and only when the learner
   explicitly asks for that card ("to była literówka, zalicz"). The log keeps
   both grades.
-- A recognition card, and with `answer_mode: self` any card, gets the
+- A recognition card, and a card whose item holds `reveal: true`, gets the
   learner's own grade after `reveal` (`know`, `almost`, `dont_know`; in the
   drill `know` or `dont_know`), exactly as the learner gave it, never one you
   chose. The engine refuses `know` and `almost` for an answer that was not

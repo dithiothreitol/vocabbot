@@ -248,8 +248,9 @@ def tools_of(tools: Tools) -> list[Tool]:
         " card at a time) unless `count` says otherwise. Without `stage` the engine's order"
         " holds: reviews, new words, drill. `stage` (reviews, new or drill) brings the cards"
         " of the stage the learner chose first, at any moment of the session; `lang` keeps"
-        " the session to one language. Every card shows only its question; a new word (phase"
-        " new) holds its word for an introduction only with the plan's new_words set to show."
+        " the session to one language. Every card shows only its question; one with reveal:"
+        " true may be shown when the learner asks (vocab_reveal). A new word (phase new) holds"
+        " its word for an introduction only with the plan's new_words set to show."
         " Calling it again returns the same cards until answers come in.",
         READ,
         card=True,
@@ -312,10 +313,10 @@ def tools_of(tools: Tools) -> list[Tool]:
         "vocab_reveal",
         "Pokaż odpowiedź",
         "The answer of a card waiting today, for the learner's own grade, once the learner"
-        " tried to recall it and asked to see it. It works for every card when the plan's"
-        " answer_mode is self (the default), and with type only for a recognition card (id"
-        " ending in #r). The result names the grades to choose from (`grades`); the learner's"
-        " choice goes to vocab_grade.",
+        " tried to recall it and asked to see it. It works for a card whose item holds"
+        " reveal: true; a new or young word has no such field and is typed (vocab_answer, with"
+        " an empty string when the learner does not know). The result names the grades to"
+        " choose from (`grades`); the learner's choice goes to vocab_grade.",
         READ,
         card=True,
     )

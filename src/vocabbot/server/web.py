@@ -30,7 +30,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from vocabbot import __version__, assets, quiz, store
+from vocabbot import __version__, assets, quiz, store, words
 from vocabbot.courses import CARD_ID
 from vocabbot.server import mail, pages
 from vocabbot.server.accounts import Account, Registry, SignupError, valid_email
@@ -654,6 +654,8 @@ class Web:
             argv = ["plan", "show"]
         elif method == "GET" and name == "courses":
             argv = ["course", "list"]
+        elif method == "GET" and name == "words":
+            argv = ["words", "list"]
         elif method == "GET" and name == "quiz":
             lang = str(body.get("lang") or "")
             levels = str(body.get("levels") or "a1")
@@ -706,6 +708,16 @@ class Web:
                 if not text.strip():
                     raise BadInput("note")
                 argv = ["note", "--card", card, "--stdin"]
+        elif method == "POST" and name == "words":
+            # a preview of one own word, new or corrected; "commit" saves it
+            lang = str(body.get("lang") or "")
+            if not LANG.match(lang):
+                raise BadInput("lang")
+            fields = {key: _text(body, key, words.MAX_FIELD) for key in words.FORM_FIELDS}
+            argv = ["words", "add", "--lang", lang, "--stdin"]
+            if body.get("replaces"):
+                argv += ["--replace", _card({"card": body["replaces"]})]
+            text = json.dumps(fields, ensure_ascii=False)
         elif method == "POST" and name == "more":
             count = _number(body, "count", 0, 100, 0)
             reviews = _number(body, "reviews", 0, 200, 0)

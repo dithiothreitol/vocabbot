@@ -629,7 +629,7 @@ def test_the_session_page_sends_what_it_measured_and_corrects_the_first_grade(
     served = serve()
     web = browser(served, "ola")
     token = csrf(web)
-    settings = {"languages": ["de:a1"], "new_per_day": 3, "settings": []}
+    settings = {"languages": ["de:a1"], "new_per_day": 3, "settings": ["typed_until=0"]}
     made = api(web, token, "setup", settings)
     assert made["overview"][0] == "Języki: niemiecki A1"
     assert api(web, token, "commit", {"token": made["token"]})["ok"]
@@ -664,6 +664,49 @@ def test_the_session_page_sends_what_it_measured_and_corrects_the_first_grade(
     more = web.get("/api/quiz", params={"lang": "de", "levels": "a1", "count": 4, "skip": 4}).json()
     cards = [item["card"] for item in step["items"] + more["items"]]
     assert len(cards) == len(set(cards)) == 8
+
+
+def test_the_session_page_adds_corrects_and_puts_aside_own_words(
+    serve: Callable[..., Served],
+) -> None:
+    served = serve()
+    web = browser(served, "ola")
+    token = csrf(web)
+    assert api(web, token, "words")["error"]["code"] == "no_account_plan"
+    made = api(web, token, "setup", {"languages": ["de:a1"], "new_per_day": 1, "settings": []})
+    assert api(web, token, "commit", {"token": made["token"]})["ok"]
+    assert api(web, token, "words")["words"] == []
+    # nothing is saved before the learner's yes
+    typed = {"lang": "de", "word": "die Säge", "meaning": "pila", "hint": "narzędzie"}
+    preview = api(web, token, "words", typed)
+    assert preview["preview"] == ["die Säge = pila (podpowiedź: narzędzie)"]
+    assert api(web, token, "words")["words"] == []
+    assert api(web, token, "commit", {"token": preview["token"]})["ok"]
+    word = api(web, token, "words")["words"][0]
+    # the word is asked today, so the list keeps its spelling back
+    assert word["waiting_today"] and word["meaning"] == "pila" and "word" not in word
+    # it can be corrected without its spelling; the preview does not show it either
+    left_out = {"lang": "de", "word": "", "meaning": "piła, pilarka", "replaces": word["card"]}
+    fixed = api(web, token, "words", left_out)
+    assert fixed["ok"] and "piła, pilarka" in str(fixed["preview"])
+    assert "Säge" not in json.dumps(fixed, ensure_ascii=False)
+    item = api(web, token, "next")["items"][0]
+    assert item["card"] == word["card"] and "reveal" not in item
+    answer = {"card": word["card"], "answer": "die Säge", "turn": item["turn"]}
+    assert api(web, token, "answer", answer)["results"][0]["grade"] == "known"
+    fixed = api(web, token, "words", {**typed, "meaning": "piła", "replaces": word["card"]})
+    assert "Dotychczasowe powtórki tego słowa zostają." in fixed["preview"]
+    assert api(web, token, "commit", {"token": fixed["token"]})["ok"]
+    listed = api(web, token, "words")["words"]
+    assert [(w["word"], w["meaning"], w["met"]) for w in listed] == [("die Säge", "piła", True)]
+    assert api(web, token, "flag", {"card": word["card"], "skip": True})["ok"]
+    assert api(web, token, "words")["words"][0]["put_aside"] is True
+    # wrong fields are refused before the program sees them
+    for wrong in ({"lang": "xyz"}, {"word": "a" * 201}, {"meaning": 5}, {"replaces": "--x"}):
+        refused = api(web, token, "words", {**typed, **wrong})
+        assert refused["error"]["code"] == "bad_input", wrong
+    refused = api(web, token, "words", {**typed, "word": ""})
+    assert refused["error"]["code"] == "words_invalid" and "wpisz słowo" in str(refused["error"])
 
 
 def test_the_session_page_learns_by_families_as_the_program_does(

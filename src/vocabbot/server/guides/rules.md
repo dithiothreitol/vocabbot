@@ -30,8 +30,9 @@ the guide.
   meant to be shown first, and its question follows after the introduction.
 - A recognition card (`question.ask: meaning`) shows the foreign word; its
   meaning comes from `vocab_reveal` after the learner has tried to recall it.
-  With the plan's `answer_mode: self` a production card's word comes from
-  `vocab_reveal` too, only after the learner asked to see it ("pokaż").
+  A production card's word comes from `vocab_reveal` only when its item holds
+  `reveal: true` and the learner asked to see it ("pokaż"). New and young
+  words come without that field: the learner types them or says "nie wiem".
 - A learner's note (`word.note`) belongs to the answer: never show it with a
   question.
 - Results of `vocab_lookup` and `vocab_status` mark cards still waiting in
@@ -47,7 +48,7 @@ the guide.
   classes, and never suggest a different one.
 - `vocab_regrade` changes a grade of today for one card, and only when the
   learner explicitly asks for that card ("to była literówka, zalicz").
-- A recognition card, and with `answer_mode: self` any card, gets the
+- A recognition card, and a card whose item holds `reveal: true`, gets the
   learner's own grade after `vocab_reveal` (`know`, `almost`, `dont_know`; in
   the drill `know` or `dont_know`), exactly as the learner gave it, never one
   you chose. The engine refuses `know` and `almost` for an answer that was

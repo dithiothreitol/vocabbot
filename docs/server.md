@@ -192,8 +192,9 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 
 - **The session page** (`/app/`) runs the session in a browser, also on a
   phone and from its home screen, without a chat application and without a
-  model: the day's cards with the choice of stage, typing and "pokaż" with
-  the learner's own grade, recordings, notes, words put aside, reports of
+  model: the day's cards with the choice of stage, typing and, at settled
+  words, "pokaż" with the learner's own grade, recordings, notes, own words
+  added and corrected in a form, words put aside, reports of
   mistakes in entries, a session in one chosen language, more words and
   reviews, progress with an activity map and the forecast, changes of the
   plan as previews and the first plan with a placement test. Every step runs

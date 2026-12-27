@@ -14,8 +14,12 @@ learner grades the recall.
 4. Record it:
    `grade --card <card> --grade know|almost|dont_know --turn <turn> --json`.
 
-With `answer_mode: type` in the plan `reveal` refuses production cards (`#p`):
-their answer appears only in the result of `answer`.
+`reveal` refuses a production card (`#p`) without `reveal: true` on its item:
+its answer appears only in the result of `answer`.
+
+Each card counts as a new word of its day. A direction added to a plan with
+words already met brings their second cards by turns with new words, so new
+words keep at least half of the places.
 
 In a list of several cards with production and recognition cards, send
 the production answers with `answer --batch` first, then go through the

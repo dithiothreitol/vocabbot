@@ -90,6 +90,11 @@ DEFAULT_PLAN: dict[str, Any] = {
     # a production card: the learner types the word (the engine grades it) or shows the
     # answer and grades the recall, as SuperMemo's "Check" does; "type" allows typing only
     "answer_mode": "self",
+    # with "self": a word whose memory lasts fewer days than this is typed, so the engine sees
+    # what goes wrong with it; from then on the learner may show it. 0 lets every card be
+    # shown. A setting of its own, because an older version leaves out a setting it does not
+    # know, while an unknown value of `answer_mode` would keep it from taking the plan.
+    "typed_until": 21,
     # the Polish translation of a sentence: on request, as in SuperMemo, or shown with it
     "sentence_translation": "hidden",
     # the day a card comes back, with the result of an answer
@@ -111,6 +116,7 @@ NUMBERS: dict[str, tuple[type, float, float]] = {
     "leech_lapses": (int, 2, 20),
     "max_languages": (int, 1, 6),
     "batch": (int, 1, 20),
+    "typed_until": (int, 0, 365),
 }
 # numbers that may stay empty, which means no limit: (minimum, maximum)
 LIMITS = {"review_limit": (10, 1000), "day_minutes": (5, 240)}

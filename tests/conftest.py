@@ -42,9 +42,11 @@ def make_learner(root: Path, languages: list[str], **settings: Any) -> store.Lea
 
     New words are shown before their question unless a test asks otherwise, so
     a scripted learner who answers them right learns them (`new_words: ask`,
-    the default of a plan, takes such an answer as a word known before).
+    the default of a plan, takes such an answer as a word known before). The answer
+    of every card may be shown (`typed_until: 0`), also of the new words a short test has.
     """
     settings.setdefault("new_words", "show")
+    settings.setdefault("typed_until", 0)
     plan = store.complete_plan(
         {"languages": [store.parse_language(s) for s in languages], **settings}
     )

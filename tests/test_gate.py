@@ -142,6 +142,90 @@ def test_own_words(tmp_path: Path, catalog: Catalog) -> None:
     assert any("nie należy do planu" in line for line in outside["preview"])
 
 
+def test_an_own_word_comes_from_the_fields_of_a_form(tmp_path: Path) -> None:
+    learner = make_learner(tmp_path, ["de:a1", "fr:a1"], new_per_day=2)
+
+    def add(lang: str, second: int, replaces: str = "", **fields: str) -> dict[str, object]:
+        catalog = Catalog(learner=learner.root)
+        text = json.dumps({"word": "", "meaning": "", **fields}, ensure_ascii=False)
+        at = moment(MONDAY, second)
+        if replaces:
+            made = words.fix_preview(learner, catalog, lang, replaces, text, at, MONDAY)
+        else:
+            made = words.add_preview(learner, catalog, lang, text, at, MONDAY)
+        gate.commit(made["token"], pending(learner), at, via="token")
+        return next(e for e in Catalog(learner=learner.root).own(lang))
+
+    # signs that part a short line stay in the text, and the marked form becomes the gap
+    word = add(
+        "de",
+        1,
+        word=" die  Säge ",
+        meaning="piła | narzędzie = do drewna",
+        sentence="Ich habe zwei *Sägen*.",
+        translation="Mam dwie piły.",
+        hint="narzędzie",
+    )
+    assert (word["display"], word["lemma"], word["pos"]) == ("die Säge", "Säge", "noun")
+    assert word["gender"] == "f" and word["hint"] == "narzędzie"
+    assert word["gloss"] == {"pl": "piła | narzędzie = do drewna"}
+    example = {"text": "Ich habe zwei Sägen.", "pl": "Mam dwie piły.", "gap": "Sägen"}
+    assert word["example"] == {**example, "source": "own"}
+    # a correction: the empty fields stay as they were
+    fixed = add("de", 2, f"{word['id']}#p", meaning="piła", word="die Säge")
+    assert fixed["gloss"] == {"pl": "piła"} and fixed["example"] == word["example"]
+    assert fixed["hint"] == "narzędzie" and fixed["id"] == word["id"]
+    # a new sentence for a word that was not typed again finds its gap
+    again = add("de", 3, f"{word['id']}#p", sentence="Die Säge ist alt.", translation="Stara.")
+    assert again["example"]["gap"] == "Die Säge"  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    ("lang", "fields", "said"),
+    [
+        ("de", {"word": "", "meaning": "kot"}, "?: wpisz słowo"),
+        ("de", {"word": "die Tasse"}, "die Tasse: wpisz polskie znaczenie"),
+        ("fr", {"word": "l'amie", "meaning": "koleżanka"}, "podaj rodzaj rzeczownika"),
+        ("de", {"word": "Tasse", "meaning": "filiżanka", "pos": "noun", "gender": "f"}, "określon"),
+        ("de", {"word": "der Tasse", "meaning": "filiżanka", "gender": "f"}, "nie pasuje"),
+        ("de", {"word": "die tasse", "meaning": "filiżanka"}, "wielką literą"),
+        (
+            "de",
+            {
+                "word": "rennen",
+                "meaning": "biec",
+                "sentence": "Er rennt.",
+                "translation": "Biegnie.",
+            },
+            "nie zawiera tego słowa",
+        ),
+        ("de", {"word": "rennen", "meaning": "biec", "sentence": "Wir rennen."}, "tłumaczenia"),
+    ],
+)
+def test_a_wrong_own_word_is_explained_in_polish(
+    tmp_path: Path, lang: str, fields: dict[str, str], said: str
+) -> None:
+    learner = make_learner(tmp_path, ["de:a1", "fr:a1"])
+    text = json.dumps({"word": "", **fields}, ensure_ascii=False)
+    with pytest.raises(VocabError) as error:
+        words.add_preview(learner, Catalog(learner=learner.root), lang, text, moment(MONDAY))
+    assert error.value.code == "words_invalid" and said in str(error.value)
+
+
+def test_a_correction_does_not_name_a_word_the_session_asks_for(tmp_path: Path) -> None:
+    learner = make_learner(tmp_path, ["de:a1"], new_per_day=1, new_words="ask")
+    catalog = Catalog(learner=learner.root)
+    made = words.add_preview(learner, catalog, "de", "die Säge = pila", moment(MONDAY), MONDAY)
+    gate.commit(made["token"], pending(learner), moment(MONDAY, 1), via="token")
+    catalog = Catalog(learner=learner.root)
+    card = f"{catalog.own('de')[0]['id']}#p"
+    assert compute(learner, catalog, MONDAY).new == [card]
+    text = json.dumps({"word": "", "meaning": "piła"})
+    fixed = words.fix_preview(learner, catalog, "de", card, text, moment(MONDAY, 2), MONDAY)
+    assert "słowo z dzisiejszej sesji = piła" in fixed["preview"][0]
+    assert "Säge" not in json.dumps(fixed, ensure_ascii=False)
+
+
 def test_init_takes_further_settings(tmp_path: Path, catalog: Catalog) -> None:
     preview = plans.init_preview(
         tmp_path / "nauka",

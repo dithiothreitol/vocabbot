@@ -61,16 +61,24 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   najbardziej zagrożone. Ustawienie planu `review_order` zmienia kolejność
   na najpierw najbardziej zaległe, kolejność kursu, rosnące odstępy albo
   kolejność losową.
-- **Obsługa karty.** Tak jak przyciskiem „Check” w SuperMemo, uczący się
-  może zamiast wpisywania napisać „pokaż”, zobaczyć odpowiedź i samemu
-  ocenić przypomnienie. Słowo wpisane ocenia silnik, a ustawienie
-  planu `answer_mode=type` zostawia samo wpisywanie. Tłumaczenie zdania
+- **Obsługa karty.** Słowa nowe i młode uczący się wpisuje, a ocenia je
+  silnik, ponieważ wpisana odpowiedź pokazuje, na czym polega błąd. Gdy
+  pamięć słowa sięga 21 dni, można zamiast wpisywania napisać „pokaż”,
+  zobaczyć odpowiedź i samemu ocenić przypomnienie, tak jak przyciskiem
+  „Check” w SuperMemo. Ustawienie planu `typed_until` zmienia liczbę dni
+  (0 dopuszcza „pokaż” przy każdym słowie), a `answer_mode=type` zostawia
+  samo wpisywanie. Tłumaczenie zdania
   pojawia się na prośbę uczącego się albo od razu przy ustawieniu
   `sentence_translation=shown`. Każdy wynik podaje termin powrotu karty
   („wróci za 4 dni”), chyba że plan ma `next_review=hidden`. Słowo, którego
   uczący się nie chce, trafia na bok i wraca na prośbę, a własna notatka do
   słowa pojawia się przy jego odpowiedzi. Przy słowie zapomnianym wiele razy
   wynik proponuje taką notatkę.
+- **Kierunek.** Karty pytają z polskiego na język obcy. Ustawienie planu
+  `directions=produce,recognize` dodaje karty na polski, na których uczący
+  się przypomina sobie znaczenie i sam je ocenia. Każda karta liczy się jak
+  nowe słowo, a drugie karty słów już poznanych wchodzą na zmianę z nowymi
+  słowami.
 - **Harmonogram.** FSRS-6 wyznacza kolejną powtórkę dla trwałości 90%, czyli
   dla wartości stosowanej w kursach SuperMemo. Wyniki zgadzają się
   z biblioteką py-fsrs 6.3.3.

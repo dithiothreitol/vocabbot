@@ -21,6 +21,7 @@ INT_KEYS = (
     "leech_lapses",
     "max_languages",
     "batch",
+    "typed_until",
 )
 
 
@@ -42,6 +43,7 @@ SHOWN = (
     "new_words",
     "review_order",
     "answer_mode",
+    "typed_until",
     "sentence_translation",
     "next_review",
     "timezone",
@@ -57,6 +59,8 @@ def value_text(key: str, value: Any) -> str:
         return assets.text("plan.days", value=value)
     if key == "day_starts_at":
         return assets.text("plan.hour", value=value)
+    if key == "typed_until":
+        return assets.text("plan.typed_until" if value else "plan.typed_until_off", value=value)
     if key == "timezone":
         return str(value) if value else assets.text("plan.timezone_local")
     if key in store.CHOICES:
@@ -90,6 +94,8 @@ def describe(plan: dict[str, Any]) -> list[str]:
             ).rstrip()
         )
     for key in SHOWN:
+        if key == "typed_until" and plan.get("answer_mode") == "type":
+            continue  # every word is typed
         value = value_text(key, plan.get(key, store.DEFAULT_PLAN[key]))
         lines.append(assets.text("plan.setting", name=assets.text(f"settings.{key}"), value=value))
     return lines
@@ -711,6 +717,34 @@ def _load_forecast(
     ]
 
 
+def _second_cards(
+    learner: store.Learner,
+    catalog: Catalog,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    now: datetime,
+) -> list[str]:
+    """How many cards a new direction brings to the words already learned.
+
+    They take turns with new words (`queue`), so they fill at most half of the day's places.
+    """
+    from vocabbot.courses import split_card
+    from vocabbot.queue import compute
+
+    joining = {store.DIRECTIONS[d] for d in set(new["directions"]) - set(old["directions"])}
+    if not joining or not (learner.root / store.PLAN).is_file():
+        return []
+    day = store.learning_day(now, int(old["day_starts_at"]), learner.zone())
+    cards = compute(learner, catalog, day, plan=old).book.cards
+    active = {item["code"] for item in new["languages"] if not item.get("paused")}
+    aside = learner.suspended()
+    words = {split_card(card)[0] for card in cards if card[:2] in active} - aside
+    count = sum(1 for word in words for d in joining if f"{word}#{d}" not in cards)
+    if not count:
+        return []
+    return [assets.text("plan.second_cards", count=count)]
+
+
 def set_preview(
     learner: store.Learner, catalog: Catalog, assignments: list[str], now: datetime
 ) -> dict[str, Any]:
@@ -729,7 +763,11 @@ def set_preview(
     return gate.preview(
         learner.path(store.PENDING),
         summary,
-        changes + _load_forecast(learner, catalog, old, new, now),
+        [
+            *changes,
+            *_second_cards(learner, catalog, old, new, now),
+            *_load_forecast(learner, catalog, old, new, now),
+        ],
         [
             gate.Change(learner.path(store.PLAN), "write", store.dump_json(new)),
             history_change(learner.root, old, new, now),

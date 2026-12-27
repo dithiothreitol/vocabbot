@@ -242,13 +242,13 @@ select.input { appearance: none; padding-right: 32px; background-image:
 
 .toast-area { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); display: grid;
   justify-items: center; gap: 8px; pointer-events: none; z-index: 40; padding: 0 16px; }
-.toast { pointer-events: auto; max-width: 440px; width: 100%; display: flex; gap: 10px; align-items: center;
+.toast { pointer-events: none; max-width: 440px; width: 100%; display: flex; gap: 10px; align-items: center;
   padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); color: var(--fg);
   border: 1px solid var(--border); box-shadow: var(--shadow-lg); font-size: 13.5px;
   animation: rise .2s ease-out; }
 .toast.error { color: var(--red); }
 .toast .text { flex: 1; }
-.toast .undo { border: 0; background: none; padding: 10px 8px; margin: -10px -6px -10px 0; font-weight: 600; cursor: pointer;
+.toast .undo { pointer-events: auto; border: 0; background: none; padding: 10px 8px; margin: -10px -6px -10px 0; font-weight: 600; cursor: pointer;
   text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .toast .undo:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -431,6 +431,12 @@ dl.dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .lang-setting.leaving .name { text-decoration: line-through; color: var(--muted); }
 .row .label { font-size: 13px; font-weight: 500; color: var(--fg-2); }
 .lang-setting ~ .row, .stack + .row { margin-top: 12px; }
+.own-words .hint { margin: 0 0 14px; }
+.own-words .rows { margin-top: 16px; }
+.own-form .folded { margin-bottom: 16px; }
+.own-form .hint { margin: 0; }
+.own-form .note { margin-bottom: 16px; }
+.own-form .card { margin-top: 16px; }
 .preview-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .preview-list li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; color: var(--fg-2); }
 .preview-list li::before { content: ""; width: 5px; height: 5px; border-radius: 999px; background: var(--subtle); flex: none; transform: translateY(-2px); }

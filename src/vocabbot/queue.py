@@ -44,6 +44,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from fractions import Fraction
+from itertools import zip_longest
 from typing import Any
 
 from vocabbot import families, store
@@ -288,11 +289,31 @@ def spread_units(
 
 
 def _candidates(
-    catalog: Catalog, lang: str, levels: list[str], directions: list[str]
+    catalog: Catalog, lang: str, levels: list[str], directions: list[str], before: Book
 ) -> Iterator[tuple[str, dict[str, Any]]]:
-    for entry in [*catalog.first(lang), *catalog.course(lang, levels)]:
-        for direction in directions:
-            yield card_id(str(entry["id"]), direction), entry
+    """The new cards of a language in their order: own words first, then the course.
+
+    With both directions, words not met yet take turns with the second cards of the
+    words met before today, so a direction added to a plan with many words leaves half
+    of the places to new words. The two cards of a word never come on one day, so a new
+    word brings its first card only.
+    """
+    entries = [*catalog.first(lang), *catalog.course(lang, levels)]
+    if len(directions) < 2:
+        for entry in entries:
+            yield card_id(str(entry["id"]), directions[0]), entry
+        return
+    met = {split_card(card)[0] for card in before.cards}
+    new = ((card_id(str(e["id"]), directions[0]), e) for e in entries if str(e["id"]) not in met)
+    second = (
+        (card, e)
+        for e in entries
+        if str(e["id"]) in met
+        for card in (card_id(str(e["id"]), direction) for direction in directions)
+        if card not in before.cards
+    )
+    for pair in zip_longest(new, second):
+        yield from (item for item in pair if item is not None)
 
 
 def select_new(
@@ -443,7 +464,7 @@ def select_new(
             done_fresh[code].add(waiting[0])
 
     streams = {
-        item["code"]: _candidates(catalog, item["code"], item["levels"], directions)
+        item["code"]: _candidates(catalog, item["code"], item["levels"], directions, before)
         for item in active
     }
     picks: dict[str, list[str]] = defaultdict(list)
@@ -488,7 +509,7 @@ def select_new(
     for item in active:
         code = item["code"]
         wanted = (own or {}).get(code, 0)
-        for card, entry in _candidates(catalog, code, item["levels"], directions):
+        for card, entry in _candidates(catalog, code, item["levels"], directions, before):
             if wanted <= 0:
                 break
             if usable(card, entry):

@@ -67,7 +67,8 @@ take off [phrase] = startować (o samolocie)
   article is a noun and any other word gets "słowo".
 - Right of `=`: the Polish meaning, as the question will show it.
 - After `|`: an example sentence with the word, then its Polish translation.
-  The example becomes the sentence with a gap.
+  The example becomes the sentence with a gap. When the sentence holds an
+  inflected form, put it between asterisks: `Ich *gehe* nach Hause.`
 
 For more fields, one JSON object per line with the fields of a course entry:
 

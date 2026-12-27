@@ -44,7 +44,10 @@ i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
 i zrealizowany 26.12.2026, wszedł do wersji `1.0.0-rc.17`, wydanej
 i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
 dodany 26.12.2026 i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.18`,
-wydanej i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
+wydanej i wdrożonej tego samego dnia.
+Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
+sesji) dodałeś 27.12.2026; jest zrealizowany i czeka na decyzję o wydaniu.
+Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
 ---
@@ -2791,7 +2794,7 @@ OAuth), która wymaga prób z prawdziwym Claude i ChatGPT, testy sesyjne przez
 narzędzia serwera, które wymagają płatnych uruchomień, oraz propozycje
 czekające na Twoją decyzję: wpisywanie jako domyślny sposób odpowiadania dla
 słów młodych, karty ze słuchu, kierunek z języka obcego na polski i własne
-słowa na stronie sesji.
+słowa na stronie sesji. Wszystkie oprócz kart ze słuchu realizuje Etap 20.
 
 Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
 
@@ -2811,6 +2814,64 @@ i `vocabbot 1.0.0rc18` w PyPI przez zaufane publikowanie, z sumami zgodnymi
 z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc18-419aa80`
 działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
 publikacją programu.
+
+### Etap 20. Wpisywanie młodych słów, własne słowa i kierunek na stronie
+
+Etap dodałeś 27.12.2026: spośród propozycji, które zostawił Etap 18, wybrałeś
+wpisywanie słów młodych jako domyślny sposób odpowiadania, własne słowa na
+stronie sesji i przełącznik kierunku z języka obcego na polski. Karty ze
+słuchu zostają po wersji 1.0. Numer 19 należy do kursu portugalskiego, który
+powstaje osobno.
+
+Zakres:
+
+1. **Wpisywanie młodych słów.** Nowe ustawienie `typed_until` (0–365 dni,
+   domyślnie 21) działa razem z `answer_mode=self`. Słowo nowe albo takie,
+   którego pamięć trwa krócej niż tyle dni, uczący się wpisuje, a ocenia je
+   silnik. Przy słowie utrwalonym „pokaż” działa jak dotąd. Element wyniku
+   `next` ma pole `reveal: true` tylko tam, gdzie odpowiedź wolno pokazać,
+   więc terminal, strona, karta i czat stosują tę samą regułę. Zmienia to
+   domyślne zachowanie z 16.11.2026 także w istniejących planach, ponieważ
+   żaden z nich nie ma jeszcze tego ustawienia.
+2. **Własne słowa na stronie.** Zakładka Plan zawiera kartę „Własne słowa”:
+   formularz (słowo, znaczenie, zdanie, tłumaczenie, podpowiedź, część mowy
+   i rodzaj), listę, poprawkę, odłożenie i przywrócenie słowa. Zapis
+   następuje po podglądzie. Słowo, o które sesja dziś zapyta, ma ukrytą
+   pisownię, a poprawić można je bez jej ujawnienia. Gwiazdki w zdaniu
+   (`Ich *gehe* nach Hause.`) wskazują odmienioną formę, a błędy w haśle są
+   opisane po polsku.
+3. **Kierunek.** Wybór „z polskiego”, „w obie strony” albo „na polski” zmienia
+   ustawienie `directions`. Podgląd podaje liczbę kart, które nowy kierunek
+   dodaje do słów już poznanych. Te karty wchodzą na zmianę z nowymi słowami.
+   Poprawna pierwsza odpowiedź na taką kartę ma ocenę „wiem”, a nie „znane
+   wcześniej”.
+
+Kryteria akceptacji:
+
+- Test: `reveal` i ocena własna odmawiają karty słowa młodego, a przyjmują
+  kartę słowa utrwalonego; plan bez ustawienia `typed_until` działa tak samo.
+- Test: lista własnych słów i podgląd poprawki nie podają słowa, o które
+  sesja dziś zapyta.
+- Test: w planie z oboma kierunkami połowa miejsc dnia przypada nowym słowom,
+  a druga połowa drugim kartom słów już poznanych.
+- Strona działa w przeglądarce w szerokości od 320 pikseli.
+
+Ustalenia z prac:
+
+| Zagadnienie | Przed | Po |
+|---|---|---|
+| nowy kierunek w planie z 354 poznanymi słowami i 4 nowymi dziennie | 89 dni bez nowych słów | 2 nowe słowa i 2 drugie karty dziennie |
+| komunikat o pustym polu na telefonie | zasłaniał przycisk „Nie wiem” | uwaga nad polem |
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
+
+Stan na 27.12.2026: zakres zrealizowany, niewydany. Kontrole: pytest 493
+testy na Pythonie 3.15 oraz 464 na 3.10, `ruff`, `mypy`, `build.py skills`,
+`validate.py`, `course check`, `session_test.py --check` 10 z 10 sesji (nowa
+sesja `session-young-word`), `claude plugin validate ./plugin --profile
+directory --strict` oraz scenariusze strony sesji w przeglądarce Edge
+w szerokościach od 320 do 1280 pikseli. Sesje z modelem oraz karta
+w prawdziwym Claude i ChatGPT nie były sprawdzane.
 
 ---
 

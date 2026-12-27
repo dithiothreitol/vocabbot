@@ -10,7 +10,8 @@ These functions hold the guarantees of the engine:
   is logged as "dont_know";
 - `answer` grades a typed answer itself and logs the engine's grade; with the
   plan's `answer_mode: self` a production card may also be revealed (`reveal`)
-  and graded by the learner (`self_grade`), as SuperMemo's "Check" does;
+  and graded by the learner (`self_grade`), as SuperMemo's "Check" does, once its
+  word is remembered for `typed_until` days: a new or young word is typed;
 - a learner's note for a word comes with its answer, never with its question;
 - a new card is accepted only when it is on today's list;
 - a card that is not due is accepted only as a review ahead of time: one of the
@@ -40,6 +41,7 @@ from vocabbot import presence as attendance
 from vocabbot.book import RATING, CardState, Row, spread_key
 from vocabbot.courses import (
     Catalog,
+    card_id,
     hide_other_answers,
     meanings,
     presentation,
@@ -117,8 +119,33 @@ def view(plan: dict[str, Any]) -> dict[str, str]:
 
 
 def self_assessed(plan: dict[str, Any]) -> bool:
-    """A production card may be revealed and graded by the learner (`answer_mode: self`)."""
+    """Production cards may be revealed and graded by the learner (`answer_mode: self`)."""
     return str(plan.get("answer_mode", "type")) == "self"
+
+
+def is_young(dp: DayPlan, card: str) -> bool:
+    """The word is new, or its memory lasts fewer days than the plan's `typed_until`.
+
+    The state after the latest answer counts, so a settled word forgotten today is
+    typed in the drill.
+    """
+    days = int(dp.plan.get("typed_until", store.DEFAULT_PLAN["typed_until"]))
+    state = dp.book.cards.get(card)
+    return days > 0 and (state is None or state.memory.stability < days)
+
+
+def may_reveal(dp: DayPlan, card: str) -> bool:
+    """The learner may see the answer of this card and grade the recall (`reveal`)."""
+    if split_card(card)[1] == "r":
+        return True
+    return self_assessed(dp.plan) and not is_young(dp, card)
+
+
+def _typed_only(dp: DayPlan, card: str, code: str) -> VocabError:
+    """Why a production card has to be typed: the plan's `answer_mode`, or a young word."""
+    if self_assessed(dp.plan):
+        return VocabError("type_young", card=card, days=int(dp.plan["typed_until"]))
+    return VocabError(code, card=card)
 
 
 def back_text(day: date, due: date | None, drill: bool) -> str | None:
@@ -150,19 +177,25 @@ def logged_grade(
     A new word asked at once and answered right was known before the course,
     unless the learner saw its family in another language of the set today
     (plan `together`): a word worked out from its neighbour is learned, not
-    known. The drill has two grades, as in SuperMemo: "almost" keeps the card
-    there.
+    known. The same holds for the second card of a word whose first card (the
+    other direction) is already being learned. The drill has two grades, as in
+    SuperMemo: "almost" keeps the card there.
     """
     if kind == "learn" and grade == "know" and asks_new_words(dp.plan):
-        neighbour = (
-            entry is not None
-            and catalog is not None
-            and families.met_today(dp.plan, dp.today.seen, entry, catalog)
+        neighbour = entry is not None and (
+            _learning(dp, entry)
+            or (catalog is not None and families.met_today(dp.plan, dp.today.seen, entry, catalog))
         )
         return "know" if neighbour else "known"
     if kind == "drill" and grade == "almost":
         return "dont_know"
     return grade
+
+
+def _learning(dp: DayPlan, entry: dict[str, Any]) -> bool:
+    """A card of this word is being learned; a word known before the course is not."""
+    cards = (dp.book.cards.get(card_id(str(entry["id"]), d)) for d in ("p", "r"))
+    return any(state is not None and not state.known for state in cards)
 
 
 def _phases(sequence: Iterable[Item]) -> dict[str, int]:
@@ -735,8 +768,11 @@ def self_grade(
         return repeated(learner, catalog, dp, card, entry, before, with_progress=with_progress)
     if grade == "known" and kind != "learn":
         raise VocabError("known_only_first", card=card)
-    if grade != "known" and split_card(card)[1] == "p" and not self_assessed(dp.plan):
-        raise VocabError("production_needs_answer", card=card)
+    # "dont_know" is no recall, so a young word takes it; with `answer_mode: type` the empty
+    # answer says it
+    allowed = grade == "known" or may_reveal(dp, card)
+    if not allowed and not (grade == "dont_know" and self_assessed(dp.plan)):
+        raise _typed_only(dp, card, "production_needs_answer")
     recalled = grade in ("know", "almost") and not seen
     if recalled and learner.shown(day).get(card) != turn_of(dp, card):
         raise VocabError("reveal_first", card=card, name=assets.text(f"grades.{grade}"))
@@ -841,8 +877,9 @@ def reveal(
     """The answer of a card, shown so the learner can grade the recall.
 
     A recognition card shows its meaning. A production card shows its word only
-    when the plan lets the learner grade the recall (`answer_mode: self`);
-    otherwise its answer appears only in the result of `answer`. With the
+    when the plan lets the learner grade the recall (`answer_mode: self`) and the
+    word is not young (`typed_until`); otherwise its answer appears only in the
+    result of `answer`. With the
     learner's folder the card has to wait in today's session, and the result also
     holds its phase, the grades to choose from (two in the drill) and the note;
     `ahead` accepts a card before its day too. The reveal is noted for the day, and
@@ -866,6 +903,9 @@ def reveal(
     phase = next((item.phase for item in dp.sequence if item.card == card), None)
     if direction != "r" and not self_assessed(dp.plan):
         raise VocabError("reveal_production", card=card)
+    waits = phase is not None or (ahead and card in dp.before.cards)
+    if waits and not may_reveal(dp, card):
+        raise _typed_only(dp, card, "reveal_production")
     if phase is None and ahead and card in dp.before.cards and entry_id not in dp.suspended:
         phase = "ahead"
     if phase is None:
@@ -1088,7 +1128,8 @@ def next_items(
     """The next cards of the day, without their answers.
 
     Only a plan with `new_words: show` gets the word of a new card, to
-    introduce it before its question. With `stage` the cards of that stage
+    introduce it before its question. A card with `reveal` may be shown and
+    graded by the learner; any other is typed. With `stage` the cards of that stage
     come first (reviews, new or drill);
     `stage` in the result names the stage of the first card returned, and
     `stage_empty` the chosen stage when it has no cards left. With `lang` only the
@@ -1109,6 +1150,8 @@ def next_items(
             "turn": turn_of(dp, item.card),
             "question": question(item.entry, item.direction),
         }
+        if may_reveal(dp, item.card):
+            shown["reveal"] = True
         if item.phase == "new" and introduce:
             shown["word"] = presentation(item.entry)
         if just_asked(dp, item):

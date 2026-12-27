@@ -8,7 +8,7 @@
 - `regrade` changes a grade of today for one card, and only when the learner
   explicitly asks for that card ("to była literówka, zalicz"). The log keeps
   both grades.
-- A recognition card, and with `answer_mode: self` any card, gets the
+- A recognition card, and a card whose item holds `reveal: true`, gets the
   learner's own grade after `reveal` (`know`, `almost`, `dont_know`; in the
   drill `know` or `dont_know`), exactly as the learner gave it, never one you
   chose. The engine refuses `know` and `almost` for an answer that was not

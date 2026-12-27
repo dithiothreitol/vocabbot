@@ -59,15 +59,21 @@ describes a server of your own.
   costs least, and a review limit keeps those most at risk. The plan's
   `review_order` changes it to the most overdue first, the order of the
   course, the shortest intervals first or a random order.
-- **The card's controls.** As with SuperMemo's "Check", the learner may say
-  "pokaż" instead of typing, see the answer and grade the recall; the
-  engine grades a typed word, and the plan's `answer_mode=type`
-  leaves typing only. A sentence's translation comes when the learner asks
+- **The card's controls.** The learner types new and young words, and the
+  engine grades them: a typed answer shows what goes wrong. Once a word is
+  remembered for 21 days, the learner may say "pokaż" instead, as with
+  SuperMemo's "Check", see the answer and grade the recall. The plan's
+  `typed_until` changes the number of days (0 allows "pokaż" at every word),
+  and `answer_mode=type` leaves typing only. A sentence's translation comes when the learner asks
   for it, or at once with `sentence_translation=shown`. Every result says
   when the card comes back ("wróci za 4 dni"), unless `next_review=hidden`. A
   word the learner does not want goes aside and comes back on request, and
   the learner's own note for a word appears with its answer. With a word
   forgotten many times the result suggests such a note.
+- **Direction.** Cards ask from Polish into the foreign language. The plan's
+  `directions=produce,recognize` adds cards into Polish, where the learner
+  recalls the meaning and grades it. Each card counts as a new word, and the
+  second cards of words already met take turns with new words.
 - **Schedule.** FSRS-6 sets the next review for a recall of 90% by default,
   the target of the SuperMemo courses. Its results match py-fsrs 6.3.3.
 - **Several languages.** New words a day are shared between the languages by

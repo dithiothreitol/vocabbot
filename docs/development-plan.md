@@ -50,7 +50,10 @@ research on the server), added and carried out on 26.12.2026, went into
 version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
 (corrections after a review of the whole), added on 26.12.2026 and carried out
 on 27.12.2026, went into version `1.0.0-rc.18`, released and deployed on the
-same day. Version 1.0 still needs the pilot described in `docs/pilot.md`.
+same day. You added Stage 20 (typing of young words, own
+words and the direction of the cards on the session page) on 27.12.2026; it is
+carried out and waits for a decision about its release. Version 1.0 still needs
+the pilot described in `docs/pilot.md`.
 
 ---
 
@@ -2851,7 +2854,7 @@ which needs trials with the real Claude and ChatGPT; session tests through the
 server's tools, which need paid runs; and proposals that wait for your
 decision: typing as the default for young words, listening cards, the
 direction from the foreign language to Polish, and own words on the session
-page.
+page. Stage 20 carries out all of them except the listening cards.
 
 Cost: none. The release and the deployment need your separate approval.
 
@@ -2871,6 +2874,63 @@ tag `v1.0.0-rc.18`, a prerelease on GitHub with all 9 packages and
 matching GitHub. CI is green. The server
 `vocabbot-server:1.0.0rc18-419aa80` runs at `https://vocabbot.run`; it was
 deployed after a backup of the data and before publishing the program.
+
+### Stage 20. Typing of young words, own words and the direction on the page
+
+You added the stage on 27.12.2026: of the proposals Stage 18 left open, you
+chose typing as the default for young words, own words on the session page and
+the switch to the direction from the foreign language to Polish. Listening
+cards stay for the time after version 1.0. Number 19 belongs to the Portuguese
+course, which is made separately.
+
+Scope:
+
+1. **Typing of young words.** The new setting `typed_until` (0–365 days, 21 by
+   default) works together with `answer_mode=self`. A new word, or one whose
+   memory lasts fewer days than that, is typed and graded by the engine. At a
+   settled word "pokaż" works as before. An item of `next` holds
+   `reveal: true` only where the answer may be shown, so the terminal, the
+   page, the card and the chat keep one rule. This changes the default of
+   16.11.2026 in existing plans too, because none of them has the setting yet.
+2. **Own words on the page.** The tab Plan has the card "Własne słowa": a form
+   (the word, the meaning, a sentence, its translation, a hint, the part of
+   speech and the gender), the list, a correction, and putting a word aside and
+   back. A change is saved after its preview. A word the session will ask for
+   today keeps its spelling hidden, and it can be corrected without showing it.
+   Asterisks in a sentence (`Ich *gehe* nach Hause.`) mark the inflected form,
+   and what is wrong with an entry is said in Polish.
+3. **The direction.** The choice "z polskiego", "w obie strony" or "na polski"
+   changes the setting `directions`. The preview gives the number of cards a
+   new direction adds to the words already met. These cards take turns with new
+   words. A right first answer to such a card is graded "wiem", not "znane
+   wcześniej".
+
+Acceptance criteria:
+
+- A test: `reveal` and an own grade refuse the card of a young word and accept
+  the card of a settled one; a plan without `typed_until` works the same.
+- A test: the list of own words and the preview of a correction do not give a
+  word the session will ask for today.
+- A test: in a plan with both directions half of the day's places go to new
+  words and half to the second cards of words already met.
+- The page works in a browser at widths from 320 pixels.
+
+Findings of the work:
+
+| Matter | Before | After |
+|---|---|---|
+| a new direction in a plan with 354 words met and 4 new ones a day | 89 days without a new word | 2 new words and 2 second cards a day |
+| the message about an empty field on a phone | covered the button "Nie wiem" | a note above the field |
+
+Cost: none. The release and the deployment need your separate approval.
+
+Status on 27.12.2026: the scope is done and not released. Checks: pytest 493
+tests on Python 3.15 and 464 on 3.10, `ruff`, `mypy`, `build.py skills`,
+`validate.py`, `course check`, `session_test.py --check` 10 of 10 sessions
+(with the new session `session-young-word`), `claude plugin validate ./plugin
+--profile directory --strict`, and the scenarios of the session page in the
+Edge browser at widths from 320 to 1280 pixels. The sessions with a model and
+the card in the real Claude and ChatGPT were not checked.
 
 ---
 

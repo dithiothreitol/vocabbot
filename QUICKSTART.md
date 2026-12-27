@@ -70,10 +70,10 @@ in one and end in the other.
   and the word comes back the same day in the drill. `new_words=show` in the
   plan shows every new word before its question.
 - Questions show the Polish meaning and a sentence with a gap. Type the word
-  with its article for nouns of German, Spanish, French and Italian, or say
-  "pokaż" to see the answer and grade yourself: wiem, prawie or nie wiem.
-  "?" means you do not know. In the terminal an empty Enter shows the
-  answer for your own grade.
+  with its article for nouns of German, Spanish, French and Italian. "?"
+  means you do not know. At a word you remember for 21 days or longer you may
+  say "pokaż" (in the terminal an empty Enter) to see the answer and grade
+  yourself: wiem, prawie or nie wiem.
 - The engine grades a typed word at once: wiem, prawie or nie wiem, with the
   reason. A noun without its article gets "nie wiem", and a capital letter in
   English, Spanish, French or Italian is only a remark. When you type another
@@ -96,8 +96,8 @@ in one and end in the other.
   Reviews you leave for later stay due and come first on the next day.
 - More controls of a card, as in SuperMemo. A sentence's translation comes
   when you ask for "tłumaczenie" (in the terminal `/t`, in the card a
-  button). `answer_mode=type` in the plan leaves typing only, and
-  `sentence_translation=shown` shows every translation at once. "Nie chcę
+  button). `typed_until=0` in the plan allows "pokaż" at every word,
+  `answer_mode=type` leaves typing only, and `sentence_translation=shown` shows every translation at once. "Nie chcę
   tego słowa" (in the terminal `/pomin`) puts a word aside; "przywróć słowo
   …" brings it back.
   "Zapisz notatkę: …" (in the terminal `/notatka …` after the answer) keeps
@@ -119,6 +119,9 @@ a photo of a textbook page. VocabBot shows what it will add: your own words,
 course words moved to the front of the queue, and words left out because you
 already learn them. Nothing is saved before your yes.
 
+On the session page the tab Plan has the card "Własne słowa": a form for a new
+word, the list of your words with "Popraw", and putting a word aside.
+
 "Popraw moje słowo Feierabend: po pracy" changes an own word and keeps its
 reviews. In a terminal `vocabbot words list` shows your own words with the ids of
 their cards, and `vocabbot words add --lang de --replace <card> --stdin` takes
@@ -131,6 +134,10 @@ send, and sees the entry, the date and the description, without your login.
 
 ## 5. Progress and the plan
 
+- Cards ask from Polish. "Pytaj mnie też z niemieckiego na polski", the choice
+  "Kierunek" on the session page or `vocabbot plan set
+  directions=produce,recognize` adds cards into Polish. Each card counts as a
+  new word, so the course takes about twice as long.
 - "Jak mi idzie?", "przegląd tygodnia", or `vocabbot status` and
   `vocabbot forecast`.
 - "Mniej nowych słów", "dodaj francuski", "wstrzymaj hiszpański", "niedziele
