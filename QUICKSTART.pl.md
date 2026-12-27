@@ -23,7 +23,12 @@ Upload plugin), a następnie folder przeznaczony na naukę otwarty w Coworku.
 
 **Sam terminal**: `uv tool install vocabbot` (albo `pipx install vocabbot`).
 
-Każda droga wymaga Pythona 3.10 lub nowszego. W Windows polecenie
+**Bez instalacji**: konto na serwerze VocabBota, na przykład na
+[vocabbot.run](https://vocabbot.run), zakładane z kodem zaproszenia. Strona
+sesji działa wtedy w przeglądarce komputera i telefonu, a sekcja 6 opisuje
+połączenie z aplikacją czatu.
+
+Pozostałe drogi wymagają Pythona 3.10 lub nowszego. W Windows polecenie
 `python --version` pokazuje działający interpreter, ponieważ `python3` bywa
 aliasem Sklepu Microsoft, który niczego nie uruchamia.
 
@@ -41,8 +46,10 @@ Konfigurację uruchamia prośba „skonfiguruj VocabBota” albo polecenie
 - folder nauki (domyślnie `~/VocabBot`; folder synchronizowany, na przykład
   w OneDrive, pozwala uczyć się na dwóch komputerach).
 
-VocabBot pokazuje plan jako podgląd, zapisuje go po potwierdzeniu i podaje
-prognozę: minuty dziennie oraz daty wprowadzenia całych poziomów.
+VocabBot pokazuje plan w kilku wierszach: języki i poziomy, liczbę nowych słów,
+przewidywane minuty dziennie w pierwszych tygodniach oraz daty wprowadzenia
+całych poziomów. Zapis następuje po potwierdzeniu, a każde ustawienie można
+później zmienić.
 
 W terminalu ta sama konfiguracja mieści się w dwóch poleceniach:
 
@@ -69,15 +76,19 @@ w drugim.
   wpisywania możesz napisać „pokaż”, zobaczyć odpowiedź i ocenić się: wiem,
   prawie albo nie wiem. Znak „?” oznacza „nie wiem”. W terminalu sam Enter
   pokazuje odpowiedź do własnej oceny.
-- Silnik ocenia każdą odpowiedź od razu: wiem, prawie (z opisem potknięcia)
-  albo nie wiem. Słowa z błędną odpowiedzią wracają pod koniec sesji.
+- Wpisane słowo silnik ocenia od razu: wiem, prawie albo nie wiem, z podanym
+  powodem. Brak rodzajnika przy rzeczowniku daje „nie wiem”, a wielka litera
+  w angielskim, hiszpańskim, francuskim i włoskim jest tylko uwagą. Gdy
+  wpiszesz inne dobre słowo o tym samym znaczeniu, pytanie wraca bez zapisu
+  oceny. Słowa z błędną odpowiedzią wracają pod koniec sesji.
 - W terminalu poprawna odpowiedź zapisuje się od razu i zwija się do
   jednego wiersza. Po pomyłce sesja pokazuje Twoją odpowiedź obok poprawnej
   z zaznaczonymi różnicami; Enter zapisuje proponowaną ocenę, a klawisze 1,
-  2 i 3 wybierają inną (utrwalanie ma dwie oceny, 1 i 3). Przy odpowiedzi polecenie `/znam` oznacza nowe słowo jako
-  znane, `/cofnij` zmienia ocenę poprzedniej odpowiedzi, `/pomoc` pokazuje
-  polecenia, a `/koniec` (albo q przy wyborze klawisza) kończy sesję
-  z zachowaniem postępu.
+  2 i 3 wybierają inną (utrwalanie ma dwie oceny, 1 i 3). Przy odpowiedzi
+  polecenie `/znam` oznacza nowe słowo jako znane, `/cofnij` zmienia ocenę
+  poprzedniej odpowiedzi, a w utrwalaniu także pierwszą ocenę tego dnia
+  (klawisz p), `/pomoc` pokazuje polecenia, a `/koniec` (albo q przy wyborze
+  klawisza) kończy sesję z zachowaniem postępu.
 - Wybierasz, czego się uczysz. W czacie hasło „nowe” przenosi sesję do
   nowych słów przy czekających powtórkach, „powtórki” wraca do powtórek,
   „więcej słów” dodaje nowe słowa ponad dzienną liczbę, „jeszcze powtórki”
@@ -89,10 +100,16 @@ w drugim.
 - Karta ma więcej możliwości, tak jak w SuperMemo. Tłumaczenie zdania podaje
   hasło „tłumaczenie” (w terminalu `/t`, na karcie przycisk). Ustawienie
   planu `answer_mode=type` zostawia samo wpisywanie, a
-  `sentence_translation=shown` pokazuje każde tłumaczenie od razu. Hasło „nie chcę tego słowa” (w terminalu
-  `/pomin`) odkłada słowo, a „przywróć słowo …” je przywraca. Hasło „zapisz
-  notatkę: …” (w terminalu `/notatka …` po odpowiedzi) zapisuje Twoją
+  `sentence_translation=shown` pokazuje każde tłumaczenie od razu. Hasło
+  „nie chcę tego słowa” (w terminalu `/pomin`) odkłada słowo, a „przywróć
+  słowo …” je przywraca. Hasło „zapisz notatkę: …” (w terminalu `/notatka …` po odpowiedzi) zapisuje Twoją
   notatkę, którą odtąd widać przy odpowiedzi na to słowo.
+- Sesję w jednym języku daje w czacie prośba „dziś tylko niemiecki”,
+  a w terminalu `vocabbot drill --lang de`. Karty pozostałych języków
+  czekają ze swoim terminem.
+- Po przerwie zaległe powtórki przychodzą w częściach, a nowe słowa czekają,
+  aż zaległości znikną. Ustawienie `day_minutes`, na przykład
+  `vocabbot plan set day_minutes=15`, mieści każdy dzień w podanym czasie.
 - `vocabbot` bez polecenia pokazuje plan dnia, a Enter zaczyna sesję.
 - Ocena zmienia się wyłącznie na wyraźną prośbę („to była literówka,
   zalicz”).
@@ -103,6 +120,16 @@ Prośba „Dodaj do niemieckiego: der Feierabend = koniec dnia pracy”, wklejon
 tekst albo zdjęcie strony podręcznika. VocabBot pokazuje, co doda: własne
 słowa, słowa z kursu przesunięte na początek kolejki oraz słowa pominięte,
 ponieważ są już w nauce. Zapis następuje dopiero po potwierdzeniu.
+
+Prośba „popraw moje słowo Feierabend: po pracy” zmienia własne słowo
+i zachowuje jego powtórki. W terminalu `vocabbot words list` pokazuje własne
+słowa z identyfikatorami kart, a `vocabbot words add --lang de --replace
+<karta> --stdin` przyjmuje poprawiony wiersz.
+
+Błąd w haśle kursu zgłasza prośba „to tłumaczenie jest złe” albo przycisk
+„Zgłoś błąd” na stronie sesji. Słowo czeka wtedy poza powtórkami, dopóki go nie
+przywrócisz. Autor kursów czyta tylko zgłoszenia, które mu wyślesz, i widzi
+w nich hasło, datę i opis, bez loginu.
 
 ## 5. Postępy i plan
 
@@ -125,7 +152,9 @@ ponieważ są już w nauce. Zapis następuje dopiero po potwierdzeniu.
 ## 6. Kilka urządzeń
 
 Zalecaną drogą jest konto na serwerze VocabBota, które przechowuje zapis
-nauki dla każdego urządzenia:
+nauki dla każdego urządzenia. Na [vocabbot.run](https://vocabbot.run) konto
+zakłada się z kodem zaproszenia: odnośnik z zaproszenia
+(`/app/login?invite=KOD`) otwiera formularz z wpisanym kodem.
 
 - **Komputer.** `vocabbot login` loguje program przez przeglądarkę i łączy
   folder nauki z kontem. Gdy folder i konto mają różne plany, wybierasz
@@ -141,11 +170,13 @@ nauki dla każdego urządzenia:
 - **Telefon.** Aplikacja czatu połączona z serwerem albo strona sesji
   serwera (`https://<serwer>/app/`) w przeglądarce, którą dodasz do ekranu
   głównego. Sesja zaczęta na jednym urządzeniu toczy się dalej na innym od
-  tej samej karty.
+  tej samej karty. Adres serwera dla aplikacji czatu to
+  `https://<serwer>/mcp`; [docs/server.pl.md](docs/server.pl.md) opisuje
+  podłączenie Claude i ChatGPT.
 - **Strona konta** (`/account`) pokazuje połączone aplikacje i komputery
   i je odłącza, pobiera dane jako archiwum zip (`vocabbot import <plik.zip>`
-  otwiera je jako folder), przechowuje opcjonalny adres e-mail do
-  odzyskania hasła i usuwa konto. `vocabbot logout` kończy połączenie
+  otwiera je jako folder), zmienia hasło, przechowuje opcjonalny adres e-mail
+  do odzyskania hasła i usuwa konto. `vocabbot logout` kończy połączenie
   komputera.
 
 Bez konta folder nauki w folderze synchronizowanym działa na obu

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -378,6 +379,38 @@ def test_a_written_sentence_serves_only_its_word_and_meaning() -> None:
     changed = {"id": "de-c00001", "display": "der Rüde", "gloss": {"pl": "pies"}, "sources": []}
     build.attach_generated(changed, sentence, how)
     assert "example" not in changed
+
+
+def test_a_correction_of_an_entry_gives_what_the_course_holds() -> None:
+    changes = json.loads(build.OVERRIDES.read_text("utf-8"))
+    entries: dict[str, dict[str, dict[str, Any]]] = {}
+    for key, change in changes.items():
+        if key.startswith("_") or change.get("drop"):
+            continue
+        lang, _, concept = key.partition("-")
+        entries.setdefault(lang, {})[concept] = {"sources": ["wordfreq", "tatoeba", "commons"]}
+    assert build.apply_overrides(entries) == sum(len(found) for found in entries.values())
+    folder = Path(build.__file__).parents[2] / "src" / "vocabbot" / "data" / "courses"
+    corrected = 0
+    for lang, found in entries.items():
+        rows = [
+            json.loads(line)
+            for level in ("a1", "a2", "b1", "b2")
+            for line in (folder / lang / f"{level}.jsonl").read_text("utf-8").splitlines()
+        ]
+        held = {row["concept"]: row for row in rows}
+        attributed = (folder / lang / "sentences.tsv").read_text("utf-8")
+        for concept, entry in found.items():
+            sources = entry.pop("sources")
+            for name, value in entry.items():
+                assert held[concept][name] == value, (lang, concept, name)
+            if "example" in entry:
+                corrected += 1
+                assert sources == ["wordfreq", "editor", "commons"]
+                assert held[concept]["sources"][-2:] == ["editor", "commons"]
+                # a sentence of the editors needs no author from Tatoeba
+                assert f"{lang}-{concept}\t" not in attributed
+    assert corrected == 3
 
 
 def test_a_reflexive_verb_keeps_no_recording_of_the_bare_verb() -> None:

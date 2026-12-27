@@ -11,10 +11,11 @@ learner grades the recall.
    the example.
 3. Ask for the learner's own grade: wiem, prawie or nie wiem. You may say
    what the course gives as the meaning; the grade stays the learner's.
-4. Record it: `grade --card <card> --grade know|almost|dont_know --json`.
+4. Record it:
+   `grade --card <card> --grade know|almost|dont_know --turn <turn> --json`.
 
-`reveal` refuses production cards (`#p`): their answer appears only in the
-result of `answer`.
+With `answer_mode: type` in the plan `reveal` refuses production cards (`#p`):
+their answer appears only in the result of `answer`.
 
 In a list of several cards with production and recognition cards, send
 the production answers with `answer --batch` first, then go through the

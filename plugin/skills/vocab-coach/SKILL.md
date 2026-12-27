@@ -30,9 +30,11 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
 ## Step 0: what the engine knows
 
 `status --json` gives, for each language: `levels` (learned and total per
-level), `cards`, `due_week`, `retention_30` against `target_retention`,
-`reviews_30`, `errors_30_pl` (error classes in Polish), `leeches` (words with many
-lapses), `confusions` (answers given in another language being learned)
+level), `cards` (words met), `recalled_today` (words the learner should recall
+now, by the schedule), `settled` (words whose memory lasts for weeks),
+`due_week`, `retention_30` against `target_retention`, `reviews_30`,
+`errors_30_pl` (error classes in Polish), `leeches` (words with many lapses),
+`confusions` (answers given in another language being learned)
 and `mixups_30` (their counts over 30 days),
 `recent` (words introduced in the last seven days), plus `streak_days` and
 `today`. Run it once and work from it.

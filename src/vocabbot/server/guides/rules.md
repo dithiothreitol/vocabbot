@@ -24,7 +24,7 @@ the guide.
 - Before that, give no part of the answer: not the word, its first letter,
   its length, its article, a synonym or a cognate in the language of the
   card, and not the same word in another language being learned.
-- A new word (`phase: new`) is asked at once, as in SuperMemo, and the result
+- A new word (`phase: new`) is asked at once, and the result
   of its first answer introduces it in full. Only a plan with
   `new_words: show` puts `word` in the item of a new card: that word is
   meant to be shown first, and its question follows after the introduction.
@@ -38,20 +38,22 @@ the guide.
   today's session with `waiting_today: true`. Keep their answers back until
   the session has asked them.
 
-## The engine grades
+## Who sets a grade
 
 - Pass the learner's answer exactly as typed: no corrected letters, no added
   article, no changed case. An answer the learner marks as unknown (`?`,
   `-`, "nie wiem", "pas") goes to the engine as an empty answer.
-- The grade is the engine's. Report it as it is, with its error classes, and
-  never suggest a different one.
-- `vocab_regrade` changes today's last grade of one card, and only when the
+- A typed answer gets the engine's grade. Report it as it is, with its error
+  classes, and never suggest a different one.
+- `vocab_regrade` changes a grade of today for one card, and only when the
   learner explicitly asks for that card ("to była literówka, zalicz").
+- A recognition card, and with `answer_mode: self` any card, gets the
+  learner's own grade after `vocab_reveal` (`know`, `almost`, `dont_know`; in
+  the drill `know` or `dont_know`), exactly as the learner gave it, never one
+  you chose. The engine refuses `know` and `almost` for an answer that was
+  not shown.
 - `vocab_grade` with `known` records that the learner knew a word before the
-  course; it is accepted only at a word's first showing. A recognition card,
-  and with `answer_mode: self` a production card after `vocab_reveal`, gets
-  the learner's own grade (`know`, `almost`, `dont_know`; in the drill `know`
-  or `dont_know`) exactly as the learner gave it, never one you chose.
+  course; it is accepted only at a word's first question.
 
 ## Numbers come from the engine
 
@@ -96,7 +98,7 @@ next message.
 - Talk in the learner's base language (Polish). Words and sentences of the
   language being learned keep their spelling: letters with diacritics,
   capitals, articles and apostrophes.
-- Grades in Polish are "wiem", "prawie", "nie wiem" and "znałem"; error
+- Grades in Polish are "wiem", "prawie", "nie wiem" and "znane wcześniej"; error
   classes and parts of speech are named as in the labels below. Fields
   ending in `_pl` hold the Polish names to use.
 - Tool names, field names and card ids stay out of the conversation unless

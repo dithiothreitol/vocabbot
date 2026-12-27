@@ -1,7 +1,10 @@
 # Gotchas
 
-- `next` returns the same order again until answers come in; calling it
-  twice does not skip cards. Ask the cards the last `next` returned.
+- `next` returns the same cards again until answers come in; calling it twice
+  skips nothing. After a lost result repeat the same call with the same
+  `turn`: the engine saves an answer once.
+- `reveal_first`: "wiem" and "prawie" need the answer on screen. Run `reveal`,
+  show the word and ask for the grade again.
 - `not_in_today`: the card is not on today's list (a new word beyond the
   day's number). More new words come only through `today --extra <n>`.
 - `not_due`: a review before its day. It joins the day only through
@@ -12,8 +15,9 @@
   `/utrwalanie` and `/wiecej`, and the keys offered at the end of the list;
   `/t` shows a sentence's translation, `/pomin` puts a word aside and
   `/notatka` saves a note for the previous word.
-- `known_only_first`: "znałem" works only the first time a word is shown.
-- `drill_two_grades`: a drill answer is regraded to `know` or `dont_know`.
+- `known_only_first`: "znane wcześniej" works only at a word's first question.
+- `drill_two_grades`: a drill answer is graded `know` or `dont_know`; the
+  day's first grade is changed with `regrade --first`.
 - `reveal_production`: the plan's `answer_mode` is `type`, so a production
   card is answered by typing; `reveal_not_waiting`: the card is not in
   today's session.

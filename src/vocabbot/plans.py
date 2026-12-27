@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -24,77 +24,131 @@ INT_KEYS = (
 )
 
 
+# the settings the plan shows, in this order; the others appear only when they change
+SHOWN = (
+    "new_per_day",
+    "retention",
+    "directions",
+    "mix",
+    "sibling_gap_days",
+    "together",
+    "review_limit",
+    "day_minutes",
+    "days_off",
+    "day_starts_at",
+    "diacritics",
+    "presence",
+    "batch",
+    "new_words",
+    "review_order",
+    "answer_mode",
+    "sentence_translation",
+    "next_review",
+    "timezone",
+    "parameters",
+)
+
+
+def value_text(key: str, value: Any) -> str:
+    """A value of a setting as the learner reads it."""
+    if key == "retention":
+        return f"{round(float(value) * 100)}%"
+    if key == "sibling_gap_days":
+        return assets.text("plan.days", value=value)
+    if key == "day_starts_at":
+        return assets.text("plan.hour", value=value)
+    if key == "timezone":
+        return str(value) if value else assets.text("plan.timezone_local")
+    if key in store.CHOICES:
+        return assets.text(f"{key}.{value}")
+    names: list[str]
+    if key in ("directions", "days_off"):
+        group = "directions" if key == "directions" else "weekdays"
+        names = [assets.text(f"{group}.{item}") for item in value or []]
+    elif key in ("together", "parameters"):
+        names = [assets.language_name(code) for code in value or []]
+        empty = {"together": "plan.together_none", "parameters": "plan.parameters_default"}[key]
+        return ", ".join(names) or assets.text(empty)
+    else:
+        names = [] if value is None else [str(value)]
+    return ", ".join(names) or assets.text("plan.none")
+
+
 def describe(plan: dict[str, Any]) -> list[str]:
     """The plan in a few lines of the base language."""
     lines = []
     for item in plan["languages"]:
-        name = assets.language_name(item["code"])
-        levels = ", ".join(level.upper() for level in item["levels"])
         state = assets.text("plan.paused") if item.get("paused") else ""
         lines.append(
             assets.text(
                 "plan.language_line",
-                name=name,
+                name=assets.language_name(item["code"]),
                 code=item["code"],
-                levels=levels,
+                levels=", ".join(level.upper() for level in item["levels"]),
                 weight=item.get("weight", 1),
                 state=state,
             ).rstrip()
         )
-    days_off = ", ".join(assets.text(f"weekdays.{d}") for d in plan["days_off"]) or assets.text(
-        "plan.none"
-    )
-    limit = plan["review_limit"] if plan["review_limit"] is not None else assets.text("plan.none")
-    lines += [
-        assets.text("plan.new_per_day", value=plan["new_per_day"]),
-        assets.text("plan.retention", value=round(float(plan["retention"]) * 100)),
+    for key in SHOWN:
+        value = value_text(key, plan.get(key, store.DEFAULT_PLAN[key]))
+        lines.append(assets.text("plan.setting", name=assets.text(f"settings.{key}"), value=value))
+    return lines
+
+
+def level_range(levels: list[str]) -> str:
+    """The levels of a language in capitals, neighbours as a range: "A1–B1", "A1, B2"."""
+    indexes = [store.LEVELS.index(level) for level in levels]
+    if len(levels) > 1 and indexes == list(range(indexes[0], indexes[-1] + 1)):
+        return f"{levels[0]}–{levels[-1]}".upper()
+    return ", ".join(levels).upper()
+
+
+def overview(
+    learner: store.Learner, catalog: Catalog, plan: dict[str, Any], now: datetime
+) -> list[str]:
+    """A new plan in a few lines: what it teaches, the time it takes and when it ends."""
+    from vocabbot import progress
+
+    day = store.learning_day(now, int(plan["day_starts_at"]), store.zone(plan.get("timezone", "")))
+    coming = progress.forecast(learner, catalog, day, FIRST_DAYS, plan=plan)
+    working = [row["minutes"] for row in coming["days"] if not row.get("off")]
+    names = [
+        f"{assets.language_name(item['code'])} {level_range(item['levels'])}"
+        for item in plan["languages"]
+    ]
+    lines = [
+        assets.text("plan.first_languages", languages=", ".join(names)),
         assets.text(
-            "plan.directions",
-            value=", ".join(assets.text(f"directions.{d}") for d in plan["directions"]),
-        ),
-        assets.text("plan.mix", value=assets.text(f"mix.{plan['mix']}")),
-        assets.text("plan.sibling_gap", value=plan["sibling_gap_days"]),
-        assets.text(
-            "plan.together",
-            value=", ".join(assets.language_name(code) for code in plan.get("together") or [])
-            or assets.text("plan.together_none"),
-        ),
-        assets.text("plan.review_limit", value=limit),
-        assets.text("plan.days_off", value=days_off),
-        assets.text("plan.day_starts_at", value=plan["day_starts_at"]),
-        assets.text("plan.diacritics", value=assets.text(f"diacritics.{plan['diacritics']}")),
-        assets.text("plan.presence", value=assets.text(f"presence.{plan.get('presence', 'on')}")),
-        assets.text("plan.batch", value=plan.get("batch", 1)),
-        assets.text(
-            "plan.new_words", value=assets.text(f"new_words.{plan.get('new_words', 'ask')}")
-        ),
-        assets.text(
-            "plan.review_order",
-            value=assets.text(
-                f"review_order.{plan.get('review_order', store.DEFAULT_PLAN['review_order'])}"
-            ),
-        ),
-        *(
-            assets.text(f"plan.{key}", value=assets.text(f"{key}.{plan.get(key, default)}"))
-            for key, default in (
-                ("answer_mode", "type"),
-                ("sentence_translation", "shown"),
-                ("next_review", "shown"),
-            )
+            "plan.first_day",
+            count=plan["new_per_day"],
+            days_off=value_text("days_off", plan["days_off"]),
         ),
     ]
-    zone = plan.get("timezone") or ""
-    lines.append(
-        assets.text("plan.timezone", value=zone) if zone else assets.text("plan.timezone_local")
-    )
-    own = sorted((plan.get("parameters") or {}).keys())
-    lines.append(
-        assets.text(
-            "plan.parameters",
-            value=", ".join(assets.language_name(code) for code in own)
-            or assets.text("plan.parameters_default"),
+    if plan["new_per_day"] and working:
+        first, later = working[:FIRST_WEEK], working[-FIRST_WEEK:]
+        lines.append(
+            assets.text(
+                "plan.first_minutes",
+                first=max(1, round(sum(first) / len(first))),
+                later=max(1, round(sum(later) / len(later))),
+            )
         )
-    )
+        ends = []
+        for item in plan["languages"]:
+            dates = coming["levels_complete"].get(item["code"], {})
+            if set(item["levels"]) <= set(dates):
+                last = date.fromisoformat(max(dates[level] for level in item["levels"]))
+                ends.append(
+                    assets.text(
+                        "plan.first_end_line",
+                        day=last.day,
+                        month=assets.text(f"months_genitive.{last.month}"),
+                        year=last.year,
+                        name=assets.language_name(item["code"]),
+                    )
+                )
+        if ends:
+            lines.append(assets.text("plan.first_end", ends=", ".join(ends)))
     return lines
 
 
@@ -126,6 +180,7 @@ def init_preview(
     `assignments` are further settings in the form of `plan set` (days_off=sun).
     `pending` names the folder where the preview waits (by default ~/.vocabbot/pending),
     and `pointer=False` leaves out the pointer, as a server with many learners does.
+    Beside the full `preview`, `overview` tells the plan in a few lines (see there).
     """
     folder = folder.expanduser().resolve()
     if (folder / store.PLAN).exists():
@@ -167,17 +222,19 @@ def init_preview(
     summary = assets.text(
         "plan.init_summary", languages=", ".join(i["code"] for i in plan["languages"])
     )
+    short = overview(store.Learner(folder), catalog, plan, now)
+
+    def waiting_in(place: Path) -> dict[str, Any]:
+        kept = gate.preview(place, summary, lines, changes, now, folder / store.DECISIONS)
+        return {"overview": short, **kept}
+
     if pending is not None:
-        return gate.preview(pending, summary, lines, changes, now, folder / store.DECISIONS)
+        return waiting_in(pending)
     try:
-        return gate.preview(
-            store.config_dir() / "pending", summary, lines, changes, now, folder / store.DECISIONS
-        )
+        return waiting_in(store.config_dir() / "pending")
     except OSError:
         # a sandbox that allows writing only in the working folder: wait in the new folder
-        return gate.preview(
-            folder / store.PENDING, summary, lines, changes, now, folder / store.DECISIONS
-        )
+        return waiting_in(folder / store.PENDING)
 
 
 def _value(key: str, raw: str) -> Any:
@@ -189,11 +246,12 @@ def _value(key: str, raw: str) -> Any:
             raise VocabError("bad_value", key=key, value=raw) from None
     if key == "retention":
         try:
-            value = float(raw.rstrip("%")) / (100 if raw.endswith("%") else 1)
+            # "85%", "0.85" and, as Polish writes it, "0,85"
+            value = float(raw.replace(",", ".").rstrip("% ")) / (100 if raw.endswith("%") else 1)
         except ValueError:
             raise VocabError("bad_value", key=key, value=raw) from None
         return value
-    if key == "review_limit":
+    if key in ("review_limit", "day_minutes"):
         if raw.lower() in ("none", "brak", ""):
             return None
         try:
@@ -291,39 +349,44 @@ def _apply(plan: dict[str, Any], assignment: str) -> None:
 
 
 def _diff(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What a change does to the plan, one sentence for a setting or a language."""
     lines = []
-    for key in store.DEFAULT_PLAN:
+    for key, default in store.DEFAULT_PLAN.items():
         if key in ("languages", "parameters_info") or old.get(key) == new.get(key):
             continue
-        if key == "parameters":
-            was = ", ".join(sorted(old.get(key) or {})) or "FSRS-6"
-            now = ", ".join(sorted(new.get(key) or {})) or "FSRS-6"
-            lines.append(f"{key}: {was} → {now}")
-            continue
-        lines.append(f"{key}: {_show(old.get(key))} → {_show(new.get(key))}")
+        lines.append(
+            assets.text(
+                "plan.change",
+                name=assets.text(f"settings.{key}"),
+                old=value_text(key, old.get(key, default)),
+                new=value_text(key, new.get(key, default)),
+            )
+        )
     old_langs = {item["code"]: item for item in old["languages"]}
     new_langs = {item["code"]: item for item in new["languages"]}
     for code in [*old_langs, *(c for c in new_langs if c not in old_langs)]:
         before, after = old_langs.get(code), new_langs.get(code)
         if before == after:
             continue
-        lines.append(f"lang.{code}: {_show_lang(before)} → {_show_lang(after)}")
+        name = assets.language_name(code)
+        if after is None and before is not None:
+            lines.append(assets.text("plan.language_off", name=name, old=_state(before)))
+        elif before is None and after is not None:
+            lines.append(assets.text("plan.language_new", name=name, new=_state(after)))
+        elif before is not None and after is not None:
+            lines.append(
+                assets.text("plan.change", name=name, old=_state(before), new=_state(after))
+            )
     return lines
 
 
-def _show(value: Any) -> str:
-    if value is None:
-        return "none"
-    if isinstance(value, list):
-        return ",".join(str(v) for v in value) or "none"
-    return str(value)
-
-
-def _show_lang(item: dict[str, Any] | None) -> str:
-    if item is None:
-        return "off"
-    state = " (paused)" if item.get("paused") else ""
-    return f"{'-'.join([item['levels'][0], item['levels'][-1]])}:{item.get('weight', 1)}{state}"
+def _state(item: dict[str, Any]) -> str:
+    return assets.text(
+        "plan.language_state",
+        levels=", ".join(level.upper() for level in item["levels"]),
+        weight=item.get("weight", 1),
+        paused=assets.text("plan.language_paused") if item.get("paused") else "",
+    )
 
 
 def fit_preview(learner: store.Learner, catalog: Catalog, now: datetime) -> dict[str, Any]:
@@ -412,7 +475,7 @@ def _setting_ok(key: str, value: Any) -> bool:
         return isinstance(value, list) and all(_language_ok(item) for item in value)
     if key in ("days_off", "directions", "together"):
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
-    if key == "review_limit":
+    if key in ("review_limit", "day_minutes"):
         return value is None or (isinstance(value, int) and not isinstance(value, bool))
     if key in ("parameters", "parameters_info"):
         return isinstance(value, dict)
@@ -581,7 +644,7 @@ def apply_history(
     try:
         plan = store.complete_plan(folded)
     except (TypeError, KeyError, AttributeError, ValueError):
-        return {"changed": False, "problems": ["the plan's history cannot be read"]}
+        return {"changed": False, "problems": [store.problem("history")]}
     notes: list[str] = []
     zone_issue = store.zone_problem(plan.get("timezone", ""))
     if zone_issue:
@@ -602,28 +665,44 @@ def apply_history(
     return {"changed": True, **({"notes": notes} if notes else {})}
 
 
-FAMILY_FORECAST_DAYS = 28
+FORECAST_DAYS = 28
+FIRST_DAYS = 63  # the forecast behind the short description of a new plan: two months and a week
+FIRST_WEEK = 7
+# a change of these settings changes how much a day takes, so its preview says how much
+LOAD = (
+    "languages",
+    "new_per_day",
+    "retention",
+    "directions",
+    "together",
+    "review_limit",
+    "day_minutes",
+    "days_off",
+    "presence",
+)
 
 
-def _family_forecast(
+def _load_forecast(
     learner: store.Learner,
     catalog: Catalog,
     old: dict[str, Any],
     new: dict[str, Any],
     now: datetime,
 ) -> list[str]:
-    """A change of the languages learned by families shows the load before and after it."""
-    from vocabbot import families, progress
+    """The load of the coming weeks before and after the change, when the change moves it."""
+    from vocabbot import progress
 
-    if families.team(old) == families.team(new) or not (learner.root / store.PLAN).is_file():
+    if all(old.get(key) == new.get(key) for key in LOAD):
+        return []
+    if not (learner.root / store.PLAN).is_file():
         return []
     day = store.learning_day(now, int(old["day_starts_at"]), learner.zone())
-    before = progress.forecast(learner, catalog, day, FAMILY_FORECAST_DAYS, plan=old)
-    after = progress.forecast(learner, catalog, day, FAMILY_FORECAST_DAYS, plan=new)
+    before = progress.forecast(learner, catalog, day, FORECAST_DAYS, plan=old)
+    after = progress.forecast(learner, catalog, day, FORECAST_DAYS, plan=new)
     return [
         assets.text(
-            "family.forecast",
-            days=FAMILY_FORECAST_DAYS,
+            "plan.forecast",
+            days=FORECAST_DAYS,
             reviews=before["average_reviews"],
             minutes=before["average_minutes"],
             reviews_after=after["average_reviews"],
@@ -650,7 +729,7 @@ def set_preview(
     return gate.preview(
         learner.path(store.PENDING),
         summary,
-        changes + _family_forecast(learner, catalog, old, new, now),
+        changes + _load_forecast(learner, catalog, old, new, now),
         [
             gate.Change(learner.path(store.PLAN), "write", store.dump_json(new)),
             history_change(learner.root, old, new, now),

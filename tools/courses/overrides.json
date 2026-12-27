@@ -6,5 +6,9 @@
   "en-c07740": {"gloss": {"pl": "ty, wy"}},
   "es-c07766": {"gloss": {"pl": "jego, jej, ich"}},
   "fr-c07740": {"gloss": {"pl": "wy, Pan, Pani"}},
-  "fr-c07766": {"gloss": {"pl": "jego, jej"}}
+  "fr-c07766": {"gloss": {"pl": "jego, jej"}},
+  "de-c00695": {"example": {"text": "Mir ist kalt, gib mir bitte eine Decke.", "gap": "eine Decke", "pl": "Zimno mi, podaj mi proszę koc.", "source": "editor", "pl_source": "editor"}},
+  "en-c05887": {"example": {"text": "He had to saw the wood by hand.", "gap": "saw", "pl": "Musiał piłować drewno ręcznie.", "source": "editor", "pl_source": "editor"}},
+  "es-c02057": {"example": {"text": "Mi abuelo siempre va bien vestido.", "gap": "vestido", "pl": "Mój dziadek zawsze jest dobrze ubrany.", "source": "editor", "pl_source": "editor"}},
+  "it-c02841": {"accept": []}
 }

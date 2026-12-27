@@ -23,9 +23,10 @@ Call `vocab_plan`.
    run it as the section below says. The learner may skip it.
 4. **Preview and yes.** `vocab_setup` with `languages` in the form
    `code:levels[:weight]` (`de:a1-a2`, `es:b1-b2:2`), `new_per_day`, and
-   `settings` with any plan key below (`days_off=sun`). Show the `preview`
-   lines as they are and ask whether to save. After an explicit yes in the
-   learner's next message: `vocab_commit` with the token.
+   `settings` with any plan key below (`days_off=sun`). Show the `overview`
+   lines as they are (the languages, the new words a day, the time it takes)
+   and ask whether to save; „szczegóły” brings the full `preview`. After an
+   explicit yes in the learner's next message: `vocab_commit` with the token.
 5. **Forecast.** `vocab_forecast` with `days` 30: quote `average_minutes`,
    `peak_reviews` and the days in `levels_complete` when each level has been
    introduced in full.
@@ -50,27 +51,28 @@ goes back to FSRS-6.
 
 ## The placement test
 
-A short test from the course words, level by level, that writes nothing.
+A short test from the course words, level by level, that writes nothing. A
+level is asked in steps of eight words; after a step the engine knows enough,
+or asks more words of the level, up to 24.
 
-1. `vocab_quiz` with `lang`, `levels` `a1-b2` and `count` 6 gives six
-   questions for each level, words spread from the most to the least frequent
-   of the level. The questions hold no answers.
-2. Start with A1, or with the level below the one the learner named. Ask the
-   questions of one level as a numbered list: the Polish meaning, the part of
-   speech, "z rodzajnikiem" when `with_article` is true, and the sentence
-   with its gap and `sentence_pl`. No hints.
-3. Grade the level: send every answer given so far in this test, of this
-   level and of the earlier ones, to `vocab_quiz_check`, an unknown one as an
-   empty answer.
-4. Show the results of the level: one line per word with the grade
-   (`grade_pl`, with `errors_pl` for "prawie") and the right word, then
-   `levels.<level>` (know, almost, asked, share).
-5. Go on to the next level while `levels.<level>.known` is true. Stop at the
-   first level that is not known.
-6. `suggested_levels` is the engine's proposal, for example `a2-b2`. The
-   learner decides; the chosen levels go into `vocab_setup`.
+1. `vocab_quiz` with `lang` and `levels`: `a1`, or the level the learner
+   named. The questions hold no answers.
+2. Ask them as a numbered list: the Polish meaning, the part of speech, "z
+   rodzajnikiem" when `with_article` is true, "forma podstawowa" when
+   `base_form` is true, and the sentence with its gap. No hints.
+3. Send every answer given so far in this test, of this level and of the
+   earlier ones, to `vocab_quiz_check`, an unknown one as an empty string.
+4. Show the results of the step: one line per word with the grade
+   (`grade_pl`, with `errors_pl` for "prawie") and the right word. A word that
+   waits in today's session comes without its spelling (`waiting_today`).
+5. While the result holds `next`, ask the next step: `vocab_quiz` with its
+   `level` as `levels`, its `skip` and its `count`. The next step may be the
+   same level, a higher one or a lower one.
+6. Without `next` the test is over: `suggested_levels` is the engine's
+   proposal, for example `a2-b2`. The learner decides; the chosen levels go
+   into `vocab_setup`, or into `vocab_plan_change` as `lang.<code>.levels`.
 
-A level counts as known from 80% of right answers; "prawie" counts as half.
+A learner may take the test again at any time, also with a plan.
 
 ## Plan keys
 
@@ -87,7 +89,8 @@ Several settings in one call give one preview.
 | `lang.<code>.levels` | `a1-a2`, `b1-b2`, `a2-b2`, `a1,b1` | `lang.de.levels=a2-b2` |
 | `days_off` | weekdays `mon` to `sun`, comma-separated, or `none` | `days_off=sat,sun` |
 | `retention` | 0.7 to 0.97, or a percentage; the recall the scheduler aims at (default 0.9) | `retention=0.85` |
-| `review_limit` | the most reviews a day, or `none`; the rest moves to the next day | `review_limit=100` |
+| `day_minutes` | 5 to 240, the most minutes a day, or `none` (default); new words give way first, and reviews over the limit move to the next days | `day_minutes=20` |
+| `review_limit` | the most reviews a day, or `none`; the rest moves to the next day, and new words wait while reviews do | `review_limit=100` |
 | `directions` | `produce` (type the word), `recognize` (recall the meaning), or both | `directions=produce,recognize` |
 | `mix` | `interleaved` (languages mixed) or `blocks` (one language after another) | `mix=blocks` |
 | `diacritics` | `strict` (a missing diacritic gives "prawie") or `lenient` | `diacritics=lenient` |
@@ -95,11 +98,11 @@ Several settings in one call give one preview.
 | `sibling_gap_days` | 0 to 14, days between learning one concept in two languages (default 3) | `sibling_gap_days=5` |
 | `together` | languages learned by families, at least two of the plan, `all` or `none` (default): a concept enters them together, its cards stand side by side as a block, a due card brings its family in the other languages of the set as reviews before their day, and the gap of `sibling_gap_days` holds only towards the other languages; the preview shows the load of 28 days before and after the change | `together=es,it,fr` |
 | `max_languages` | 1 to 6; a fourth language needs this raised first | `max_languages=4` |
-| `batch` | 1 to 20, the cards in one message of the session; 1 (default) asks one card at a time, as SuperMemo does | `batch=5` |
-| `new_words` | `ask` (default): a new word comes at once as a question, as in SuperMemo, and a right first answer marks it as known before the course; `show`: the word is shown first and asked afterwards | `new_words=show` |
+| `batch` | 1 to 20, the cards in one message of the session; 1 (default) asks one card at a time | `batch=5` |
+| `new_words` | `ask` (default): a new word comes at once as a question, and a right first answer marks it as known before the course; `show`: the word is shown first and asked afterwards | `new_words=show` |
 | `review_order` | the order of the day's reviews: `risk` (default): the cards most at risk of being forgotten first, and under `review_limit` those stay in the day; `due` (most overdue first), `course` (the order of the course), `interval` (shortest intervals first) or `random` | `review_order=due` |
-| `answer_mode` | `self` (default): the learner types the word of a production card, which the engine grades, or says "pokaż", sees the answer and grades the recall, as SuperMemo's "Check" does; `type`: typing only | `answer_mode=type` |
-| `sentence_translation` | `hidden` (default): a sentence's Polish translation comes on request, as in SuperMemo; `shown`: with the sentence | `sentence_translation=shown` |
+| `answer_mode` | `self` (default): the learner types the word of a production card, which the engine grades, or says "pokaż", sees the answer and grades the recall; `type`: typing only | `answer_mode=type` |
+| `sentence_translation` | `hidden` (default): a sentence's Polish translation comes on request; `shown`: with the sentence | `sentence_translation=shown` |
 | `next_review` | `shown` (default): the result of an answer says when the card comes back ("wróci za 4 dni"); `hidden`: it does not | `next_review=hidden` |
 | `presence` | `on` (default): due dates avoid the weekdays the learner usually skips, new words stay within the usual minutes, and a day before a skipped day offers reviews ahead; `off`: none of this | `presence=off` |
 | `parameters` | `default` removes the FSRS-6 parameters fitted by `vocab_plan_fit` | `parameters=default` |

@@ -70,7 +70,19 @@ def text(name: str, /, **values: Any) -> str:
         node = node[part]
     if not isinstance(node, str):
         return name
-    return node.format(**values) if values else node
+    return (
+        node.format(**{key: _written(value) for key, value in values.items()}) if values else node
+    )
+
+
+def _written(value: Any) -> Any:
+    """A number with a fraction as Polish writes it, with a comma."""
+    return str(value).replace(".", ",") if type(value) is float else value
+
+
+def has(name: str, /) -> bool:
+    """There is an interface text with this name."""
+    return text(name) != name
 
 
 def paragraphs(name: str, /) -> list[str]:

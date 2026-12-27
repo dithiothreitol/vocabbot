@@ -21,7 +21,8 @@
       "A learning folder linked to the account with vocabbot login sends the server the same data as a session in a chat app: log entries with your typed answers, notes, your own words and changes to the plan. The server also records which apps and computers are connected to the account and when they last used it. You can disconnect any of them on the account page.",
       "The session page in your browser stores one cookie for the signed-in session. If you choose a language with the switch, the server's pages also store a cookie with that choice. The server uses no advertising or analytics cookies.",
       "A connected chat app, such as Claude or ChatGPT, processes the conversation under its own terms. The server receives from it only calls to VocabBot's tools, together with your answers.",
-      "Your data is used only for your learning. The server does not share or sell it. On the account page you can download all your data as an archive and delete the account together with the data."
+      "Pronunciation recordings come from Wikimedia Commons. When you play one, your browser downloads it directly from upload.wikimedia.org, so Wikimedia receives your IP address and browser details. The VocabBot server sends no data about your account or your learning there.",
+      "Your data is used only for your learning, with one exception: a report of a mistake in an entry that you send to the author of the courses is used to correct the course. The administrator of the server then sees the entry, the date and your description, without the username of your account. The server does not share or sell your data. On the account page you can download all your data as an archive and delete the account together with the data."
     ],
     "privacy_headings": [
       "Data the server stores",
@@ -29,6 +30,7 @@
       "Learning folders and connections",
       "Cookies",
       "Chat apps",
+      "Pronunciation recordings",
       "Sharing and deleting your data"
     ],
     "errors": {
@@ -45,6 +47,11 @@
       "bad_code": "The code is invalid or has expired. Run vocabbot login --code again."
     },
     "return_to": "After signing in, you will return to",
+    "return_local": "A program on your computer that calls itself {app} is asking for access. Sign in only if you have just started connecting it to VocabBot yourself.",
+    "unknown_app_title": "The app cannot be connected",
+    "unknown_app": "The server does not recognise this app or the address it wants to return to. Remove the VocabBot connection in the app and add it again.",
+    "not_found_title": "This page does not exist",
+    "not_found": "There is no such address on the VocabBot server. Check that the link is complete.",
     "tab_login": "Sign in",
     "tab_signup": "New account",
     "login_hint": "3 to 40 characters: lowercase letters, digits, dots, hyphens and underscores.",
@@ -61,10 +68,10 @@
     "hero_lead": "VocabBot runs a daily vocabulary routine in one, two or three languages at once. Spaced repetition helps you retain every word, and you can study in Claude, ChatGPT, the terminal or your phone's browser. The A1 to B2 courses are designed for Polish speakers.",
     "hero_primary": "Start learning",
     "hero_secondary": "Connect your AI assistant",
-    "mock_caption": "A sample session in a chat app, in Polish. The assistant leads the conversation, and VocabBot's engine grades the answers.",
+    "mock_caption": "A sample session in a chat app, in Polish. VocabBot's engine grades the typed answer and schedules the next review.",
     "features_eyebrow": "How it works",
     "features_title": "One method in every app",
-    "features_lead": "The same engine grades your answers and schedules your reviews in every app. Every answer goes into one learning plan, whichever device you use.",
+    "features_lead": "The same engine schedules your reviews and applies the same grading rules in every app. Every answer goes into one learning plan, whichever device you use.",
     "features": [
       {
         "icon": "repeat",
@@ -83,13 +90,13 @@
       },
       {
         "icon": "shield",
-        "title": "The engine grades every answer",
-        "text": "Grades, review dates and statistics come from VocabBot's engine. The assistant leads the conversation but cannot change a grade."
+        "title": "Grades follow fixed rules",
+        "text": "VocabBot's engine grades typed answers. After you reveal an answer, you choose the grade yourself. The assistant passes answers and grades to the engine, which schedules the reviews."
       }
     ],
     "connect_eyebrow": "Setup",
     "connect_title": "Connect VocabBot to the assistant you already use",
-    "connect_lead": "Add the server address in any app that supports MCP servers and sign in with the same account on every device.",
+    "connect_lead": "Add the server address in one of the apps below and sign in with the same account on every device.",
     "connect_address": "MCP server address",
     "copy": "Copy",
     "copied": "Copied",
@@ -135,7 +142,7 @@
       "withdrawn": "Your consent has been withdrawn. The log will be removed from the research collection within 30 days.",
       "privacy_heading": "Memory research with your consent",
       "privacy": "When you create an account, or later on the account page, you can agree to the use of your review log in research on the Nucifraga memory models. The research is done by {who}. The log is used to check the predictions of these models and to train them. It holds the cards, the grades, the times of answers and the gaps between them, and the settings of the plan, including learning from before the consent. It does not hold your username, typed answers, the text of your own words or notes, and all dates are shifted. The logs are not published or passed on to other people. Research results and trained models may be published. You can withdraw the consent at any time on the account page. After you withdraw it or delete the account, the log will be removed from the research collection within 30 days, and results and models made before then will stay unchanged.",
-      "privacy_use": "Your data is used for your learning and, if you agree to it, the review log is also used for the research described above. The server does not sell your data or share it for any other purpose. On the account page you can download all your data as an archive and delete the account together with the data."
+      "privacy_use": "Your data is used for your learning and, if you agree to it, the review log is also used for the research described above. A report of a mistake in an entry that you send to the author of the courses is used to correct the course: the administrator of the server then sees the entry, the date and your description, without the username of your account. The server does not sell your data or share it for any other purpose. On the account page you can download all your data as an archive and delete the account together with the data."
     },
     "web": {
       "sign_in_title": "Sign in to VocabBot",
@@ -173,6 +180,13 @@
       "delete_title": "Delete account",
       "delete_lead": "Deleting the account permanently removes the plan, the log, notes, your own words and all connections. This cannot be undone.",
       "delete_password": "Current password",
+      "password_title": "Password",
+      "password_lead": "Changing the password ends all other sessions and connections: you will need to connect your chat apps and programs again.",
+      "password_new": "New password",
+      "password_new_again": "Confirm new password",
+      "password_save": "Change password",
+      "password_saved": "The password has been changed. Connect the chat apps and programs you use again.",
+      "session_ended": "Your session has expired. Sign in again to return to your learning. All saved answers are in your account.",
       "delete_button": "Delete account and data",
       "deleted": "The account and all its data have been deleted.",
       "recover_title": "Reset your password",
@@ -238,7 +252,7 @@
     ],
     "day_eyebrow": "Daily session",
     "day_title": "Three stages of every study day",
-    "day_lead": "A session takes a few minutes a day and always follows the same order. You can move between the stages at any time.",
+    "day_lead": "With 10 new words a day, a session takes about 7 minutes in the first week and about 15 minutes after two months. The stages follow a fixed order. You can move between the stages at any time.",
     "day_steps": [
       {
         "name": "reviews",
@@ -268,7 +282,7 @@
     "faq": [
       {
         "q": "What is VocabBot?",
-        "a": "VocabBot is a vocabulary trainer based on spaced repetition. It runs a daily session in a chat app such as Claude or ChatGPT, in a terminal or in a browser. Its engine grades every answer and schedules the next review."
+        "a": "VocabBot is a vocabulary trainer based on spaced repetition. It runs a daily session in a chat app such as Claude or ChatGPT, in a terminal or in a browser. Its engine grades typed answers and schedules the next review of every word."
       },
       {
         "q": "Which languages can I learn?",
@@ -288,7 +302,7 @@
       },
       {
         "q": "Can the AI assistant change a grade?",
-        "a": "No. VocabBot's engine grades answers according to the rules of each language. The assistant leads the conversation and explains meanings, but grades, review dates and statistics come only from the engine."
+        "a": "The assistant does not set grades. VocabBot's engine grades typed answers according to the rules of each language, and after you reveal an answer you choose the grade yourself. The assistant can pass on a change of a grade when you ask for it. The log then keeps both grades. The engine calculates review dates and statistics."
       },
       {
         "q": "How do I create an account?",

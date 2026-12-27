@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from vocabbot import assets, families, session, store, term
-from vocabbot.courses import Catalog, presentation, question
+from vocabbot.courses import Catalog, presentation, question, question_details
 from vocabbot.errors import VocabError
 from vocabbot.queue import STAGES, Item, compute, staged
 
@@ -228,6 +228,7 @@ class Drill:
         screen: Screen,
         clock: Callable[[], datetime],
         ahead: int,
+        lang: str | None = None,
     ) -> None:
         self.learner = learner
         self.catalog = catalog
@@ -236,6 +237,7 @@ class Drill:
         self.style = screen.style
         self.clock = clock
         self.ahead = ahead
+        self.lang = session.chosen_language(self.compute(), lang)  # one language, or all (None)
         self.stage: str | None = None  # the stage the learner chose; None is the engine's order
         self.counts: Counter[str] = Counter()
         self.failed: set[str] = set()
@@ -252,14 +254,15 @@ class Drill:
 
     def run(self) -> dict[str, Any]:
         dp = self.compute()
-        summary = session.summary(self.learner, self.catalog, dp)
+        summary = session.summary(self.learner, self.catalog, dp, self.lang)
         self.header(summary)
         finished = False
         try:
             while True:
                 dp = self.compute()
                 pending = staged(
-                    [item for item in dp.sequence if item.card not in self.failed], self.stage
+                    [item for item in dp.cards(self.lang) if item.card not in self.failed],
+                    self.stage,
                 )
                 self.total = self.done + len(pending)
                 if not pending:
@@ -292,13 +295,17 @@ class Drill:
             self.screen.write(
                 style(assets.text("drill.summary", minutes=summary["minutes"], **left), "dim")
             )
+        for note in summary["notes"]:
+            for line in term.wrap(note["text"], style.width() - 2, ""):
+                self.screen.write(style(line, "dim"))
         self.screen.write(style(assets.text("drill.help"), "dim"))
 
     # ------------------------------------------------------------ stages and more cards
 
     def switch(self, stage: str) -> None:
         """Move to a stage that has cards; the card on screen waits in its own stage."""
-        waiting = {item.phase for item in self.compute().sequence if item.card not in self.failed}
+        cards = self.compute().cards(self.lang)
+        waiting = {item.phase for item in cards if item.card not in self.failed}
         if not waiting & set(STAGES[stage]):
             self.screen.show(f"  {assets.text(f'drill.stage_empty_{stage}')}", "yellow")
             return
@@ -309,7 +316,7 @@ class Drill:
 
     def add_more(self, new: int = 0, reviews: int = 0) -> bool:
         """More new words or the next round of reviews for today; False when none joined."""
-        result = session.add_extra(self.learner, self.catalog, self.day, new, reviews)
+        result = session.add_extra(self.learner, self.catalog, self.day, new, reviews, self.lang)
         added = result["added"]["reviews" if reviews else "new"]
         key = "drill.added_reviews" if reviews else "drill.added_new"
         if not added:
@@ -321,7 +328,7 @@ class Drill:
 
     def offer_more(self, dp: Any) -> bool:
         """At the end of the day's list: more new words, the next round of reviews, or the end."""
-        available = session.more(dp, self.catalog)
+        available = session.more(dp, self.catalog, self.lang)
         reviews = available["reviews_due"] + available["reviews_ahead"]
         options = []
         if available["new"]:
@@ -437,7 +444,7 @@ class Drill:
             return
         self.counts["known"] += 1
         self.done += 1
-        self.last = None
+        self.last = self.remember(item.card, "known", word["word"], str(result["kind"]))
         summary = f"{word['word']} = {word['meaning']}"
         self.screen.fold(
             self.line_for(item, "known", summary, assets.text("drill.known_saved")), plain_too=True
@@ -457,9 +464,7 @@ class Drill:
         if item.direction != "p":
             self.recognition(item, q)
             return
-        extras = [assets.text(f"pos.{q['pos']}")] if q.get("pos") else []
-        if q.get("with_article"):
-            extras.append(assets.text("drill.with_article"))
+        extras = question_details(q)
         line = f"  {style(str(q['meaning']), 'bold')}"
         if extras:
             line += style(style.sep + ", ".join(extras), "dim")
@@ -467,61 +472,40 @@ class Drill:
         if q.get("hint"):
             self.screen.show(f"  {q['hint']}", "dim")
         self.sentence_lines(q.get("sentence"), self.translation(q.get("sentence_pl")))
+        self.remark(item)
         start = time.monotonic()
         while True:
-            given = self.screen.ask(style(style.glyph("prompt"), "cyan", "bold") + " ")
-            typed = given.strip()
-            if typed.lower().startswith(NOTE_COMMAND) and (
-                len(typed) == len(NOTE_COMMAND) or typed[len(NOTE_COMMAND)].isspace()
-            ):
-                self.note(typed[len(NOTE_COMMAND) :].strip())
-                continue
-            command = COMMANDS.get(typed.lower())
-            if command is None:
-                break
-            if command == "quit":
-                raise Quit
-            if command == "help":
-                self.help()
-            elif command == "translation":
-                if q.get("sentence_pl"):
-                    self.screen.show(f"  {q['sentence_pl']}", "dim")
-            elif command == "skip":
-                self.skip(item, q)
+            given = self.typed_answer(item, q)
+            if given is None:
                 return
-            elif command == "undo":
-                self.undo()
-            elif command in STAGES:
-                self.switch(command)
-            elif command == "more":
-                if self.add_more(new=MORE_NEW):
-                    self.screen.fold(None)
-                    raise Switch
-            elif command == "known":
-                if item.phase == "new":
-                    self.save_known(item, presentation(item.entry))
-                    return
-                self.screen.show(f"  {assets.text('drill.known_only_new')}", "yellow")
-        if not given.strip() and self.view()["answer_mode"] == "self":
-            self.self_check(item)
-            return
-        ms = int((time.monotonic() - start) * 1000)
-        dp = self.compute()
-        ahead = item.phase == "ahead"
-        try:
-            entry, kind, state = session.classify(
-                dp, self.catalog, self.learner, item.card, ahead=ahead
-            )
-        except VocabError as exc:
-            self.screen.show(f"  {exc}", "red")
-            self.failed.add(item.card)
-            return
-        verdict = session.evaluate(dp, self.catalog, entry, given)
+            if not given.strip() and self.view()["answer_mode"] == "self":
+                self.self_check(item, start)
+                return
+            ms = int((time.monotonic() - start) * 1000)
+            dp = self.compute()
+            ahead = item.phase == "ahead"
+            try:
+                entry, kind, state = session.classify(
+                    dp, self.catalog, self.learner, item.card, ahead=ahead
+                )
+            except VocabError as exc:
+                self.screen.show(f"  {exc}", "red")
+                self.failed.add(item.card)
+                return
+            verdict = session.evaluate(dp, self.catalog, entry, given)
+            if not session.is_synonym(verdict):
+                break
+            # another right word for the same meaning: nothing is saved, the card asks again
+            again = session.ask_again(self.catalog, item.card, entry, given, verdict)
+            self.screen.show(f"  {again['message']}", "yellow")
         word = self.word_of(entry)
         if verdict.grade == "know":
             grade = session.logged_grade(dp, kind, "know", entry, self.catalog)
             result = self.save(dp, item, entry, kind, state, grade, verdict, given, ms, ahead)
             summary = f"{q['meaning']} {style.glyph('arrow')} {word['word']}"
+            if verdict.errors:
+                remarks = ", ".join(assets.text(f"error_classes.{e}") for e in verdict.errors)
+                summary += f"  ({remarks})"
             back = when_back(result)
             if grade == "known":
                 back = f"{assets.text('drill.known_saved')}{style.sep}{back}"
@@ -544,10 +528,59 @@ class Drill:
             self.to_work_on.append(f"{word['word']} ({errors})")
         self.screen.fold(self.line_for(item, grade, summary, when_back(result)))
         self.family_lines(result, word)
+        self.hard_line(result)
         if key in ("q", "esc"):
             raise Quit
 
-    def self_check(self, item: Item) -> None:
+    def typed_answer(self, item: Item, q: dict[str, Any]) -> str | None:
+        """What the learner typed for the card, after the commands it held; None when a
+        command took the card out of the queue or saved it."""
+        style = self.style
+        while True:
+            given = self.screen.ask(style(style.glyph("prompt"), "cyan", "bold") + " ")
+            typed = given.strip()
+            if typed.lower().startswith(NOTE_COMMAND) and (
+                len(typed) == len(NOTE_COMMAND) or typed[len(NOTE_COMMAND)].isspace()
+            ):
+                self.note(typed[len(NOTE_COMMAND) :].strip())
+                continue
+            command = COMMANDS.get(typed.lower())
+            if command is None:
+                if typed.startswith("/") and len(typed) > 1:
+                    # no word of a course starts with a slash: a slip in a command is no answer
+                    text = assets.text("drill.unknown_command", command=typed)
+                    self.screen.show(f"  {text}", "yellow")
+                    continue
+                return given
+            if command == "quit":
+                raise Quit
+            if command == "help":
+                self.help()
+            elif command == "translation":
+                if q.get("sentence_pl"):
+                    self.screen.show(f"  {q['sentence_pl']}", "dim")
+            elif command == "skip":
+                self.skip(item, q)
+                return None
+            elif command == "undo":
+                self.undo()
+            elif command in STAGES:
+                self.switch(command)
+            elif command == "more":
+                if self.add_more(new=MORE_NEW):
+                    self.screen.fold(None)
+                    raise Switch
+            elif command == "known":
+                if item.phase == "new":
+                    self.save_known(item, presentation(item.entry))
+                    return None
+                self.screen.show(f"  {assets.text('drill.known_only_new')}", "yellow")
+
+    def remember(self, card: str, grade: str, word: str, kind: str) -> dict[str, Any]:
+        """The last saved answer, for /cofnij and /notatka."""
+        return {"card": card, "grade": grade, "word": word, "kind": kind}
+
+    def self_check(self, item: Item, start: float) -> None:
         """answer_mode self: the answer shown at an empty Enter and the learner's own grade."""
         style = self.style
         try:
@@ -564,9 +597,14 @@ class Drill:
         if details:
             self.screen.show(f"    {details}", "dim")
         self.note_line(word, "    ")
+        # the time up to the answer on screen, which is the time of the recall
+        ms = int((time.monotonic() - start) * 1000)
         drill = shown.get("phase") == "drill"
         allowed = ("1", "3") if drill else ("1", "2", "3")
-        prompt = assets.text("drill.self_keys_drill" if drill else "drill.self_keys")
+        if "known" in shown.get("grades", ()):
+            prompt = assets.text("drill.self_keys_new")
+        else:
+            prompt = assets.text("drill.self_keys_drill" if drill else "drill.self_keys")
         key = ""
         while key not in allowed:
             key = self.screen.key(style(prompt, "dim") + " ")
@@ -582,7 +620,9 @@ class Drill:
                 KEY_GRADES[key],
                 ahead=item.phase == "ahead",
                 source="cli",
+                ms=ms,
                 with_progress=False,
+                seen=True,
             )
         except VocabError as exc:
             self.screen.show(f"  {exc}", "red")
@@ -591,13 +631,24 @@ class Drill:
         grade = str(result["grade"])
         self.counts[grade] += 1
         self.done += 1
-        self.last = {"card": item.card, "grade": grade, "word": word["word"]}
+        self.last = self.remember(item.card, grade, word["word"], str(result["kind"]))
         summary = f"{word['meaning']} {style.glyph('arrow')} {word['word']}"
         back = when_back(result)
         if grade == "known":
             back = f"{assets.text('drill.known_saved')}{style.sep}{back}".rstrip(style.sep)
         self.screen.fold(self.line_for(item, grade, summary, back))
         self.family_lines(result, word)
+        self.hard_line(result)
+
+    def remark(self, item: Item) -> None:
+        """A pause before the only card left, which was asked a moment ago."""
+        if session.just_asked(self.compute(), item):
+            self.screen.show(f"  {assets.text('drill.just_asked')}", "dim")
+
+    def hard_line(self, result: dict[str, Any]) -> None:
+        """A word forgotten many times: a note with an association is the way to keep it."""
+        if result.get("hard"):
+            self.screen.show(f"  {result['hard']['text']} (/notatka)", "dim")
 
     def family_lines(self, result: dict[str, Any], word: dict[str, Any]) -> None:
         """The family of the answered word in the other languages of the set (plan
@@ -693,7 +744,7 @@ class Drill:
         )
         self.counts[grade] += 1
         self.done += 1
-        self.last = {"card": item.card, "grade": grade, "word": result["word"]["word"]}
+        self.last = self.remember(item.card, grade, result["word"]["word"], kind)
         return result
 
     def show_verdict(self, verdict: Any, word: dict[str, Any], given: str) -> None:
@@ -736,9 +787,12 @@ class Drill:
         style = self.style
         self.screen.show(f"  {style(str(q['word']), 'bold')}")
         self.sentence_lines(q.get("sentence"), None)
+        self.remark(item)
+        start = time.monotonic()
         key = self.screen.key(style(assets.text("drill.show_meaning"), "dim") + " ")
         if key in ("q", "esc"):
             raise Quit
+        ms = int((time.monotonic() - start) * 1000)
         word = self.word_of(item.entry)
         self.screen.show(f"  {style.glyph('result')} {style(word['meaning'], 'bold')}")
         details = word_details(word)
@@ -761,7 +815,9 @@ class Drill:
                 grade,
                 ahead=item.phase == "ahead",
                 source="cli",
+                ms=ms,
                 with_progress=False,
+                seen=True,
             )
         except VocabError as exc:
             self.screen.show(f"  {exc}", "red")
@@ -770,7 +826,7 @@ class Drill:
         grade = str(result["grade"])  # the drill has two grades, a new word may be "known"
         self.counts[grade] += 1
         self.done += 1
-        self.last = {"card": item.card, "grade": grade, "word": word["word"]}
+        self.last = self.remember(item.card, grade, word["word"], str(result["kind"]))
         summary = f"{word['word']} {style.glyph('arrow')} {word['meaning']}"
         self.screen.fold(self.line_for(item, grade, summary, when_back(result)))
 
@@ -793,43 +849,64 @@ class Drill:
             self.screen.show(f"  {assets.text(f'drill.{key}', count=MORE_NEW)}", "dim")
 
     def undo(self) -> None:
-        """/cofnij: another grade for the last answer, on the learner's request."""
-        style = self.style
+        """/cofnij: another grade for the last answer, on the learner's request.
+
+        After a drill answer "p" goes to the day's first grade of the card, the one
+        that set its date.
+        """
         if self.last is None:
             self.screen.show(f"  {assets.text('drill.nothing_to_undo')}", "yellow")
             return
-        was = assets.text(f"grades.{self.last['grade']}")
-        prompt = assets.text("drill.undo_keys", word=self.last["word"], grade=was)
-        key = self.screen.key(style(prompt, "dim") + " ")
+        word, was = self.last["word"], self.last["grade"]
+        first = None
+        if self.last["kind"] == "drill":
+            answered = self.compute().today.rows.get(self.last["card"])
+            first = answered[0].grade if answered else None
+        if first is None:
+            key = self.undo_key("drill.undo_keys", word, was)
+        else:
+            name = assets.text(f"grades.{first}")
+            key = self.undo_key("drill.undo_keys_drill", word, was, first=name)
+            if key == "p":
+                self.change_grade(self.undo_key("drill.undo_keys", word, first), first, True)
+                return
+        self.change_grade(key, was, False)
+
+    def undo_key(self, text: str, word: str, grade: str, **params: str) -> str:
+        prompt = assets.text(text, word=word, grade=assets.text(f"grades.{grade}"), **params)
+        return self.screen.key(self.style(prompt, "dim") + " ")
+
+    def change_grade(self, key: str, was: str, first: bool) -> None:
+        """Save the grade of a key for the last answer, or for the day's first one."""
         grade = KEY_GRADES.get(key)
-        if grade is None or grade == self.last["grade"]:
+        if self.last is None or grade is None or grade == was:
             return
         try:
-            session.regrade(
+            result = session.regrade(
                 self.learner,
                 self.catalog,
                 self.day,
                 self.clock(),
                 self.last["card"],
                 grade,
+                first=first,
                 source="cli",
             )
         except VocabError as exc:
             self.screen.show(f"  {exc}", "red")
             return
-        self.counts[self.last["grade"]] -= 1
+        self.counts[was] -= 1
         self.counts[grade] += 1
         if grade == "know":
             prefix = f"{self.last['word']} ("
             self.to_work_on = [w for w in self.to_work_on if not w.startswith(prefix)]
-        self.screen.show(
-            "  "
-            + assets.text(
-                "drill.undone", word=self.last["word"], grade=assets.text(f"grades.{grade}")
-            ),
-            "green",
+        text = assets.text(
+            "drill.undone", word=self.last["word"], grade=assets.text(f"grades.{grade}")
         )
-        self.last["grade"] = grade
+        back = when_back(result)
+        self.screen.show(f"  {text}{self.style.sep + back if back else ''}", "green")
+        if not first:
+            self.last["grade"] = grade
 
     # ------------------------------------------------------------ lines and the end
 
@@ -861,14 +938,16 @@ class Drill:
             text = assets.text("drill.work_on", words=", ".join(self.to_work_on[:6]))
             for wrapped in term.wrap(text, style.width() - 2, "  "):
                 self.screen.write(wrapped)
-        tomorrow = session.summary(
-            self.learner, self.catalog, compute(self.learner, self.catalog, self.day + timedelta(1))
-        )
-        left = tomorrow["left"]
-        if any(left.values()):
-            self.screen.write(
-                "  " + assets.text("drill.tomorrow", minutes=tomorrow["minutes"], **left)
-            )
+        after = self.compute()
+        elsewhere = len(after.sequence) - len(after.cards(self.lang))
+        if elsewhere:
+            self.screen.write("  " + assets.text("drill.elsewhere", count=elsewhere))
+        following = session.tomorrow(after)
+        if following.get("off"):
+            self.screen.write("  " + assets.text("cli.tomorrow_off"))
+        elif following["reviews"] or following["new"]:
+            numbers = {key: following[key] for key in ("reviews", "new", "minutes")}
+            self.screen.write("  " + assets.text("cli.tomorrow", **numbers))
         activity = self.activity()
         if any(activity):
             streak = self.streak()
@@ -888,12 +967,7 @@ class Drill:
 
     def streak(self) -> int:
         days = {row.day for row in compute(self.learner, self.catalog, self.day).book.rows}
-        cursor = self.day if self.day in days else self.day - timedelta(days=1)
-        count = 0
-        while cursor in days:
-            count += 1
-            cursor -= timedelta(days=1)
-        return count
+        return session.streak(days, self.day, self.learner.plan()["days_off"])
 
 
 def run(
@@ -905,6 +979,7 @@ def run(
     plain: bool = False,
     screen: Screen | None = None,
     clock: Callable[[], datetime] = session.now_utc,
+    lang: str | None = None,
 ) -> dict[str, Any]:
-    drill = Drill(learner, catalog, day, screen or make_screen(plain), clock, ahead)
+    drill = Drill(learner, catalog, day, screen or make_screen(plain), clock, ahead, lang)
     return drill.run()

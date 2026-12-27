@@ -5,6 +5,9 @@ the token endpoint); this module keeps the records and signs the learner in.
 A chat application registers itself, sends the learner to `/authorize`, and
 the learner signs in or opens an account on `/login`. The application then
 gets an access token for an hour and a refresh token that changes at every use.
+
+Anyone may register an application here, so its name proves nothing: the sign-in page
+shows the address the learner is sent back to, which the server does check.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import uuid
 from urllib.parse import quote, urlencode, urlsplit
 
 import anyio.to_thread
+from mcp.server.auth.handlers.authorize import AuthorizationHandler
 from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
@@ -26,7 +30,8 @@ from mcp.server.auth.provider import (
     TokenError,
     construct_redirect_uri,
 )
-from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from mcp.shared.auth import InvalidRedirectUriError, OAuthClientInformationFull, OAuthToken
+from pydantic import AnyUrl
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
@@ -40,7 +45,7 @@ from vocabbot.server.accounts import (
     SignupError,
     TokenRow,
 )
-from vocabbot.server.config import SCOPE, Settings
+from vocabbot.server.config import LOOPBACK, SCOPE, Settings
 
 ACCESS_TTL = 3600
 REFRESH_TTL = 90 * 86400
@@ -61,6 +66,40 @@ def same_resource(given: str, ours: str) -> bool:
         return False
 
 
+def loopback(uri: str) -> bool:
+    """The address of a program on the learner's own computer."""
+    return (urlsplit(uri).hostname or "").lower() in LOOPBACK
+
+
+def same_program(known: str, given: str) -> bool:
+    """The same loopback address but for its port, which a program picks at every start
+    (RFC 8252, section 7.3)."""
+    one, two = urlsplit(known), urlsplit(given)
+    return (
+        one.scheme == two.scheme == "http"
+        and loopback(known)
+        and one.hostname == two.hostname
+        and (one.path, one.query) == (two.path, two.query)
+        and two.username is two.password is None
+        and not two.fragment
+    )
+
+
+class Client(OAuthClientInformationFull):
+    """A registered application; a program on a computer may come back on another port."""
+
+    def validate_redirect_uri(self, redirect_uri: AnyUrl | None) -> AnyUrl:
+        try:
+            return super().validate_redirect_uri(redirect_uri)
+        except InvalidRedirectUriError:
+            known = [str(uri) for uri in self.redirect_uris or []]
+            if redirect_uri is None or not any(
+                same_program(uri, str(redirect_uri)) for uri in known
+            ):
+                raise
+            return redirect_uri
+
+
 class Provider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, AccessToken]):
     """The records behind the SDK's OAuth endpoints."""
 
@@ -70,17 +109,20 @@ class Provider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken,
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         info = self.registry.client(client_id)
-        return OAuthClientInformationFull.model_validate_json(info) if info else None
+        return Client.model_validate_json(info) if info else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
-        uris = [str(uri) for uri in client_info.redirect_uris or []]
+        uris = list(client_info.redirect_uris or [])
         if not uris:
             raise RegistrationError("invalid_redirect_uri", "a client needs a redirect URI")
-        for uri in uris:
-            if not self.settings.redirect_allowed(uri):
-                raise RegistrationError(
-                    "invalid_redirect_uri", f"this server does not send sign-ins to {uri}"
-                )
+        # an editor registers a web address beside the one on the computer: the server keeps
+        # the addresses it sends sign-ins to and answers with those (RFC 7591, section 3.2.1)
+        allowed = [uri for uri in uris if self.settings.redirect_allowed(str(uri))]
+        if not allowed:
+            raise RegistrationError(
+                "invalid_redirect_uri", f"this server does not send sign-ins to {uris[0]}"
+            )
+        client_info.redirect_uris = allowed
         if not client_info.client_id:
             raise RegistrationError("invalid_client_metadata", "the client has no id")
         self.registry.save_client(client_info.client_id, client_info.model_dump_json())
@@ -141,11 +183,14 @@ class Provider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken,
         refresh_token: RefreshToken,
         scopes: list[str],
     ) -> OAuthToken:
-        row = self.registry.take_token(refresh_token.token, "refresh")
-        if row is None:
+        row = self.registry.token(refresh_token.token, "refresh")
+        used = self.registry.rotate(refresh_token.token) if row is not None else "unknown"
+        if row is None or used == "unknown":
+            raise TokenError("invalid_grant", "the refresh token is not valid")
+        if used == "reused":
+            # two holders of one token: the connection ends and the learner signs in again
+            self.registry.drop_grant(row.grant)
             raise TokenError("invalid_grant", "the refresh token was used already")
-        # the access token of the old pair ends with it; the connection keeps its first date
-        self.registry.drop_grant_tokens(row.grant)
         if self.registry.account(row.account) is None:
             raise TokenError("invalid_grant", "the account no longer exists")
         return self._issue(str(client.client_id), row.account, scopes or row.scopes, row.grant)
@@ -256,12 +301,34 @@ class Devices:
         return JSONResponse(token.model_dump(mode="json", exclude_none=True), headers=NO_STORE)
 
 
+async def authorize(request: Request, provider: Provider, settings: Settings) -> Response:
+    """`/authorize` of the SDK with two corrections.
+
+    A refusal sent back to the application names the server too (`iss`, RFC 9207), as the
+    metadata promises, and a person in a browser reads a page instead of a line of JSON when
+    the application is not registered any more.
+    """
+    response = await AuthorizationHandler(provider).handle(request)
+    target = response.headers.get("location")
+    if target is None:
+        if response.status_code >= 400 and "text/html" in request.headers.get("accept", ""):
+            loc = pages.locale(request, secure=settings.secure, site=settings.url)
+            return pages.respond(loc, pages.unknown_app(loc), response.status_code)
+        return response
+    if not target.startswith(f"{settings.url}/login?"):
+        response.headers["location"] = construct_redirect_uri(target, iss=settings.url)
+    return response
+
+
 class Throttle:
-    """Failed sign-ins per address and per login within a quarter of an hour."""
+    """Failed sign-ins within a quarter of an hour: from one address, from one address to one
+    login, and to one login from everywhere, which is much higher, so a stranger's guesses do
+    not keep the owner out."""
 
     WINDOW = 900.0
     PER_LOGIN = 10
     PER_ADDRESS = 30
+    EVERYWHERE = 200
 
     def __init__(self) -> None:
         self._failures: dict[str, list[float]] = {}
@@ -276,15 +343,25 @@ class Throttle:
 
     def blocked(self, address: str, login: str, now: float | None = None) -> bool:
         now = time.time() if now is None else now
-        return (
-            len(self._recent(f"address:{address}", now)) >= self.PER_ADDRESS
-            or len(self._recent(f"login:{login.strip().lower()}", now)) >= self.PER_LOGIN
-        )
+        limits = (self.PER_ADDRESS, self.PER_LOGIN, self.EVERYWHERE)
+        keys = self._keys(address, login)
+        return any(len(self._recent(key, now)) >= limits[at] for at, key in enumerate(keys))
 
     def fail(self, address: str, login: str, now: float | None = None) -> None:
         now = time.time() if now is None else now
-        for key in (f"address:{address}", f"login:{login.strip().lower()}"):
+        for key in self._keys(address, login):
             self._failures.setdefault(key, []).append(now)
+
+    @staticmethod
+    def _keys(address: str, login: str) -> tuple[str, str, str]:
+        name = login.strip().lower()
+        return f"address:{address}", f"pair:{address}|{name}", f"login:{name}"
+
+    def sweep(self, now: float | None = None) -> None:
+        """Forget the failures older than the window."""
+        now = time.time() if now is None else now
+        for key in list(self._failures):
+            self._recent(key, now)
 
 
 class SignIn:
@@ -297,39 +374,31 @@ class SignIn:
         self.settings = settings
         self.throttle = throttle or Throttle()
 
-    def _client(self, client_id: str) -> tuple[str, str]:
-        """The application's name and the host the learner returns to."""
-        info = self.registry.client(client_id)
-        if info is None:
-            return client_id, ""
-        client = OAuthClientInformationFull.model_validate_json(info)
-        uris = [str(uri) for uri in client.redirect_uris or []]
-        host = (urlsplit(uris[0]).hostname or "") if uris else ""
-        return client.client_name or host or client_id, host
-
     def _form(
         self,
         loc: pages.Locale,
         request_id: str,
-        client_id: str,
+        found: tuple[str, str],
         error: str | None = None,
-        login: str = "",
-        tab: str = "login",
-        agreed: bool = False,
+        typed: pages.Typed | None = None,
     ) -> HTMLResponse:
-        app, host = self._client(client_id)
-        loc = loc.at(f"/login?request={quote(request_id)}")
+        """The page of one sign-in; `found` is its application and the request it sent."""
+        client_id, params = found
+        # the address of this request, not the first one the application registered
+        back = str(AuthorizationParams.model_validate_json(params).redirect_uri)
+        host = urlsplit(back).hostname or ""
+        info = self.registry.client(client_id)
+        name = Client.model_validate_json(info).client_name if info else None
         page = pages.sign_in(
-            loc,
+            loc.at(f"/login?request={quote(request_id)}"),
             request_id,
-            app,
+            name or host or client_id,
             host,
             self.settings.open_signup,
             error,
-            login,
-            tab,
+            typed or pages.Typed(),
+            local=loopback(back),
             research=self.settings.research,
-            agreed=agreed,
         )
         status = 429 if error == "throttled" else 400 if error else 200
         return pages.respond(loc, page, status)
@@ -341,44 +410,40 @@ class SignIn:
             found = self.registry.request(request_id) if request_id else None
             if found is None:
                 return pages.respond(loc, pages.expired(loc), 400)
-            return self._form(loc, request_id, found[0])
+            return self._form(loc, request_id, found)
         form = await request.form()
         request_id = str(form.get("request") or "")
         found = self.registry.request(request_id) if request_id else None
         if found is None:
             return pages.respond(loc, pages.expired(loc), 400)
         client_id, params_json = found
-        login = str(form.get("login") or "")[:100]
+        typed = pages.typed(form)
+        login = typed.login
         password = str(form.get("password") or "")
         address = request.client.host if request.client else "unknown"
-        tab = "signup" if form.get("action") == "signup" else "login"
-        agreed = bool(self.settings.research) and form.get("research") == "yes"
         if self.throttle.blocked(address, login):
-            return self._form(loc, request_id, client_id, "throttled", login, tab, agreed)
+            return self._form(loc, request_id, found, "throttled", typed)
         account: Account | None
         zone = browser_zone(form.get("tz"))
-        if tab == "signup":
+        if typed.tab == "signup":
             if password != str(form.get("password2") or ""):
-                return self._form(
-                    loc, request_id, client_id, "password_mismatch", login, tab, agreed
-                )
-            invite = str(form.get("invite") or "")
+                return self._form(loc, request_id, found, "password_mismatch", typed)
             try:
                 account = await anyio.to_thread.run_sync(
-                    self.registry.signup, login, password, invite, self.settings.open_signup
+                    self.registry.signup, login, password, typed.invite, self.settings.open_signup
                 )
             except SignupError as exc:
                 if exc.code == "bad_invite":
                     self.throttle.fail(address, login)
-                return self._form(loc, request_id, client_id, exc.code, login, tab, agreed)
+                return self._form(loc, request_id, found, exc.code, typed)
             self.registry.set_timezone(account.id, zone)
-            if agreed:
+            if self.settings.research and typed.agreed:
                 self.registry.set_research(account.id, True)
         else:
             account = await anyio.to_thread.run_sync(self.registry.verify, login, password)
             if account is None:
                 self.throttle.fail(address, login)
-                return self._form(loc, request_id, client_id, "wrong_credentials", login)
+                return self._form(loc, request_id, found, "wrong_credentials", typed)
             self.registry.set_timezone(account.id, zone, only_empty=True)
         if not self.registry.drop_request(request_id):
             return pages.respond(loc, pages.expired(loc), 400)
@@ -395,6 +460,7 @@ class SignIn:
             subject=account.id,
         )
         self.registry.save_code(code.code, code.model_dump_json(), code.expires_at)
+        self.registry.use_client(client_id)
         target = construct_redirect_uri(
             str(params.redirect_uri), code=code.code, state=params.state, iss=self.settings.url
         )

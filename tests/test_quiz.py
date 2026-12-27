@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from math import comb
+
 import pytest
 from conftest import correct, entry_of
 
@@ -38,6 +40,7 @@ def test_check_grades_levels_and_suggests_where_to_start(catalog: Catalog) -> No
         "almost": 0,
         "share": 1.0,
         "known": True,
+        "decided": False,
     }
     assert result["levels"]["a2"]["known"] is False
     assert result["suggested_levels"] == "a2-b2"
@@ -49,6 +52,66 @@ def test_check_grades_levels_and_suggests_where_to_start(catalog: Catalog) -> No
     assert quiz.check(catalog, almost)["levels"]["a1"]["share"] in (0.5, 1.0)
     assert quiz.suggest({}) is None
     assert quiz.suggest({"b2": {"known": True}}) == "b2"
+
+
+def test_a_test_that_goes_on_asks_between_its_first_words(catalog: Catalog) -> None:
+    course = [{"id": f"x{n}", "example": {}} for n in range(1000)]
+    order = [int(entry["id"][1:]) for entry in quiz.spread(course)]
+    assert len(set(order)) == len(order) == quiz.MOST + quiz.MAX_PER_LEVEL
+    for steps in (1, 2, 3):
+        asked = sorted(order[: steps * quiz.STEP])
+        gaps = [b - a for a, b in zip([0, *asked], [*asked, 1000], strict=True)]
+        assert max(gaps) <= 2.2 * 1000 / len(asked)
+    # a short course has every word once, and the steps do not repeat a word
+    short = catalog.course("de", ["a1"])
+    assert sorted(e["id"] for e in quiz.spread(short)) == sorted(e["id"] for e in short)
+    first = quiz.questions(catalog, "de", ["a1"])["items"]
+    second = quiz.questions(catalog, "de", ["a1"], skip=quiz.STEP)["items"]
+    assert len(first) == len(second) == quiz.STEP
+    assert not {i["card"] for i in first} & {i["card"] for i in second}
+
+
+def test_the_mark_lets_few_learners_skip_a_level_they_do_not_know() -> None:
+    def passes(knowing: float) -> tuple[float, float]:
+        """The probability that a learner who knows this share passes, and the questions asked."""
+        right, passed, questions, asked = {0: 1.0}, 0.0, 0.0, 0
+        while right:
+            asked += quiz.STEP
+            after: dict[int, float] = {}
+            for known, chance in right.items():
+                for k in range(quiz.STEP + 1):
+                    p = comb(quiz.STEP, k) * knowing**k * (1 - knowing) ** (quiz.STEP - k)
+                    after[known + k] = after.get(known + k, 0.0) + chance * p
+            right = {}
+            for known, chance in after.items():
+                result = quiz.decide(known, asked, quiz.MOST)
+                if result["decided"]:
+                    passed += chance * result["known"]
+                    questions += chance * asked
+                else:
+                    right[known] = chance
+        return passed, questions
+
+    assert passes(0.7)[0] < 0.14 and passes(0.5)[0] < 0.01
+    assert passes(0.9)[0] > 0.88 and passes(0.97)[0] > 0.99
+    assert passes(0.97)[1] < 11 and passes(0.9)[1] < 15
+
+
+def test_the_test_goes_down_from_a_level_that_is_too_high(catalog: Catalog) -> None:
+    def answered(level: str, right: bool) -> list[dict[str, str]]:
+        return [
+            {"card": i["card"], "answer": correct(catalog, i["card"]) if right else ""}
+            for i in quiz.questions(catalog, "de", [level])["items"]
+        ]
+
+    high = quiz.check(catalog, answered("a2", False))
+    assert high["next"] == {"lang": "de", "level": "a1", "skip": 0, "count": quiz.STEP}
+    both = quiz.check(catalog, [*answered("a2", False), *answered("a1", True)])
+    assert "next" not in both and both["suggested_levels"] == "a2-b2"
+    assert "next" not in quiz.check(catalog, answered("a1", False))
+    # the same answer sent twice counts once, as the last one says
+    twice = quiz.check(catalog, [*answered("a1", False), *answered("a1", True)])
+    assert twice["levels"]["a1"]["asked"] == quiz.STEP and twice["levels"]["a1"]["known"]
 
 
 def test_check_refuses_cards_it_cannot_grade(catalog: Catalog) -> None:

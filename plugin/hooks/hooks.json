@@ -3,7 +3,18 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/gate.sh\"",
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__vocab_commit",
         "hooks": [
           {
             "type": "command",

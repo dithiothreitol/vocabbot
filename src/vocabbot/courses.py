@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from vocabbot import assets, store
-from vocabbot.answers import accepted_forms, rules, split_article
+from vocabbot.answers import accepted_forms, normalize, rules, split_article
 
 LEVELS = store.LEVELS
 LEVEL_ORDER = {level: index for index, level in enumerate((*LEVELS, "own"))}
@@ -60,6 +60,8 @@ AUDIO_FILE = re.compile(
     r"^[^/\\#?<>\[\]{}|\n]+\.(?:ogg|oga|opus|wav|flac|mp3|webm)\Z", re.IGNORECASE
 )
 COMMONS = "https://upload.wikimedia.org/wikipedia/commons"
+_MEANING = re.compile(r"(?:[^,;/(]|\([^)]*\))+")
+_NOTE = re.compile(r"\(([^)]*)\)")
 
 
 def audio_url(name: str) -> str:
@@ -105,6 +107,23 @@ def own_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [row for _, row in sorted(keyed, key=lambda item: item[0])]
 
 
+def current_own(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of own.jsonl with each own word once: a correction (`words add --replace`) is
+    a new row with the same id and its time in `fixed`, and the latest one holds."""
+    latest: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        entry_id = row.get("id")
+        if "ref" in row or not isinstance(entry_id, str) or not row.get("fixed"):
+            continue
+        earlier = latest.get(entry_id)
+        if earlier is None or (str(row["fixed"]), store.canonical(row)) > (
+            str(earlier["fixed"]),
+            store.canonical(earlier),
+        ):
+            latest[entry_id] = row
+    return [row for row in rows if "ref" in row or latest.get(str(row.get("id")), row) is row]
+
+
 def own_rank(rows: list[dict[str, Any]]) -> int:
     """The highest rank of the rows of own.jsonl, so the next words come after all of them."""
     return max((_rank(row) for row in rows), default=0)
@@ -123,6 +142,31 @@ def split_card(card: str) -> tuple[str, str]:
 
 def _gap_pattern(gap: str) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(gap)}(?!\w)")
+
+
+def meanings(gloss: str) -> dict[str, str]:
+    """The meanings a gloss lists, each with its note in brackets ("" without one).
+
+    "poczta (listy, przesyłki), pocztówka" gives {"poczta": "listy, przesyłki", "pocztówka": ""}.
+    """
+    out: dict[str, str] = {}
+    for part in _MEANING.findall(gloss):
+        name = " ".join(_NOTE.sub(" ", part).split()).casefold()
+        if name:
+            out.setdefault(name, " ".join(_NOTE.findall(part)).strip().casefold())
+    return out
+
+
+def shared_meaning(asked: dict[str, str], other: dict[str, str]) -> str | None:
+    """The first meaning of the question that the other word has too.
+
+    Two different notes in brackets tell two words apart: "dom (budynek)" and
+    "dom (miejsce, gdzie się mieszka)" share nothing.
+    """
+    for meaning, note in asked.items():
+        if meaning in other and (not note or not other[meaning] or note == other[meaning]):
+            return meaning
+    return None
 
 
 class Catalog:
@@ -150,6 +194,8 @@ class Catalog:
         self._first: dict[str, list[str]] = defaultdict(list)
         self._concepts: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self._meta: dict[str, dict[str, Any]] = {}
+        # course entries by language, part of speech and meaning; built when first asked for
+        self._by_meaning: dict[tuple[str, str, str], list[dict[str, Any]]] | None = None
 
     # ---------------------------------------------------------------- loading
 
@@ -187,7 +233,7 @@ class Catalog:
                             self.problems.append(
                                 f"{folder.name}/own.jsonl line {number} is damaged"
                             )
-                        for row in own_order(rows):
+                        for row in own_order(current_own(rows)):
                             if "ref" in row:
                                 self._add_ref(row, folder.name)
                             else:
@@ -286,16 +332,83 @@ class Catalog:
         self._load()
         return list(self._entries.values())
 
+    def _meaning_index(self) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+        if self.base is not None:
+            return self.base._meaning_index()
+        if self._by_meaning is None:
+            self._load()
+            index: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
+            for (lang, _), items in list(self._course.items()):
+                for entry in items:
+                    for meaning in meanings(str(entry["gloss"]["pl"])):
+                        index[(lang, str(entry.get("pos")), meaning)].append(entry)
+            self._by_meaning = dict(index)
+        return self._by_meaning
+
+    def synonyms(self, entry: dict[str, Any]) -> list[dict[str, Any]]:
+        """Other entries of the language that share a meaning of the question and the part of
+        speech, so their words are right translations too ("author" beside "writer")."""
+        lang, pos = str(entry["lang"]), str(entry.get("pos"))
+        asked = meanings(str(entry["gloss"]["pl"]))
+        index = self._meaning_index()
+        near = {
+            str(other["id"]): other
+            for meaning in asked
+            for other in index.get((lang, pos, meaning), [])
+        }
+        near.update({str(e["id"]): e for e in self.own(lang) if str(e.get("pos")) == pos})
+        near.pop(str(entry["id"]), None)
+        return [
+            other
+            for other in near.values()
+            if shared_meaning(asked, meanings(str(other["gloss"]["pl"]))) is not None
+        ]
+
 
 # ---------------------------------------------------------------- prompts
 
 
-def gap_sentence(entry: dict[str, Any]) -> str | None:
+def covered(entry: dict[str, Any]) -> tuple[int, int] | None:
+    """Where the gap of the example sentence stands: the word, with the article right before it
+    when the answer is a noun with its article ("___ geht" for "Der Trend geht")."""
     example = entry.get("example") or {}
-    text, gap = example.get("text"), example.get("gap")
-    if not text or not gap:
+    text, gap = str(example.get("text") or ""), str(example.get("gap") or "")
+    found = _gap_pattern(gap).search(text) if text and gap else None
+    if found is None:
         return None
-    return _gap_pattern(str(gap)).sub(GAP, str(text), count=1)
+    start, end = found.span()
+    lang = rules(str(entry["lang"]))
+    if needs_article(entry) and split_article(gap, lang)[0] is None:
+        before = text[:start].replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
+        word = re.search(r"(?:^|(?<=[^\w'-]))[\w-]+(?:'| )$", before)
+        if word is not None:
+            article = word[0].rstrip(" ").casefold()
+            if article in (lang.elided_forms if article.endswith("'") else lang.article_words):
+                start = word.start()
+    return start, end
+
+
+def gap_sentence(entry: dict[str, Any]) -> str | None:
+    """The example sentence with a gap in place of the answer; None without a sentence, and
+    when the answer would still stand beside the gap."""
+    span = covered(entry)
+    if span is None:
+        return None
+    text = str(entry["example"]["text"])
+    left, right = text[: span[0]], text[span[1] :]
+    core = split_article(str(entry["display"]), rules(str(entry["lang"])))[1]
+    if any(_gap_pattern(form).search(part) for form in (core,) for part in (left, right)):
+        return None
+    return f"{left}{GAP}{right}"
+
+
+def _in_base_form(entry: dict[str, Any]) -> bool:
+    """True when the words under the gap are the answer itself, not its other form."""
+    span = covered(entry)
+    if span is None:
+        return True
+    text = str(entry["example"]["text"])[span[0] : span[1]]
+    return normalize(text).casefold() == normalize(str(entry["display"])).casefold()
 
 
 def needs_article(entry: dict[str, Any]) -> bool:
@@ -316,13 +429,28 @@ def question(entry: dict[str, Any], direction: str) -> dict[str, Any]:
         }
         if entry.get("hint"):
             out["hint"] = entry["hint"]
-        if gap_sentence(entry):
-            out["sentence"] = gap_sentence(entry)
+        sentence = gap_sentence(entry)
+        if sentence:
+            out["sentence"] = sentence
             out["sentence_pl"] = example.get("pl")
+            if not _in_base_form(entry):
+                # the sentence needs "gehe" or "der Ecke", the card asks for "gehen", "die Ecke"
+                out["base_form"] = True
         return out
     out = {"ask": "meaning", "word": entry["display"], "pos": entry.get("pos")}
     if example.get("text"):
         out["sentence"] = example["text"]
+    return out
+
+
+def question_details(q: dict[str, Any]) -> list[str]:
+    """What a question asks for besides the meaning: the part of speech, the article, the form."""
+    out = [assets.text(f"pos.{q['pos']}")] if q.get("pos") else []
+    if q.get("base_form"):
+        key = "drill.base_form_article" if q.get("with_article") else "drill.base_form"
+        out.append(assets.text(key))
+    elif q.get("with_article"):
+        out.append(assets.text("drill.with_article"))
     return out
 
 
@@ -368,8 +496,9 @@ def presentation(entry: dict[str, Any]) -> dict[str, Any]:
         out["audio"] = audio_url(recording)
     if entry.get("forms"):
         out["forms"] = entry["forms"]
-    if entry.get("accept"):
-        out["also"] = entry["accept"]
+    also = accepted_forms(entry)[1:]
+    if also:
+        out["also"] = also  # with the other spelling and the word of the other variety
     example = entry.get("example") or {}
     if example.get("text"):
         out["example"] = example["text"]

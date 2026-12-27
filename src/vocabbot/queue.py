@@ -4,12 +4,16 @@ The list of a day is a function of the log before that day, the plan, the
 courses and the day itself, so an interrupted session resumes in the same
 order in the terminal and in the chat:
 
-1. reviews: cards due by today, up to the review limit, in the plan's
-   `review_order`: by default the cards most at risk of being forgotten
-   first, and under the limit those are the ones that stay in the day;
+1. reviews: cards due by today, up to the plan's limit of reviews or of minutes,
+   in the plan's `review_order`: by default the cards most at risk of being
+   forgotten first, and under a limit those are the ones that stay in the day;
+   after a break the reviews left behind come in parts of a usual day
+   (presence.reviews_of_day);
 2. new words: the daily limit split between languages by weight, own words
    first, then the course in order; a concept introduced in another language
-   less than `sibling_gap_days` ago waits;
+   less than `sibling_gap_days` ago waits; fewer when reviews wait over a limit or
+   the day would grow past its minutes, none while the learner returns after a
+   break (presence.new_of_day);
 3. drill: cards answered "almost" or "dont_know" today, until "know".
 
 These are the three stages of a day, as in SuperMemo (repetitions, new
@@ -33,8 +37,9 @@ the set keep the rules above.
 
 from __future__ import annotations
 
+import bisect
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -48,6 +53,9 @@ from vocabbot.courses import Catalog, card_id, split_card
 from vocabbot.fsrs import Scheduler
 
 DIRECTION_CODES = store.DIRECTIONS
+# a word known before the course does not use the daily limit, so another one joins the day,
+# up to this many times the limit: a learner who knows most words still gets a day with an end
+KNOWN_ROOM = 2
 
 
 @dataclass
@@ -88,13 +96,21 @@ class DayPlan:
     schedulers: dict[str, Scheduler] = field(default_factory=dict)
     presence: attendance.Presence | None = None
     planned_new: int = 0  # the plan's new words for the day, before pacing
-    paced_new: int | None = None  # fewer new words to stay within the usual minutes
+    paced_new: int | None = None  # fewer new words than the plan's number ...
+    paced_reason: str | None = None  # ... because of "minutes", "budget", "limit" or "comeback"
+    planned_reviews: int = 0  # the due reviews the day takes, without those the learner added
+    held: str | None = None  # what holds the other due reviews back: "limit", "budget", "comeback"
+    catch_up: int = 0  # after a break: about how many days the reviews left behind take
     due_tomorrow: int = 0
+    next_day: list[str] = field(default_factory=list)  # the cards whose date is tomorrow
     suspended: set[str] = field(default_factory=set)
     ahead: list[str] = field(default_factory=list)  # reviews before their day, added today
     extra_reviews: int = 0  # reviews the learner added to the day
     waiting: int = 0  # due cards outside today's list (the limit, a day off)
     later: int = 0  # cards with a later date, not on today's list and not answered today
+    waiting_in: dict[str, int] = field(default_factory=dict)  # `waiting` of each language
+    later_in: dict[str, int] = field(default_factory=dict)  # `later` of each language
+    added: dict[str, int] = field(default_factory=dict)  # what the learner added to the day
     # reviews before their day that join a due card of their family (plan `together`)
     companions: list[str] = field(default_factory=list)
     team: list[str] = field(default_factory=list)  # the languages learned by families
@@ -104,6 +120,10 @@ class DayPlan:
 
     def scheduler_for(self, lang: str) -> Scheduler:
         return self.schedulers.get(lang, self.scheduler)
+
+    def cards(self, lang: str | None) -> list[Item]:
+        """The cards that wait today, in the engine's order; `lang` leaves one language."""
+        return [item for item in self.sequence if lang is None or item.lang == lang]
 
 
 def split_quota(total: int, weights: dict[str, int], ordinal: int) -> dict[str, int]:
@@ -284,15 +304,22 @@ def select_new(
     total: int,
     suspended: set[str],
     base: int | None = None,
+    own: dict[str, int] | None = None,
 ) -> tuple[list[str], dict[str, int]]:
     """Today's new cards, chosen from the state before the day.
 
     Answers given during the day do not change the choice. The words of the
     plan (`base`, the daily limit) are chosen first and never change during the
     day; words the learner adds (more words for today, and one more for each
-    word marked as known, which does not use the limit) join after them one at
-    a time in a fixed order of languages, so a larger number only appends:
-    a card already shown never leaves the list and the day keeps its number.
+    word marked as known, which does not use the limit, up to KNOWN_ROOM times
+    the day's number) join after them one at a time in a fixed order of languages,
+    so a larger number only appends: a card already shown never leaves the list
+    and the day keeps its number.
+
+    Words the learner adds to one language (`own`) come last, from the start of that
+    language's list: they pass over the words chosen before them, and only the day's
+    planned words keep their concept from another language, so the choice of a word
+    never depends on how many words joined the other languages meanwhile.
 
     With families (plan `together`) a language of the set first takes the
     concepts met in another language of the set and not yet in its own, the
@@ -303,7 +330,7 @@ def select_new(
     weights = {item["code"]: int(item.get("weight", 1)) for item in active}
     known = sum(1 for card in today.learned if today.first_grade.get(card) == "known")
     zero = dict.fromkeys(weights, 0)
-    full = total + known if total > 0 else 0
+    full = total + min(known, KNOWN_ROOM * total) if total > 0 else 0
     planned_base = min(total if base is None else base, total)
     first = split_quota(planned_base, weights, day.toordinal()) if planned_base > 0 else zero
     order = rotate(list(weights), day.toordinal())
@@ -449,12 +476,26 @@ def select_new(
                 break
 
     fill(first)
+    settled = {concept: list(items) for concept, items in introduced.items()}
     for code in added:
         # a language without words left passes its place on
         if code in exhausted or not take(code):
             for other in order:
                 if other not in exhausted and take(other):
                     break
+    introduced.clear()
+    introduced.update(settled)
+    for item in active:
+        code = item["code"]
+        wanted = (own or {}).get(code, 0)
+        for card, entry in _candidates(catalog, code, item["levels"], directions):
+            if wanted <= 0:
+                break
+            if usable(card, entry):
+                taken.add(card)
+                picks[code].append(card)
+                wanted -= 1
+        quota[code] += (own or {}).get(code, 0) - wanted
     planned = [card for code in order for card in picks[code]]
     chosen = set(planned)
     # words learned today outside today's choice: the plan changed during the day, or the
@@ -498,24 +539,48 @@ def books(
     """
     rows, _ = learner.rows()
     limit = day.isoformat()
-    earlier: list[dict[str, Any]] = []
-    later: list[dict[str, Any]] = []
-    for row in rows:
-        (earlier if isinstance(row.get("day"), str) and row["day"] < limit else later).append(row)
+    # the rows are in the order of the log, by day first
+    split = bisect.bisect_left(rows, (limit, "", ""), key=store.log_order)
     parameters = (plan if plan is not None else learner.plan()).get("parameters") or {}
-    key = (
-        limit,
-        len(earlier),
-        max((str(r.get("ts")) for r in earlier), default=""),
-        repr(sorted(parameters.items())),
-    )
+    key = (learner.readings, limit, split, repr(sorted(parameters.items())))
     cached = learner.cache.get("before")
     if cached is not None and cached[0] == key:
         before: Book = cached[1]
     else:
-        before = fitted_replay(earlier, parameters)
+        before = fitted_replay(rows[:split], parameters)
         learner.cache["before"] = (key, before)
-    return before, extend(before, later)
+    return before, extend(before, rows[split:])
+
+
+def _attendance(learner: store.Learner, before: Book, day: date) -> attendance.Presence | None:
+    """`presence.profile` of the state before the day, kept like that state."""
+    cached = learner.cache.get("presence")
+    if cached is not None and cached[0] is before and cached[1] == day:
+        found: attendance.Presence | None = cached[2]
+        return found
+    found = attendance.profile(before.rows, day)
+    learner.cache["presence"] = (before, day, found)
+    return found
+
+
+def _dates(
+    learner: store.Learner, before: Book, schedulers: dict[str, Scheduler], default: Scheduler
+) -> dict[str, date]:
+    """The due date of every card before the day, kept like that state.
+
+    A date depends on the card's state and on its scheduler, so the same state
+    under other settings of the plan (a preview) is computed again.
+    """
+    key = [default.settings(), *((code, s.settings()) for code, s in sorted(schedulers.items()))]
+    cached = learner.cache.get("dates")
+    if cached is not None and cached[0] is before and cached[1] == key:
+        found: dict[str, date] = cached[2]
+        return found
+    found = {
+        card: state.due(schedulers.get(state.lang, default)) for card, state in before.cards.items()
+    }
+    learner.cache["dates"] = (before, key, found)
+    return found
 
 
 def compute(
@@ -530,7 +595,7 @@ def compute(
     plan = learner.plan() if plan is None else plan
     before, book = books(learner, day, plan)
     today = activity(book, day)
-    profile = attendance.profile(before.rows, day) if plan.get("presence") == "on" else None
+    profile = _attendance(learner, before, day) if plan.get("presence") == "on" else None
     weekdays = profile.weekdays if profile else None
     retention = float(plan["retention"])
     scheduler = Scheduler(retention, before.parameters.default, presence=weekdays)
@@ -542,9 +607,13 @@ def compute(
     directions = {DIRECTION_CODES[d] for d in plan["directions"]}
     suspended = learner.suspended()
     off = store.WEEKDAYS[day.weekday()] in plan["days_off"]
-    extra = learner.extra_new(day)
-    extra_reviews = learner.extra_reviews(day)
+    added = learner.added(day)
+    extra = added.get("extra_new", 0)
+    extra_reviews = added.get("extra_reviews", 0)
+    own_new = {code: added.get(f"extra_new_{code}", 0) for code in codes}
+    own_reviews = {code: added.get(f"extra_reviews_{code}", 0) for code in codes}
 
+    dates = _dates(learner, before, schedulers, scheduler)
     due_list: list[tuple[date, str]] = []
     later: list[tuple[date, str]] = []
     orphans = 0
@@ -557,26 +626,35 @@ def compute(
             continue
         if entry_id in suspended or direction not in directions:
             continue
-        due = state.due(schedulers.get(state.lang, scheduler))
+        due = dates[card]
         (due_list if due <= day else later).append((due, card))
     due_list.sort()
     later.sort()
+    next_day = [card for due, card in later if due == day + timedelta(days=1)]
     due_cards = [card for _, card in due_list]
     if plan.get("review_order", store.DEFAULT_PLAN["review_order"]) == "risk":
         # under the review limit the cards most at risk stay in the day, and the
         # cards a learner adds over the limit come in the same order (every due card is
         # in a language of the plan, so `schedulers` knows it)
         due_cards = most_at_risk(due_cards, before, schedulers, day)
-    limit = plan.get("review_limit")
-    if off:
-        planned_reviews = 0
-    elif isinstance(limit, int):
-        planned_reviews = min(limit, len(due_cards))
-    else:
-        planned_reviews = len(due_cards)
+    usual = profile.minutes if profile is not None else None
+    per_card = attendance.seconds(before.rows)
+    cutoff = attendance.left_behind(day, plan["days_off"])
+    late = sum(1 for due, _ in due_list if due < cutoff)
+    planned_reviews, held = (
+        (0, None) if off else attendance.reviews_of_day(plan, len(due_cards), late, usual, per_card)
+    )
     # reviews the learner added: the due cards outside the day's list come first, then
-    # the cards with the nearest later dates, as reviews before their day
+    # the cards with the nearest later dates, as reviews before their day; those added
+    # to one language come from the cards the others leave, so more cards only join
     reviews = due_cards[: planned_reviews + extra_reviews]
+    before_day = extra_reviews - len(reviews[planned_reviews:])
+    before_day_of = dict(own_reviews)
+    rest = due_cards[len(reviews) :]
+    for code, number in own_reviews.items():
+        joining_due = [card for card in rest if card[:2] == code][:number]
+        reviews += joining_due
+        before_day_of[code] -= len(joining_due)
     added_due = reviews[planned_reviews:]
     # families (plan `together`): a due card of the set brings its family in the other
     # languages of the set; the list comes from the state before the day, so it does not
@@ -587,7 +665,7 @@ def compute(
     planned_companions = 0
     if team:
         members: dict[families.Key, list[str]] = defaultdict(list)
-        dates: dict[str, tuple[date, date]] = {}
+        spans: dict[str, tuple[date, date]] = {}
         rank = {code: index for index, code in enumerate(team)}
         for card, state in before.cards.items():
             if state.lang not in rank:
@@ -600,32 +678,44 @@ def compute(
             keys[card] = found
             if found is not None:
                 members[found].append(card)
-                dates[card] = (state.last_day, state.due(schedulers.get(state.lang, scheduler)))
+                spans[card] = (state.last_day, dates[card])
         for cards in members.values():
             cards.sort(key=lambda card: (rank[card[:2]], card))
         anchors = [card for card in reviews if card[:2] in rank]
-        companions = families.joined(anchors, members, keys, dates, day)
+        companions = families.joined(anchors, members, keys, spans, day)
         planned_anchors = [card for card in reviews[:planned_reviews] if card[:2] in rank]
-        planned_companions = len(families.joined(planned_anchors, members, keys, dates, day))
+        planned_companions = len(families.joined(planned_anchors, members, keys, spans, day))
     joining = set(companions)
-    reviews_ahead = [card for _, card in later if card not in joining][
-        : extra_reviews - len(added_due)
-    ]
+    free = [card for _, card in later if card not in joining]
+    reviews_ahead = free[: max(0, before_day)]
+    rest = free[len(reviews_ahead) :]
+    for code, number in before_day_of.items():
+        reviews_ahead += [card for card in rest if card[:2] == code][: max(0, number)]
     waiting = len(due_cards) - len(reviews)
     overflow = 0 if off else waiting
 
     planned = 0 if off else int(plan["new_per_day"])
     base = planned
-    paced_new = None
-    if profile is not None and profile.minutes and planned:
-        per_card = attendance.seconds(before.rows)
+    paced_new, paced_reason = None, None
+    if planned:
         # the day's own reviews count: reviews the learner adds leave the new words as they are
-        base = attendance.paced(
-            planned, planned_reviews + planned_companions, profile.minutes, per_card
+        base, paced_reason = attendance.new_of_day(
+            plan,
+            planned_reviews + planned_companions,
+            len(due_cards) - planned_reviews,
+            held,
+            usual,
+            per_card,
         )
         paced_new = base if base < planned else None
+    catch_up = 0
+    if held == "comeback":
+        coming = Counter((due - day).days for due, _ in later)
+        catch_up = attendance.days_to_catch_up(len(due_cards), planned_reviews, coming)
     total = base + extra
-    new, quota = select_new(plan, catalog, before, today, day, total, suspended, base=base)
+    new, quota = select_new(
+        plan, catalog, before, today, day, total, suspended, base=base, own=own_new
+    )
 
     done = set(today.seen)
     # a card the learner reported leaves the drill too, until the report is withdrawn
@@ -721,6 +811,10 @@ def compute(
             shown = "ahead" if phase == "review" and card in joining else phase
             sequence.append(Item(card, lang_of[card], shown, entry, due_of.get(card)))
 
+    listed = set(reviews)
+    waiting_in = Counter(card[:2] for card in due_cards if card not in listed)
+    planned_ahead = set(ahead_planned_left)
+    later_in = Counter(card[:2] for card in free if card not in done and card not in planned_ahead)
     return DayPlan(
         day=day,
         plan=plan,
@@ -742,13 +836,20 @@ def compute(
         presence=profile,
         planned_new=planned,
         paced_new=paced_new,
-        due_tomorrow=sum(1 for due, card in later if due == day + timedelta(days=1)),
+        paced_reason=paced_reason,
+        planned_reviews=planned_reviews,
+        held=held,
+        catch_up=catch_up,
+        due_tomorrow=len(next_day),
+        next_day=next_day,
         suspended=suspended,
         ahead=reviews_ahead,
         extra_reviews=extra_reviews,
         waiting=waiting,
-        later=sum(1 for _, card in later if card not in done and card not in joining)
-        - len(ahead_planned_left),
+        later=sum(later_in.values()),
+        waiting_in=dict(waiting_in),
+        later_in=dict(later_in),
+        added=added,
         companions=companions,
         team=team,
     )

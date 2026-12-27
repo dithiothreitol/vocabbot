@@ -47,7 +47,10 @@ it went into version `1.0.0-rc.15`, released and deployed on the same day.
 Stage 16 (a log to pass on), carried out on 18.12.2026, went into version
 `1.0.0-rc.16`, released and deployed on 25.12.2026. Stage 17 (a consent to
 research on the server), added and carried out on 26.12.2026, went into
-version `1.0.0-rc.17`, released and deployed on the same day. Version 1.0 still needs the
+version `1.0.0-rc.17`, released and deployed on the same day. Stage 18
+(corrections after a review of the whole), added on 26.12.2026 and carried out
+on 27.12.2026, waits for your approval of its release and deployment. Version
+1.0 still needs the
 pilot described in `docs/pilot.md`.
 
 ---
@@ -2789,6 +2792,79 @@ matching GitHub. CI is green. The server
 `vocabbot-server:1.0.0rc17-7f7b578` runs at `https://vocabbot.run` and asks
 for the consent; it was deployed after a backup of the data and before
 publishing the program. No account had given the consent at the deployment.
+
+### Stage 18. Corrections after a review of the whole
+
+You added the stage on 26.12.2026: after a review of the learning rules, the
+session page and the server, the findings are to be corrected in as few
+sessions as possible.
+
+Scope:
+
+1. **Grades.** Another word of the course with the same meaning brings the same
+   question back and saves no grade. British and American spellings are both
+   right, and a capital letter and a hyphen are a remark, except in the
+   spelling of German nouns. A missing article has a reason of its own. The
+   same answer sent twice is saved once, and a grade of the day can be
+   changed.
+2. **The day.** The setting `day_minutes`, a return after a break in parts, a
+   limit of reviews that slows the new words too, a session in one language,
+   and a placement test that goes on until its result decides.
+3. **The session page.** A typed answer waits for the network, the buttons fit
+   a phone's screen, buttons change the level, the languages and a pause, and
+   the page gives the expected time.
+4. **The chat and the plugin.** 24 tools, where no result gives a word that
+   waits for its question, a confirmation form in applications that support
+   one, shorter guides, and one record of learning when the plugin and the
+   server work side by side.
+5. **The server.** The state of an account kept in memory between calls, limits
+   for the addresses open without an account, the removal of expired records,
+   an image with the versions of `uv.lock`, the change of a password and the
+   link of an invitation.
+6. **The course.** Corrections of own words, reports of mistakes sent to the
+   author at the learner's decision and the list `vocabbot-server reports`
+   without logins, corrections of four entries (courses 2026.12.1).
+
+Acceptance criteria:
+
+- Every change has a test, and the whole suite passes on Python 3.15 and 3.10.
+- A test: at no point of a session does a tool's result hold a word the session
+  will still ask for.
+- A test: the list of reports holds only reports that were sent and not
+  withdrawn, without the login and the account id.
+- The page works in a browser at the width of a phone and of a computer, also
+  when the connection breaks.
+
+Measurements before and after the change:
+
+| Measure | Before | After |
+|---|---|---|
+| an answer with the next card with a log of 40,000 rows | 1–1.75 s | 0.045 s |
+| the first day after a break of 7–60 days (simulation) | 357–799 reviews | 137–152 reviews, 18–20 minutes |
+| a wrong level from the placement test (simulation) | 42% | 13% |
+
+The simulation also gives the time of a session: with 5, 10 and 15 new words a
+day about 3, 7 and 10 minutes in the first week, and 7, 15 and 21–23 minutes
+after two months.
+
+Outside the stage: CIMD (a newer way for OAuth to recognise an application),
+which needs trials with the real Claude and ChatGPT; session tests through the
+server's tools, which need paid runs; and proposals that wait for your
+decision: typing as the default for young words, listening cards, the
+direction from the foreign language to Polish, and own words on the session
+page.
+
+Cost: none. The release and the deployment need your separate approval.
+
+Status on 27.12.2026: the scope is done. Checks: pytest 475 tests on Python
+3.15 and 446 on 3.10 (the tests of the course pipeline need the package
+`wordfreq` and run on 3.15 only), `ruff`, `mypy`, `build.py skills`,
+`validate.py`, `course check`, `session_test.py --check` 9 of 9 sessions,
+`claude plugin validate ./plugin --profile directory --strict` (version
+2.1.358 of `claude`), and the scenarios of the session page in the Edge
+browser at widths from 320 to 1280 pixels. The server's image builds from
+`uv.lock`, and the server started from it answers. The card in the real Claude and
+ChatGPT and the sessions with a model were not checked after the changes.
 
 ---
 

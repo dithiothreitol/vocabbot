@@ -1,6 +1,7 @@
 # the image needs the package sources and nothing else of the repository
 *
 !pyproject.toml
+!uv.lock
 !README.md
 !LICENSE
 !NOTICE

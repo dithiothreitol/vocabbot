@@ -42,7 +42,9 @@ i wdrożonej tego samego dnia. Etap 16 (dziennik do przekazania),
 zrealizowany 18.12.2026, wszedł do wersji `1.0.0-rc.16`, wydanej
 i wdrożonej 25.12.2026. Etap 17 (zgoda na badania na serwerze), dodany
 i zrealizowany 26.12.2026, wszedł do wersji `1.0.0-rc.17`, wydanej
-i wdrożonej tego samego dnia. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
+i wdrożonej tego samego dnia. Etap 18 (poprawki po przeglądzie całości),
+dodany 26.12.2026 i zrealizowany 27.12.2026, czeka na Twoją zgodę na wydanie
+i wdrożenie. Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
 ---
@@ -2731,6 +2733,77 @@ z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc17-7f7b578`
 działa pod `https://vocabbot.run` z włączoną prośbą o zgodę, wdrożony po
 kopii zapasowej danych i przed publikacją programu. W chwili wdrożenia
 żadne konto nie miało zgody.
+
+### Etap 18. Poprawki po przeglądzie całości
+
+Etap dodałeś 26.12.2026: po przeglądzie mechanizmów nauki, strony sesji
+i serwera ustalenia mają zostać poprawione w jak najmniejszej liczbie sesji.
+
+Zakres:
+
+1. **Oceny.** Inne słowo kursu o tym samym znaczeniu wraca jako to samo
+   pytanie bez zapisu oceny. Pisownia brytyjska i amerykańska są równie
+   poprawne, a wielka litera i łącznik są uwagą, z wyjątkiem pisowni
+   niemieckich rzeczowników. Brak rodzajnika ma własny powód. Ta sama
+   odpowiedź wysłana dwa razy zapisuje się raz, a ocenę z danego dnia można
+   zmienić.
+2. **Dzień nauki.** Ustawienie `day_minutes`, powrót po przerwie w częściach,
+   limit powtórek, który zwalnia też nowe słowa, sesja w jednym języku oraz
+   test poziomujący, który trwa, dopóki wynik nie rozstrzyga.
+3. **Strona sesji.** Wpisana odpowiedź czeka na sieć, przyciski mieszczą się
+   na ekranie telefonu, poziom, język i wstrzymanie zmieniają przyciski,
+   a strona podaje przewidywany czas.
+4. **Czat i wtyczka.** 24 narzędzia, w których żaden wynik nie podaje słowa
+   czekającego na pytanie, formularz potwierdzenia w aplikacjach, które go
+   obsługują, krótsze przewodniki oraz jeden zapis nauki, gdy wtyczka
+   i serwer działają obok siebie.
+5. **Serwer.** Stan konta w pamięci między wywołaniami, limity dla adresów
+   dostępnych bez konta, usuwanie wpisów po terminie, obraz z wersji
+   z `uv.lock`, zmiana hasła i odnośnik z zaproszeniem.
+6. **Kurs.** Poprawianie własnych słów, zgłoszenia błędów wysyłane autorowi
+   decyzją uczącego się i lista `vocabbot-server reports` bez loginów,
+   poprawki czterech haseł (kursy 2026.12.1).
+
+Kryteria akceptacji:
+
+- Każda zmiana ma test, a cały zestaw przechodzi na Pythonie 3.15 i 3.10.
+- Test: na żadnym etapie sesji wynik narzędzia nie zawiera słowa, o które
+  sesja jeszcze zapyta.
+- Test: lista zgłoszeń zawiera tylko zgłoszenia wysłane i niewycofane, bez
+  loginu i identyfikatora konta.
+- Strona działa w przeglądarce w szerokości telefonu i komputera, także przy
+  zerwanym połączeniu.
+
+Pomiary przed zmianą i po niej:
+
+| Miara | Przed | Po |
+|---|---|---|
+| odpowiedź z następną kartą przy 40 000 wierszy dziennika | 1–1,75 s | 0,045 s |
+| pierwszy dzień po 7–60 dniach przerwy (symulacja) | 357–799 powtórek | 137–152 powtórki, 18–20 minut |
+| błędne wskazanie poziomu w teście (symulacja) | 42% | 13% |
+
+Symulacja podaje też czas sesji: przy 5, 10 i 15 nowych słowach dziennie
+około 3, 7 i 10 minut w pierwszym tygodniu oraz 7, 15 i 21–23 minuty po
+dwóch miesiącach.
+
+Poza etapem zostają: obsługa CIMD (nowszy sposób rozpoznawania aplikacji przez
+OAuth), która wymaga prób z prawdziwym Claude i ChatGPT, testy sesyjne przez
+narzędzia serwera, które wymagają płatnych uruchomień, oraz propozycje
+czekające na Twoją decyzję: wpisywanie jako domyślny sposób odpowiadania dla
+słów młodych, karty ze słuchu, kierunek z języka obcego na polski i własne
+słowa na stronie sesji.
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
+
+Stan na 27.12.2026: zakres zrealizowany. Kontrole: pytest 475 testów na
+Pythonie 3.15 oraz 446 na 3.10 (testy potoku kursów wymagają pakietu
+`wordfreq` i działają tylko na 3.15), `ruff`, `mypy`, `build.py skills`,
+`validate.py`, `course check`, `session_test.py --check` 9 z 9 sesji,
+`claude plugin validate ./plugin --profile directory --strict` (wersja
+2.1.358 programu `claude`) oraz scenariusze strony sesji w przeglądarce Edge
+w szerokościach od 320 do 1280 pikseli. Obraz serwera buduje się z `uv.lock`,
+a uruchomiony z niego serwer odpowiada. Karty w prawdziwym Claude i ChatGPT
+oraz sesje z modelem nie były sprawdzane po zmianach.
 
 ---
 

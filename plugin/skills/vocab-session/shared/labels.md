@@ -8,7 +8,7 @@ The engine's codes and the words the learner reads for them.
 
 | Code | Polish |
 |---|---|
-| `known` | znałem |
+| `known` | znane wcześniej |
 | `know` | wiem |
 | `almost` | prawie |
 | `dont_know` | nie wiem |
@@ -19,6 +19,8 @@ The engine's codes and the words the learner reads for them.
 |---|---|
 | `blank` | brak odpowiedzi |
 | `case` | wielka lub mała litera |
+| `spacing` | łącznik albo odstęp |
+| `several` | kilka odpowiedzi, nie każda dobra |
 | `diacritic` | znak diakrytyczny |
 | `typo` | literówka |
 | `article` | rodzajnik |
@@ -28,6 +30,7 @@ The engine's codes and the words the learner reads for them.
 | `wrong_language` | słowo z innego języka |
 | `wrong` | inne słowo |
 | `reflexive` | zaimek zwrotny |
+| `synonym` | inne słowo o tym samym znaczeniu |
 
 ## Parts of speech (`pos`)
 

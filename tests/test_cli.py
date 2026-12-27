@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 from pathlib import Path
@@ -274,14 +275,14 @@ def test_the_counter_adds_up_and_the_day_lists_its_new_words(
     assert first["counter"] == day["counter"]
     card = first["items"][0]["card"]
     known = program.run("grade", "--card", card, "--grade", "known", *learner)
-    # a word known before the course brings one more new word, outside the daily limit
-    assert known["done"] == {"reviews": 0, "new": 1}
-    assert known["counter"] == "Postęp: 1/5 · nowe 1/5"
+    # a word known before the course is counted apart: the day keeps its four new words
+    assert known["done"] == {"reviews": 0, "new": 0} and known["known"] == 1
+    assert known["counter"] == "Postęp: 0/4 · nowe 0/4 · znane wcześniej 1"
     second = program.run("next", *learner)["items"][0]["card"]
     line = json.dumps({"card": second, "answer": ""})
     graded = program.run("answer", "--batch", "--stdin", *learner, stdin=line)
-    assert graded["done"]["new"] == 2 and graded["left"]["drill"] == 1
-    assert graded["counter"] == "Postęp: 2/5 · nowe 2/5 · do utrwalenia 1"
+    assert graded["done"]["new"] == 1 and graded["left"]["drill"] == 1
+    assert graded["counter"] == "Postęp: 1/4 · nowe 1/4 · znane wcześniej 1 · do utrwalenia 1"
     first_entry, second_entry = catalog.card(card), catalog.card(second)
     assert first_entry is not None and second_entry is not None
     # the word waiting in the drill stays out of the list until it is answered
@@ -298,7 +299,7 @@ def test_the_counter_adds_up_and_the_day_lists_its_new_words(
 def test_a_level_set_too_low_is_named_once(program: Program, tmp_path: Path) -> None:
     folder = tmp_path / "nauka"
     preview = program.run(
-        "init", str(folder), "--set", "new_words=show", "--lang", "de:a1", "--new", "3"
+        "init", str(folder), "--set", "new_words=show", "--lang", "de:a1", "--new", "4"
     )
     program.run("commit", "--confirm", preview["token"])
     learner = ("--learner", str(folder), "--today", DAY)
@@ -335,13 +336,13 @@ def test_a_change_of_levels_during_the_day_keeps_the_daily_limit(
     line = json.dumps({"card": card, "answer": ""})
     program.run("answer", "--batch", "--stdin", *learner, stdin=line)
     before = program.run("today", *learner)
-    # three known words added three places; one answered word used one of the four
-    assert before["counter"] == "Postęp: 4/7 · nowe 4/7 · do utrwalenia 1"
+    # three known words stand apart; one answered word used one of the four places
+    assert before["counter"] == "Postęp: 1/4 · nowe 1/4 · znane wcześniej 3 · do utrwalenia 1"
     change = program.run("plan", "set", "lang.en.levels=a2", *learner)
     program.run("commit", "--confirm", change["token"], *learner)
     after = program.run("today", *learner)
     assert after["counter"] == before["counter"]
-    assert after["done"] == {"reviews": 0, "new": 4} and after["left"]["new"] == 3
+    assert after["done"] == {"reviews": 0, "new": 1} and after["left"]["new"] == 3
     # the answered word waits in the drill, so the list holds the three known words
     assert len(after["learned_today"]) == 3
 
@@ -548,3 +549,23 @@ def test_an_answer_names_the_language_of_a_mix_up() -> None:
     assert "To słowo w języku: francuski." in cli.render_answer(hard)
     plain = {"grade": "almost", "errors": ["typo"], "word": word}
     assert not any("języku" in line for line in cli.render_answer(plain))
+
+
+def test_the_help_reads_in_polish(capsys: pytest.CaptureFixture[str]) -> None:
+    parser = cli.build_parser()
+    shown = parser.format_help()
+    assert shown.startswith("użycie: vocabbot") and "opcje:" in shown and "plan dnia" in shown
+    commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    waiting = [parser, *commands.choices.values()]
+    while waiting:
+        current = waiting.pop()
+        assert "użycie: użycie:" not in current.format_help()
+        for action in current._actions:
+            group = isinstance(action, argparse._SubParsersAction)
+            assert group or action.help, (current.prog, action.dest)
+            assert not str(action.help).startswith("help."), (current.prog, action.help)
+            if group and current is not parser:
+                waiting += action.choices.values()
+    with pytest.raises(SystemExit):
+        cli.main(["dril"])
+    assert "niepoprawne polecenie" in capsys.readouterr().err

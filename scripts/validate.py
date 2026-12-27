@@ -289,9 +289,12 @@ def check_plugin_files() -> None:
     if not readme.is_file() or len(readme.read_text(encoding="utf-8").split()) < 40:
         errors.append("plugin/README.md missing or under 40 words")
     hooks = load_json(PLUGIN / "hooks" / "hooks.json")
-    matchers = {g.get("matcher") for g in (hooks.get("hooks") or {}).get("PreToolUse", [])}
-    if "Bash" not in matchers or not any("Write" in (m or "") for m in matchers):
-        errors.append("plugin/hooks/hooks.json: the gate needs PreToolUse hooks for Bash and Write")
+    groups = (hooks.get("hooks") or {}).get("PreToolUse", [])
+    matched = {tool for group in groups for tool in str(group.get("matcher") or "").split("|")}
+    missing = {"Bash", "PowerShell", "Write", "mcp__.*__vocab_commit"} - matched
+    if missing:
+        names = ", ".join(sorted(missing))
+        errors.append(f"plugin/hooks/hooks.json: the gate needs PreToolUse hooks for {names}")
     for name in ("gate.sh", "gate.py"):
         if not (PLUGIN / "hooks" / name).is_file():
             errors.append(f"plugin/hooks/{name} is missing")

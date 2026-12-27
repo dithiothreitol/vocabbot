@@ -109,7 +109,14 @@ class Book:
         return self.parameters.fitted
 
     def rows_on(self, day: date) -> list[Row]:
-        return [row for row in self.rows if row.day == day]
+        """The rows of a day; the rows are in the order of days, and the day is near the end."""
+        found: list[Row] = []
+        for row in reversed(self.rows):
+            if row.day < day:
+                break
+            if row.day == day:
+                found.append(row)
+        return found[::-1]
 
 
 def valid_row(raw: dict[str, Any]) -> bool:
@@ -269,7 +276,8 @@ class Today:
     first_grade: dict[str, str]
     last_grade: dict[str, str]
     last_ts: dict[str, str]
-    last_row: dict[str, Row]
+    # the day's answers of each card in their order: the first one moves the schedule
+    rows: dict[str, list[Row]]
 
 
 def activity(book: Book, day: date) -> Today:
@@ -278,7 +286,7 @@ def activity(book: Book, day: date) -> Today:
     first: dict[str, str] = {}
     last: dict[str, str] = {}
     last_ts: dict[str, str] = {}
-    last_row: dict[str, Row] = {}
+    rows: dict[str, list[Row]] = {}
     for row in book.rows_on(day):
         if row.card not in first:
             seen.append(row.card)
@@ -287,8 +295,8 @@ def activity(book: Book, day: date) -> Today:
                 learned.append(row.card)
         last[row.card] = row.grade
         last_ts[row.card] = row.ts
-        last_row[row.card] = row
-    return Today(seen, learned, first, last, last_ts, last_row)
+        rows.setdefault(row.card, []).append(row)
+    return Today(seen, learned, first, last, last_ts, rows)
 
 
 __all__ = [

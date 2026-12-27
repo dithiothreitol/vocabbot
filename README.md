@@ -7,8 +7,13 @@ German, Spanish, French and Italian, from A1 to B2, for learners whose base lang
 is Polish. It follows the way the SuperMemo vocabulary courses work: new
 words in order of frequency, three grades for every answer, reviews on the
 day an algorithm sets, and a drill of the words that went wrong. One engine
-serves two ways in: the `vocabbot` program in a terminal, and a plugin for
-Claude and Codex that runs the same session in a chat.
+serves three ways in: the `vocabbot` program in a terminal, a plugin for
+Claude and Codex that runs the same session in a chat, and a server with a
+session page for the browser and a connection for chat applications.
+
+The author's server runs at [vocabbot.run](https://vocabbot.run); an account
+there opens with an invitation code. [docs/server.md](docs/server.md)
+describes a server of your own.
 
 ## How learning works
 
@@ -21,7 +26,14 @@ Claude and Codex that runs the same session in a chat.
   drill. The day's number of new words is a start: more words join the day
   on request, as many times as the learner likes. After the due reviews the
   next round brings the cards with the nearest later dates, and the
-  algorithm counts the shorter gap in their next date.
+  algorithm counts the shorter gap in their next date. A session can also
+  hold one chosen language (`vocabbot drill --lang de`, or "dziś tylko
+  niemiecki" in the chat).
+- **Time.** With 10 new words a day a session takes, in a simulation, about
+  7 minutes in the first week and about 15 minutes after two months. The
+  plan's `day_minutes` keeps a day within a number of minutes. After a break
+  the overdue reviews come back in parts, and new words wait until they are
+  done.
 - **Cards.** A card shows the Polish meaning, the part of speech and an
   example sentence with a gap; the learner types the word. A new word
   comes at once as such a question, as in SuperMemo, and the result of the
@@ -32,23 +44,30 @@ Claude and Codex that runs the same session in a chat.
   session in a chat.
 - **Grades.** The engine compares the typed answer with the entry by the
   rules of the language: right gives "wiem", a small slip (a diacritic, one
-  letter, the article, the case, another form of the word) gives "prawie",
-  anything else "nie wiem". "Znałem" marks a word the learner knew before
-  the course, at its first showing. The drill has two grades: "wiem" takes
-  the card out and any other answer keeps it there.
+  letter in a longer word, another form of the word, another article of the
+  same gender) gives "prawie", anything else "nie wiem". The article belongs
+  to a German, Spanish, French or Italian noun, so a missing one or a wrong
+  gender gives "nie wiem" with the reason named. A capital letter and a
+  hyphen are only a remark, except in the spelling of German nouns. British
+  and American spellings are both right. When the learner types another word
+  of the course with the same meaning, the engine saves nothing and asks once
+  more. A word known before the course gets the grade "znane wcześniej". The
+  drill has two grades: "wiem" takes the card out and any other answer keeps
+  it there. A grade can be changed on the same day.
 - **Order of reviews.** The cards most at risk of being forgotten come
   first, so a session cut short leaves for later the cards a day's delay
   costs least, and a review limit keeps those most at risk. The plan's
   `review_order` changes it to the most overdue first, the order of the
   course, the shortest intervals first or a random order.
 - **The card's controls.** As with SuperMemo's "Check", the learner may say
-  "pokaż" instead of typing, see the answer and grade the recall; a typed
-  word is still graded by the engine, and the plan's `answer_mode=type`
+  "pokaż" instead of typing, see the answer and grade the recall; the
+  engine grades a typed word, and the plan's `answer_mode=type`
   leaves typing only. A sentence's translation comes when the learner asks
   for it, or at once with `sentence_translation=shown`. Every result says
   when the card comes back ("wróci za 4 dni"), unless `next_review=hidden`. A
   word the learner does not want goes aside and comes back on request, and
-  the learner's own note for a word appears with its answer.
+  the learner's own note for a word appears with its answer. With a word
+  forgotten many times the result suggests such a note.
 - **Schedule.** FSRS-6 sets the next review for a recall of 90% by default,
   the target of the SuperMemo courses. Its results match py-fsrs 6.3.3.
 - **Several languages.** New words a day are shared between the languages by
@@ -68,7 +87,7 @@ Claude and Codex that runs the same session in a chat.
 - **Plan.** Languages, levels, weights, new words a day, days off, the target
   recall and the order of languages are settings of a plan. Every change of
   the plan or of the learner's own words is a preview first and is written
-  only after the learner's yes.
+  only after the learner's yes. A corrected own word keeps its reviews.
 - **Devices.** An account on a VocabBot server is the learner's record on
   every device. `vocabbot login` links a computer's learning folder to it,
   and the folder then synchronises by itself and works without a network;

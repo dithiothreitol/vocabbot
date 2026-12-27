@@ -159,7 +159,7 @@ OVERRIDES = TOOLS / "overrides.json"
 EDITOR = TOOLS / "editor.jsonl"
 EXAMPLES = TOOLS / "examples.jsonl"
 GENERATED = TOOLS / "generated.jsonl"
-VERSION = "2026.11.6"  # raise it with every change of the sources or of the rules
+VERSION = "2026.12.1"  # raise it with every change of the sources or of the rules
 MAX_ACCEPT = 3
 # parts of speech that count as function words when a level is put in order
 FUNCTION_POS = frozenset({"prep", "pron", "conj", "det", "particle"})
@@ -1092,6 +1092,11 @@ def apply_overrides(entries: dict[str, dict[str, dict[str, Any]]]) -> int:
                     entry.pop(field_name, None)
                 else:
                     entry[field_name] = value
+            if change.get("example"):
+                # a sentence of the editors in place of one from Tatoeba
+                sources = [s for s in entry["sources"] if s not in ("tatoeba", "editor", "commons")]
+                tail = ["commons"] if "commons" in entry["sources"] else []
+                entry["sources"] = [*sources, "editor", *tail]
         applied += 1
     return applied
 
@@ -1385,7 +1390,7 @@ def write_course(lang: str, by_level: dict[str, list[dict[str, Any]]]) -> None:
         for entry in items:
             public = {k: v for k, v in entry.items() if not k.startswith("_")}
             lines.append(json.dumps(public, ensure_ascii=False))
-            if "example" in entry and entry["example"]["source"] != "generated":
+            if str(entry.get("example", {}).get("source", "")).startswith("tatoeba:"):
                 users = entry["_users"]
                 attribution.append(
                     "\t".join(
@@ -1444,8 +1449,9 @@ def write_course(lang: str, by_level: dict[str, list[dict[str, Any]]]) -> None:
             },
             {
                 "id": "editor",
-                "name": "VocabBot editors: basic words, meanings and the starting list "
-                "(tools/courses/editor.jsonl)",
+                "name": "VocabBot editors: basic words, meanings, the starting list "
+                "(tools/courses/editor.jsonl) and corrections of single entries "
+                "(tools/courses/overrides.json)",
                 "license": "CC BY-SA 4.0",
             },
             {

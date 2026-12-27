@@ -583,6 +583,16 @@ def test_the_session_page_keeps_answers_back_and_logs_what_the_program_logs(
         return [(r["card"], r["grade"], r.get("kind"), r.get("error"), r["day"]) for r in rows]
 
     assert kept(on_server) == kept(in_folder)
+    # a mistake goes to the author of the courses only when the learner sends it
+    api(web, token, "flag", {"card": given[0], "skip": True})
+    assert api(web, token, "flag", {"card": given[1], "report": True, "note": "Zły rodzaj"})["sent"]
+    assert api(web, token, "flag", {"card": given[2], "report": True, "note": " "})["sent"]
+    sent = store.Learner(served.settings.learners / owner.id).flags()
+    assert [(row.get("send"), row.get("note")) for row in sent] == [
+        (None, None),
+        (True, "Zły rodzaj"),
+        (True, ""),
+    ]
     # writes need the session's token and the server's own origin
     refused = web.post("/api/answer", json={"card": given[0], "answer": "x"})
     assert refused.status_code == 403
@@ -611,6 +621,49 @@ def test_the_session_page_keeps_answers_back_and_logs_what_the_program_logs(
     out = web.post("/app/logout", data={"csrf": token})
     assert out.status_code == 303
     assert web.get("/api/today").status_code == 401
+
+
+def test_the_session_page_sends_what_it_measured_and_corrects_the_first_grade(
+    serve: Callable[..., Served],
+) -> None:
+    served = serve()
+    web = browser(served, "ola")
+    token = csrf(web)
+    settings = {"languages": ["de:a1"], "new_per_day": 3, "settings": []}
+    made = api(web, token, "setup", settings)
+    assert made["overview"][0] == "Języki: niemiecki A1"
+    assert api(web, token, "commit", {"token": made["token"]})["ok"]
+    item = api(web, token, "next")["items"][0]
+    card, turn = item["card"], item["turn"]
+    sent = {"card": card, "answer": "zzz", "turn": turn, "ms": 2500}
+    first = api(web, token, "answer", sent)["results"][0]
+    assert first["grade"] == "dont_know" and "repeated" not in first
+    # the same request once more, as after a lost answer, saves nothing
+    again = api(web, token, "answer", sent)["results"][0]
+    assert again["repeated"] and again["grade"] == "dont_know"
+    owner = served.registry.find("ola")
+    assert owner is not None
+    learner = store.Learner(served.settings.learners / owner.id)
+    rows = [row for row in learner.rows()[0] if row["card"] == card]
+    assert len(rows) == 1 and rows[0]["ms"] == 2500
+    # after the drill answer the page still corrects the grade that set the date
+    shown = api(web, token, "reveal", {"card": card})
+    drilled = {"card": card, "grade": "know", "turn": shown["turn"], "ms": 900}
+    assert api(web, token, "grade", drilled)["first"]["grade"] == "dont_know"
+    changed = api(web, token, "regrade", {"card": card, "grade": "almost", "first": True})
+    assert changed["ok"] and changed["back"]
+    for bad in ({"turn": -1}, {"ms": "2"}, {"turn": True}):
+        refused = web.post(
+            "/api/answer",
+            json={"card": card, "answer": "x", **bad},
+            headers={"X-CSRF-Token": token},
+        )
+        assert refused.status_code == 400, bad
+    # the level test goes on after the words already asked
+    step = web.get("/api/quiz", params={"lang": "de", "levels": "a1", "count": 4}).json()
+    more = web.get("/api/quiz", params={"lang": "de", "levels": "a1", "count": 4, "skip": 4}).json()
+    cards = [item["card"] for item in step["items"] + more["items"]]
+    assert len(cards) == len(set(cards)) == 8
 
 
 def test_the_session_page_learns_by_families_as_the_program_does(

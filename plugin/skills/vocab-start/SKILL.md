@@ -30,8 +30,10 @@ Run `plan show --json`.
 - It shows a plan: the learner wants a change (B), the terminal program (C)
   or a check of the folder (D). Questions about time and progress go to
   `forecast` (A6) and to `vocab-coach`.
-- `no_learner` or `no_plan`: set it up (A). If the learner says a folder
-  already exists, pass `--learner <folder>` and run `plan show` again.
+- `no_learner` or `no_plan`: ask first whether the learner already learns
+  with VocabBot, so that no second plan grows beside the first. An account on
+  a VocabBot server (vocabbot.run): link it (E). A folder elsewhere: pass
+  `--learner <folder>` and run `plan show` again. Neither: set it up (A).
 
 ## A. Setup
 
@@ -58,8 +60,10 @@ Run `plan show --json`.
    ```
 
    `--lang` is `code:levels[:weight]`; `--set` takes any plan key from
-   `reference/plan-keys.md` and repeats. Show the `preview` lines as they
-   are and ask whether to save. After an explicit yes:
+   `reference/plan-keys.md` and repeats. Show the `overview` lines as they
+   are (the languages, the new words a day, the time it takes) and ask
+   whether to save; „szczegóły” brings the full `preview`. After an explicit
+   yes:
    `commit --confirm <token> --learner <folder> --json`. `skipped` in its
    result means the host's sandbox kept the engine from saving the pointer
    in the home folder; later calls then work from the learner's folder as

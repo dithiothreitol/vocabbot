@@ -196,15 +196,18 @@
   }
 
   function label(group, code) { return (L[group] && L[group][code]) || code || ""; }
+  // words of a course carry their language, so a screen reader reads them with its voice
+  function foreign(node, lang) { if (lang) node.lang = lang; return node; }
   function details(word) {
     var parts = [];
     if (word.gender) parts.push(label("genders", word.gender));
     Object.keys(word.forms || {}).forEach(function (key) { parts.push(label("forms", key) + " " + word.forms[key]); });
+    if (word.also && word.also.length) parts.push(text("also", { words: word.also.join(", ") }));
     return parts.join(", ");
   }
   function wordLine(word, lang) {
     var line = el("div", "word");
-    line.appendChild(el("strong", null, word.word));
+    line.appendChild(foreign(el("strong", null, word.word), lang));
     var more = details(word);
     if (more) line.appendChild(el("span", "details", "(" + more + ")"));
     if (word.ipa) line.appendChild(el("span", "ipa", word.ipa));
@@ -220,7 +223,7 @@
       if (button) box.appendChild(button);
     }
     var body = el("div");
-    body.appendChild(el("p", null, sentence));
+    body.appendChild(foreign(el("p", null, sentence), lang));
     if (polish) {
       var translated = el("p", "pl", polish);
       if (VIEW.sentence_translation === "hidden") {
@@ -283,13 +286,15 @@
     var block = el("div", "block");
     block.appendChild(tag(item.lang, item.phase));
     if (question.ask === "meaning") {
-      block.appendChild(el("div", "word")).appendChild(el("strong", null, question.word));
+      block.appendChild(el("div", "word")).appendChild(foreign(el("strong", null, question.word), item.lang));
       var shown = sentenceBlock(question.sentence, null, item.lang, false);
       if (shown) block.appendChild(shown);
+      if (item.remark) block.appendChild(el("div", "hint", item.remark));
       return block;
     }
     var about = [label("pos", question.pos)];
-    if (question.with_article) about.push(text("with_article"));
+    if (question.base_form) about.push(text(question.with_article ? "base_form_article" : "base_form"));
+    else if (question.with_article) about.push(text("with_article"));
     var line = el("div", "word");
     line.appendChild(el("strong", null, question.meaning));
     line.appendChild(el("span", "details", "(" + about.join(", ") + ")"));
@@ -297,6 +302,7 @@
     if (question.hint) block.appendChild(el("div", "details", question.hint));
     var gap = sentenceBlock(question.sentence, question.sentence_pl, item.lang, false);
     if (gap) block.appendChild(gap);
+    if (item.remark) block.appendChild(el("div", "hint", item.remark));
     return block;
   }
   function renderResult(result) {
@@ -304,6 +310,12 @@
     if (result.error) {
       block.appendChild(el("div", "error", (result.card ? result.card + ": " : "") + (result.error.message || "")));
       return block;
+    }
+    if (result.again || result.repeated) {
+      // another right word: nothing was saved and the card asks once more; or an answer
+      // that was saved before, so this call saved nothing
+      block.appendChild(el("div", "hint", result.message || ""));
+      if (result.again) return block;
     }
     var head = el("div");
     var grade = el("span", "grade " + result.grade, (GLYPHS[result.grade] || "") + " " + (result.grade_pl || ""));
@@ -329,13 +341,14 @@
     }
     var family = familyBlock(result.family);
     if (family) block.appendChild(family);
+    if (result.hard) block.appendChild(el("div", "hint", result.hard.text));
     return block;
   }
   // the family of the answered word in the other languages learned together (plan `together`);
   // a card still waiting today, or one whose word answers a waiting card, shows no word, as
   // the engine leaves it out
-  function marked(parts) {
-    var span = el("span");
+  function marked(parts, lang) {
+    var span = foreign(el("span"), lang);
     (parts || []).forEach(function (part) {
       span.appendChild(part[1] ? document.createTextNode(String(part[0])) : el("mark", null, String(part[0])));
     });
@@ -349,7 +362,7 @@
     family.rows.forEach(function (row) {
       rows.appendChild(el("span", "lang", (L.languages && L.languages[row.lang]) || String(row.lang).toUpperCase()));
       rows.appendChild(row.waiting ? el("span", "waiting", text("family_waiting"))
-        : row.hidden ? el("span", "waiting", text("family_hidden")) : marked(row.parts));
+        : row.hidden ? el("span", "waiting", text("family_hidden")) : marked(row.parts, row.lang));
     });
     box.appendChild(rows);
     if (family.rule) {
@@ -367,7 +380,7 @@
     words.forEach(function (item) {
       var row = el("li");
       row.appendChild(el("span", "tag", String(item.lang).toUpperCase()));
-      row.appendChild(el("strong", null, item.word));
+      row.appendChild(foreign(el("strong", null, item.word), item.lang));
       row.appendChild(el("span", "details", item.meaning + (item.known ? " · " + text("known") : "")));
       var button = playButton(item.audio, item.word, item.lang, false);
       if (button) row.appendChild(button);
@@ -383,9 +396,10 @@
     line.textContent = data.counter || "";
     var done = data.done || {}, left = data.left || {};
     var finished = (done.reviews || 0) + (done["new"] || 0);
-    var total = finished + (left.reviews || 0) + (left["new"] || 0);
+    // the words left to consolidate count too, so the bar fills when the day is done
+    var total = finished + (left.reviews || 0) + (left["new"] || 0) + (left.drill || 0);
     bar.hidden = !total;
-    document.getElementById("bar-fill").style.width = total ? Math.round(100 * finished / total) + "%" : "0";
+    document.getElementById("bar-fill").style.width = total ? Math.floor(100 * finished / total) + "%" : "0";
     // the three stages of the day with the cards left in each; the stage in progress stands out
     var stages = document.getElementById("stages");
     stages.textContent = "";
@@ -412,7 +426,7 @@
     clear();
     if (!data) { document.getElementById("note").textContent = text("empty"); return; }
     VIEW = data.view || (data.next && data.next.view) || {};
-    var results = Array.isArray(data.results) ? data.results : (data.grade && data.word ? [data] : []);
+    var results = Array.isArray(data.results) ? data.results : (data.again || (data.grade && data.word) ? [data] : []);
     var revealed = !data.grade && data.word && data.card ? data : null;
     var items = Array.isArray(data.items) ? data.items : (data.next && Array.isArray(data.next.items) ? data.next.items : []);
     var latest = data.next && data.next.counter ? data.next : data;
@@ -421,6 +435,8 @@
     results.forEach(function (result) { resultsBox.appendChild(renderResult(result)); });
     if (revealed) resultsBox.appendChild(renderReveal(revealed));
     if (data.level_hint) resultsBox.appendChild(el("div", "hint", text("level_hint", data.level_hint)));
+    // why the day is as it is: the engine writes these lines for the learner
+    (data.notes || []).forEach(function (item) { resultsBox.appendChild(el("div", "hint", item.text)); });
     var itemsBox = document.getElementById("items");
     items.forEach(function (item) { itemsBox.appendChild(item.phase === "new" && item.word ? renderNewWord(item) : renderQuestion(item)); });
     var today = data.next ? null : renderToday(data);

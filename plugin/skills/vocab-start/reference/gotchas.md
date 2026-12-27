@@ -9,6 +9,8 @@
   is older than 30 minutes. Preview again.
 - `changed_since_preview`: a file changed after the preview (a session in
   the terminal, another computer). Preview again.
+- `lang_outside_plan`: a session in one language (`--lang`) works for the
+  languages of the plan only.
 - `init` writes the pointer to the folder in `~/.vocabbot/config.json`, so
   later calls need no `--learner`. In Cowork the current folder counts when
   it holds `registers/plan.json`.

@@ -36,7 +36,7 @@ CASES = [
     ("es", 60, "con frecuencia", "know", None),
     ("es", 13, "el carro", "know", None),
     ("es", 32, "pequeña", "almost", "form"),
-    ("es", 7, "la Manzana", "almost", "case"),
+    ("es", 7, "la Manzana", "know", "case"),
     ("es", 7, "la manzaan", "almost", "typo"),
     ("es", 7, "una manzana", "almost", "article"),
     ("fr", 4, "l'eau", "know", None),
@@ -52,7 +52,7 @@ CASES = [
     ("fr", 38, "aujourdhui", "almost", "typo"),
     ("fr", 45, "la clef", "know", None),
     ("fr", 57, "heureuse", "almost", "form"),
-    ("fr", 1, "la Maison", "almost", "case"),
+    ("fr", 1, "la Maison", "know", "case"),
     ("fr", 1, "la maisno", "almost", "typo"),
     ("fr", 1, "une maison", "almost", "article"),
     ("fr", 3, "le chta", "dont_know", "wrong"),
@@ -66,7 +66,7 @@ CASES = [
     ("en", 21, "drank", "almost", "form"),
     ("en", 7, "aple", "almost", "typo"),
     ("en", 38, "Today", "know", None),
-    ("en", 38, "TODAY", "almost", "case"),
+    ("en", 38, "TODAY", "know", "case"),
     ("en", 39, "thanks", "know", None),
     ("en", 55, "to look for", "know", None),
     ("en", 31, "large", "know", None),
@@ -292,3 +292,105 @@ def test_italian_lo_shows_the_gender() -> None:
     assert rules.gender_of("lo") == "m" and rules.shows_gender("lo", "m")
     assert rules.genders_of("gli") == frozenset({"pl"})
     assert not rules.shows_gender("l'", "f")
+
+
+def word(lang: str, display: str, pos: str = "noun", gloss: str = "", **extra: object) -> dict:
+    return {
+        "lang": lang,
+        "pos": pos,
+        "display": display,
+        "lemma": display,
+        "gloss": {"pl": gloss or display},
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    ("entry", "given", "grade", "errors"),
+    [
+        # the British and the American spelling of one word are both right
+        (word("en", "color"), "colour", "know", ()),
+        (word("en", "organize", "verb"), "organise", "know", ()),
+        (word("en", "gray", "adjective"), "grey", "know", ()),
+        (word("en", "program"), "programme", "know", ()),
+        (word("en", "airplane"), "aeroplane", "know", ()),
+        # a word of one side of the ocean for the same thing
+        (word("en", "autumn"), "fall", "know", ()),
+        # a spelling that is another word stays a mistake
+        (word("en", "check"), "cheque", "dont_know", ("wrong",)),
+        # a capital letter is a remark outside German
+        (word("en", "Monday"), "monday", "know", ("case",)),
+        (word("en", "TV"), "tv", "know", ("case",)),
+        (word("de", "die Stadt", gender="f"), "die stadt", "almost", ("case",)),
+        # a hyphen and a space are one sign, two words written as one are not
+        (word("en", "ice cream"), "ice-cream", "know", ("spacing",)),
+        (word("en", "email"), "e-mail", "know", ("spacing",)),
+        (word("en", "ice cream"), "icecream", "almost", ("typo",)),
+        # two answers at once: both right, or one of them
+        (word("en", "fast", "adjective", accept=["quick"]), "fast, quick", "know", ()),
+        (word("en", "fast", "adjective", accept=["quick"]), "quick / fast", "know", ()),
+        (word("en", "fast", "adjective"), "fast, dog", "almost", ("several",)),
+        (word("en", "fast", "adjective"), "dog, cat", "dont_know", ("wrong",)),
+        # signs nobody sees do not count
+        (word("en", "bank"), "ba\u00adnk\u200b", "know", ()),
+    ],
+)
+def test_spelling_that_is_no_mistake(entry: dict, given: str, grade: str, errors: tuple) -> None:
+    verdict = answers.grade(given, entry)
+    assert (verdict.grade, verdict.errors) == (grade, errors), verdict
+
+
+def test_another_word_with_the_same_meaning_gets_no_grade() -> None:
+    writer = word("en", "writer", gloss="pisarz, autor")
+    author = word("en", "author", gloss="autor, pisarz")
+    verdict = answers.grade("author", writer, synonyms=[author])
+    assert verdict.errors == ("synonym",) and verdict.matched == "author"
+    assert answers.grade("the author", writer, synonyms=[author]).errors == ("synonym",)
+    # both words at once hold the right one
+    assert answers.grade("writer, author", writer, synonyms=[author]).grade == "know"
+    # without the other entry it is a wrong word, as before
+    assert answers.grade("author", writer).errors == ("wrong",)
+
+
+@pytest.mark.parametrize(
+    ("entry", "given", "errors"),
+    [
+        (
+            word("de", "die Ecke", gender="f", example={"text": "An der Ecke.", "gap": "der Ecke"}),
+            "der Ecke",
+            ("form",),
+        ),
+        (
+            word(
+                "es",
+                "preguntarse",
+                "verb",
+                example={"text": "Me pregunto por qué.", "gap": "Me pregunto"},
+            ),
+            "me pregunto",
+            ("form",),
+        ),
+        (
+            word(
+                "fr", "le gramme", gender="m", example={"text": "Cent grammes.", "gap": "grammes"}
+            ),
+            "grammes",
+            ("form",),
+        ),
+    ],
+)
+def test_the_form_a_sentence_needs_is_almost_right(
+    entry: dict, given: str, errors: tuple[str, ...]
+) -> None:
+    verdict = answers.grade(given, entry)
+    assert (verdict.grade, verdict.errors) == ("almost", errors), verdict
+
+
+def test_a_missing_article_comes_before_other_languages() -> None:
+    trend = word("de", "der Trend", gender="m")
+    trend["lemma"] = "Trend"
+    english = word("en", "trend")
+    for near in ((), ("en",)):
+        verdict = answers.grade("Trend", trend, siblings=[english], near=near)
+        assert (verdict.grade, verdict.errors) == ("dont_know", ("no_article",))
+        assert verdict.other_lang is None

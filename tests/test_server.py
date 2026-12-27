@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import socket
+import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
@@ -24,7 +25,6 @@ from conftest import COURSES, correct
 from mcp import Client
 from mcp.client.auth import OAuthClientProvider
 from mcp.client.streamable_http import streamable_http_client
-from mcp.server.mcpserver import MCPServer
 from mcp.shared.auth import (
     AuthorizationCodeResult,
     OAuthClientInformationFull,
@@ -37,10 +37,11 @@ from vocabbot import plans, store
 from vocabbot.courses import Catalog
 from vocabbot.server import guides
 from vocabbot.server.accounts import Registry, SignupError, check_password
-from vocabbot.server.app import CARD, Tools, build, register
+from vocabbot.server.app import build
 from vocabbot.server.config import Settings
 from vocabbot.server.oauth import Throttle
 from vocabbot.server.service import Service
+from vocabbot.server.tools import CARD, Tools, tools_of
 
 PASSWORD = "correct horse battery"
 REDIRECT = "http://localhost:3030/callback"
@@ -142,13 +143,59 @@ def test_the_administrator_collects_the_logs_of_those_who_agree(
     assert "research since" in listed["ola"] and "research" not in listed["jan"]
 
 
+def test_the_administrator_reads_only_the_reports_that_were_sent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from vocabbot import session
+    from vocabbot.server.cli import main
+
+    registry = Registry(tmp_path / "accounts.db")
+    ola = registry.signup("ola", PASSWORD, None, True)
+    learner = store.Learner(tmp_path / "learners" / ola.id)
+    catalog = Catalog()
+    sent, private, skipped, withdrawn = [entry["id"] for entry in catalog.entries()[:4]]
+    now = datetime(2026, 9, 7, 10, tzinfo=timezone.utc)
+
+    def flag(entry: str, **how: Any) -> dict[str, Any]:
+        return session.flag(learner, catalog, f"{entry}#p", now, **how)
+
+    assert flag(sent, note="Zły\trodzajnik\x1b[31m\nw zdaniu", send=True)["sent"] is True
+    assert flag(private, note="tylko dla mnie")["sent"] is False
+    assert flag(skipped, skip=True, send=True)["sent"] is False
+    flag(withdrawn, note="pomyłka", send=True)
+    flag(withdrawn, clear=True)
+    assert main(["--data", str(tmp_path), "reports"]) == 0
+    said = capsys.readouterr()
+    [line] = said.out.splitlines()
+    entry = catalog.entry(sent)
+    assert entry is not None
+    # one line, without control characters and without the account
+    assert line.split("\t") == [
+        "2026-09-07",
+        sent,
+        entry["display"],
+        entry["gloss"]["pl"],
+        "Zły rodzajnik [31m w zdaniu",
+    ]
+    assert "ola" not in said.out + said.err and ola.id not in said.out + said.err
+    assert main(["--data", str(tmp_path), "reports", "--since", "2026-09-08"]) == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_throttle_blocks_after_repeated_failures() -> None:
     throttle = Throttle()
     for _ in range(Throttle.PER_LOGIN):
         throttle.fail("10.0.0.1", "Ola", now=1000.0)
+    assert throttle.blocked("10.0.0.1", "ola", now=1001.0)
+    assert not throttle.blocked("10.0.0.1", "kasia", now=1001.0)
+    # a stranger's guesses do not keep the owner out; guesses from everywhere stop at last
+    assert not throttle.blocked("10.0.0.2", "ola", now=1001.0)
+    for guess in range(Throttle.EVERYWHERE - Throttle.PER_LOGIN):
+        throttle.fail(f"10.0.1.{guess}", "ola", now=1000.0)
     assert throttle.blocked("10.0.0.2", "ola", now=1001.0)
-    assert not throttle.blocked("10.0.0.2", "kasia", now=1001.0)
-    assert not throttle.blocked("10.0.0.2", "ola", now=1000.0 + Throttle.WINDOW + 1)
+    assert not throttle.blocked("10.0.0.1", "ola", now=1000.0 + Throttle.WINDOW + 1)
+    throttle.sweep(now=1000.0 + Throttle.WINDOW + 1)
+    assert not throttle._failures
 
 
 # ---------------------------------------------------------------- settings
@@ -270,6 +317,43 @@ def test_accounts_learn_apart_and_paths_stay_on_the_server(tmp_path: Path) -> No
     assert status["ok"] and str(tmp_path) not in json.dumps(status)
 
 
+def test_the_folder_of_an_account_stays_in_memory_between_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    learning = _service(tmp_path)
+    ola, jan = "a" * 32, "b" * 32
+    for account in (ola, jan):
+        preview = learning.setup(account, ["de:a1"], 5, ["new_words=show"])
+        assert learning.call(account, ["commit", "--confirm", preview["token"]])["ok"]
+    catalog = Catalog(COURSES)
+
+    def study(account: str) -> int:
+        card = learning.call(account, ["next"])["items"][0]["card"]
+        line = json.dumps({"card": card, "answer": correct(catalog, card)})
+        return int(learning.call(account, ["answer", "--batch", "--stdin"], line)["left"]["new"])
+
+    assert [study(ola) for _ in range(3)] == [4, 3, 2]
+    kept = learning._kept[ola]
+    assert kept.size() == 3 and kept.readings <= 1
+    # a change of the plan and a row from elsewhere count at the next call
+    change = learning.call(ola, ["plan", "set", "new_per_day=6"])
+    assert learning.call(ola, ["commit", "--confirm", change["token"]])["ok"]
+    today = learning.call(ola, ["today"])
+    assert today["left"]["new"] == 3 and learning._kept[ola] is kept
+    row = {**kept.rows()[0][-1], "card": "de-c90031#p", "ts": "2026-01-02T03:04:05.000000Z"}
+    row["day"] = "2026-01-02"
+    with (learning.folder(ola) / store.REVIEWS).open("a", encoding="utf-8", newline="\n") as log:
+        log.write(json.dumps(row) + "\n")
+    assert learning.call(ola, ["status"])["languages"]["de"]["cards"] == 4
+    # only so many rows stay: the account used longest ago leaves first
+    monkeypatch.setattr("vocabbot.server.service.KEPT_ROWS", 4)
+    study(jan)
+    assert list(learning._kept) == [jan]
+    assert learning.call(ola, ["today"])["done"]["new"] == 3
+    learning.remove(jan)
+    assert jan not in learning._kept
+
+
 def test_options_cannot_be_smuggled_in_values(tmp_path: Path) -> None:
     service = _service(tmp_path)
     one = "c" * 32
@@ -287,11 +371,9 @@ def test_options_cannot_be_smuggled_in_values(tmp_path: Path) -> None:
 
 
 def test_the_guides_name_only_tools_that_exist(tmp_path: Path) -> None:
-    server: MCPServer = MCPServer(name="vocabbot-test")
     registry = Registry(tmp_path / "accounts.db")
-    register(server, Tools(_service(tmp_path), registry))
-    names = {tool.name for tool in anyio.run(server.list_tools)}
-    assert len(names) == 23
+    names = {tool.name for tool in tools_of(Tools(_service(tmp_path), registry))}
+    assert len(names) == 24
     mentioned: set[str] = set(re.findall(r"vocab_[a-z_]+", guides.INSTRUCTIONS))
     for topic in guides.TOPICS:
         text = guides.guide(topic)
@@ -417,7 +499,7 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
         ):
             listed = {tool.name: tool for tool in (await client.list_tools()).tools}
             tools = set(listed)
-            assert "vocab_next" in tools and len(tools) == 23
+            assert "vocab_next" in tools and len(tools) == 24
             icons = client.server_info.icons or []
             assert [(icon.src, icon.mime_type) for icon in icons] == [
                 (f"{live.url}/static/vocabbot.png", "image/png")
@@ -485,8 +567,8 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
                 then_next=True,
             )
             assert chained["results"][0]["grade"] == "know"
-            assert chained["counter"] == "Postęp: 4/6 · nowe 4/6 · do utrwalenia 1"
-            assert chained["next"]["counter"] == chained["counter"]
+            assert chained["next"]["counter"] == "Postęp: 4/6 · nowe 4/6 · do utrwalenia 1"
+            assert "counter" not in chained  # said once, in `next`
             assert len(chained["next"]["items"]) == 1
             assert chained["next"]["items"][0]["card"] != card
             # the learner chooses the stage and adds to the day
@@ -496,7 +578,7 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
             more = await _call(client, "vocab_add_today", count=2)
             assert more["added"] == {"new": 2, "reviews": 0}
             assert more["next"]["stage"] == "new"
-            assert more["counter"] == "Postęp: 4/8 · nowe 4/8 · do utrwalenia 1"
+            assert more["next"]["counter"] == "Postęp: 4/8 · nowe 4/8 · do utrwalenia 1"
             known = await _call(
                 client,
                 "vocab_grade",
@@ -577,35 +659,39 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
 
     anyio.run(sign_in_again)
 
-    # a refresh gives a new pair; the old refresh token and the old access token end
+    # a refresh gives a new pair, and so does the same refresh sent twice; a minute later the
+    # old tokens end, and an old refresh token that comes back ends the connection
     tokens, client_info = first["tokens"], first["client"]
     with httpx2.Client(base_url=live.url) as web:
-        refreshed = web.post(
-            "/token",
-            data={
+
+        def refresh(token: str | None) -> Any:
+            form = {
                 "grant_type": "refresh_token",
-                "refresh_token": tokens.refresh_token,
+                "refresh_token": token or "",
                 "client_id": client_info.client_id,
                 "client_secret": client_info.client_secret or "",
-            },
-        )
-        assert refreshed.status_code == 200, refreshed.text
-        again = web.post(
-            "/token",
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": tokens.refresh_token,
-                "client_id": client_info.client_id,
-                "client_secret": client_info.client_secret or "",
-            },
-        )
-        assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
-        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
-        headers = {"accept": "application/json, text/event-stream"}
-        old = web.post(
-            "/mcp", json=call, headers={**headers, "authorization": f"Bearer {tokens.access_token}"}
-        )
-        assert old.status_code == 401
+            }
+            return web.post("/token", data=form)
+
+        def listed(token: str | None) -> int:
+            call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+            accept = "application/json, text/event-stream"
+            headers = {"accept": accept, "authorization": f"Bearer {token}"}
+            return web.post("/mcp", json=call, headers=headers).status_code
+
+        one, two = refresh(tokens.refresh_token), refresh(tokens.refresh_token)
+        assert one.status_code == two.status_code == 200, two.text
+        assert listed(tokens.access_token) == listed(one.json()["access_token"]) == 200
+        with sqlite3.connect(live.database) as db:
+            db.execute("UPDATE tokens SET rotated = rotated - 61 WHERE rotated IS NOT NULL")
+            db.execute("UPDATE tokens SET expires = expires - 61 WHERE kind = 'access'")
+        db.close()
+        assert listed(tokens.access_token) == 401
+        assert listed(two.json()["access_token"]) == 200
+        reused = refresh(tokens.refresh_token)
+        assert reused.status_code == 400 and reused.json()["error"] == "invalid_grant"
+        assert listed(two.json()["access_token"]) == 401
+        assert refresh(two.json()["refresh_token"]).status_code == 400
 
 
 def test_the_endpoints_describe_the_server_and_refuse_strangers(live: Settings) -> None:

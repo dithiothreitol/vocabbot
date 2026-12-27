@@ -20,6 +20,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Callable
+from datetime import tzinfo
 from typing import Any
 from urllib.parse import quote
 
@@ -29,7 +30,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from vocabbot import __version__, assets, store
+from vocabbot import __version__, assets, quiz, store
 from vocabbot.courses import CARD_ID
 from vocabbot.server import mail, pages
 from vocabbot.server.accounts import Account, Registry, SignupError, valid_email
@@ -39,6 +40,7 @@ from vocabbot.server.service import ASSIGNMENT, Service
 
 COOKIE = "vocabbot_session"
 NEXT = re.compile(r"^/(?:app/|account|device)[A-Za-z0-9/?=&._%-]*$")
+INVITE = re.compile(r"^[A-Za-z0-9-]{12,20}$")
 LANG = re.compile(r"^[a-z]{2}$")
 LEVELS = re.compile(r"^[abcABC][12]([-,][abcABC][12])*$")
 TOKEN = re.compile(r"^[0-9a-f]{16}$")
@@ -95,8 +97,25 @@ def _number(body: dict[str, Any], key: str, low: int, high: int, default: int) -
     return number
 
 
-def _answer_line(card: str, answer: str) -> str:
-    return json.dumps({"card": card, "answer": answer}, ensure_ascii=False)
+def _whole(body: dict[str, Any], key: str, high: int) -> int | None:
+    """A number the page may leave out: which question of the day it answers, how long it took."""
+    value = body.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= high:
+        raise BadInput(key)
+    return value
+
+
+def _measured(body: dict[str, Any]) -> dict[str, int]:
+    """The question's number (`turn`), so a request sent again saves nothing twice, and the
+    milliseconds the learner took (`ms`)."""
+    given = {"turn": _whole(body, "turn", 1000), "ms": _whole(body, "ms", 3_600_000)}
+    return {key: value for key, value in given.items() if value is not None}
+
+
+def _answer_line(card: str, answer: str, **measured: int) -> str:
+    return json.dumps({"card": card, "answer": answer, **measured}, ensure_ascii=False)
 
 
 class Web:
@@ -190,7 +209,19 @@ class Web:
             target = self._next(request.query_params.get("next"))
             if self.account_of(request) is not None:
                 return RedirectResponse(target, status_code=303)
-            page = pages.web_sign_in(loc, target, open_signup, mail_ready, research=research)
+            # the link of an invitation opens the new account with its code filled in
+            invite = str(request.query_params.get("invite") or "").strip()
+            typed = pages.Typed(tab="signup", invite=invite) if INVITE.match(invite) else None
+            note = "web.session_ended" if "expired" in request.query_params else ""
+            page = pages.web_sign_in(
+                loc,
+                target,
+                open_signup,
+                mail_ready,
+                typed=typed or pages.NOTHING,
+                note=note,
+                research=research,
+            )
             return pages.respond(loc, page)
         if not self.origin_ok(request):
             page = pages.web_sign_in(
@@ -199,24 +230,15 @@ class Web:
             return pages.respond(loc, page, 403)
         form = await request.form()
         target = self._next(form.get("next"))
-        login = str(form.get("login") or "")[:100]
+        filled = pages.typed(form)
+        login, email = filled.login, filled.email
         password = str(form.get("password") or "")
-        tab = "signup" if form.get("action") == "signup" else "login"
-        agreed = bool(research) and form.get("research") == "yes"
         address = self._address(request)
         loc = loc.at(f"/app/login?next={quote(target)}")
 
         def refuse(error: str, status: int = 400) -> Response:
             page = pages.web_sign_in(
-                loc,
-                target,
-                open_signup,
-                mail_ready,
-                error,
-                login,
-                tab,
-                research=research,
-                agreed=agreed,
+                loc, target, open_signup, mail_ready, error, filled, research=research
             )
             return pages.respond(loc, page, 429 if error == "throttled" else status)
 
@@ -224,10 +246,9 @@ class Web:
             return refuse("throttled")
         zone = browser_zone(form.get("tz"))
         account: Account | None
-        if tab == "signup":
+        if filled.tab == "signup":
             if password != str(form.get("password2") or ""):
                 return refuse("password_mismatch")
-            email = str(form.get("email") or "").strip()
             if email and not (mail_ready and valid_email(email)):
                 return refuse("bad_email")
             try:
@@ -235,7 +256,7 @@ class Web:
                     self.registry.signup,
                     login,
                     password,
-                    str(form.get("invite") or ""),
+                    filled.invite,
                     open_signup,
                 )
             except SignupError as exc:
@@ -243,7 +264,7 @@ class Web:
                     self.throttle.fail(address, login)
                 return refuse(exc.code)
             self.registry.set_timezone(account.id, zone)
-            if agreed:
+            if research and filled.agreed:
                 self.registry.set_research(account.id, True)
             if email:
                 await anyio.to_thread.run_sync(self.registry.set_email, account.id, email)
@@ -272,24 +293,31 @@ class Web:
         account: Account,
         message: str | None = None,
         error: str | None = None,
+        token: str = "",
     ) -> Response:
-        """The account page, with a message (the name of its text) or an error."""
+        """The account page, with a message (the name of its text) or an error; `token` is a
+        session opened by this very answer."""
         loc = self._loc(request).at("/account")
         page = pages.account(
             loc,
             account.login,
             account.created,
-            self.csrf_of(self.session_token(request)),
+            self.csrf_of(token or self.session_token(request)),
             has_email=self.registry.has_email(account.id),
             mail_ready=self.settings.mail.ready,
             grants=self.registry.grants(account.id),
             can_export=(self.service.folder(account.id) / store.PLAN).is_file(),
             research=self.settings.research,
             research_since=self.registry.research_since(account.id),
+            zone=self._zone(account.id),
             message=loc.say(message) if message else None,
             error=error,
         )
         return pages.respond(loc, page, 400 if error else 200)
+
+    def _zone(self, account: str) -> tzinfo:
+        """The time zone of the account's pages: its own, or the server's."""
+        return store.zone(self.registry.timezone(account)) or self.settings.tzinfo()
 
     async def account(self, request: Request) -> Response:
         account = self.account_of(request)
@@ -303,10 +331,23 @@ class Web:
         action = form.get("action")
         # the address decides where a new password goes, so it changes with the password
         password = str(form.get("password") or "")
-        if action in ("email", "email_remove") and not await self._password_ok(
+        if action in ("email", "email_remove", "password") and not await self._password_ok(
             request, account, password
         ):
             return self._account_page(request, account, error="wrong_password")
+        if action == "password":
+            new = str(form.get("new") or "")
+            if new != str(form.get("new2") or ""):
+                return self._account_page(request, account, error="password_mismatch")
+            try:
+                await anyio.to_thread.run_sync(self.registry.set_password, account.id, new)
+            except SignupError as exc:
+                return self._account_page(request, account, error=exc.code)
+            # the change ended every session and connection; this browser goes on in a new one
+            token = self.registry.open_session(account.id)
+            return self._cookie(
+                self._account_page(request, account, "web.password_saved", token=token), token
+            )
         if action == "email" and self.settings.mail.ready:
             try:
                 email = str(form.get("email") or "")
@@ -521,10 +562,13 @@ class Web:
 
     async def worker(self, request: Request) -> Response:
         return Response(
-            pages.static_text("sw.js").replace("/*VOCABBOT_VERSION*/", __version__),
+            pages.worker(),
             media_type="text/javascript",
             headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/app/"},
         )
+
+    async def offline(self, request: Request) -> Response:
+        return HTMLResponse(pages.offline(), headers=pages.HEADERS)
 
     async def script(self, request: Request) -> Response:
         return Response(
@@ -612,17 +656,19 @@ class Web:
             argv = ["course", "list"]
         elif method == "GET" and name == "quiz":
             lang = str(body.get("lang") or "")
-            levels = str(body.get("levels") or "a1-b2")
+            levels = str(body.get("levels") or "a1")
             if not LANG.match(lang):
                 raise BadInput("lang")
             if not LEVELS.match(levels):
                 raise BadInput("levels")
-            count = _number(body, "count", 1, 20, 6)
-            argv = ["quiz", "--lang", lang, "--levels", levels.lower(), "--count", str(count)]
+            count = _number(body, "count", 1, quiz.MAX_PER_LEVEL, quiz.STEP)
+            skip = _number(body, "skip", 0, quiz.MOST, 0)
+            argv = ["quiz", "--lang", lang, "--levels", levels.lower()]
+            argv += ["--count", str(count), "--skip", str(skip)]
         elif method == "POST" and name == "answer":
             card = _card(body)
             argv = ["answer", "--batch", "--stdin", "--next"]
-            text = _answer_line(card, _text(body, "answer", 500))
+            text = _answer_line(card, _text(body, "answer", 500), **_measured(body))
         elif method == "POST" and name == "reveal":
             argv = ["reveal", "--card", _card(body)]
         elif method == "POST" and name == "grade":
@@ -630,14 +676,27 @@ class Web:
             if grade not in GRADES:
                 raise BadInput("grade")
             argv = ["grade", "--card", _card(body), "--grade", str(grade), "--next"]
+            for name_of, number in _measured(body).items():
+                argv += [f"--{name_of}", str(number)]
         elif method == "POST" and name == "regrade":
             grade = body.get("grade")
             if grade not in GRADES[1:]:
                 raise BadInput("grade")
             argv = ["regrade", "--card", _card(body), "--grade", str(grade)]
+            if body.get("first") is True:
+                argv.append("--first")
         elif method == "POST" and name == "flag":
-            card = _card(body)
-            argv = ["flag", "--card", card, "--clear" if body.get("clear") else "--skip"]
+            argv = ["flag", "--card", _card(body)]
+            if body.get("clear"):
+                argv.append("--clear")
+            elif body.get("report") is True:
+                # the learner sends the mistake to the author of the courses
+                argv.append("--send")
+                text = _text(body, "note", store.NOTE_MAX)
+                if text.strip():
+                    argv.append("--stdin")
+            else:
+                argv.append("--skip")
         elif method == "POST" and name == "note":
             card = _card(body)
             if body.get("clear"):
@@ -715,6 +774,7 @@ class Web:
             Route("/app/logout", self.sign_out, methods=["POST"]),
             Route("/app/manifest.webmanifest", self.manifest, methods=["GET"]),
             Route("/app/sw.js", self.worker, methods=["GET"]),
+            Route("/app/offline", self.offline, methods=["GET"]),
             Route("/static/app.js", self.script, methods=["GET"]),
             Route(pages.STYLE, self.style, methods=["GET"]),
             Route(pages.SVG_ICON, self.svg, methods=["GET"]),

@@ -93,8 +93,8 @@ def preview(
     }
 
 
-def commit(token: str, folders: list[Path], now: datetime, via: str) -> dict[str, Any]:
-    """Apply the change stored under `token`, exactly as it was previewed."""
+def pending(token: str, folders: list[Path], now: datetime) -> tuple[Path, dict[str, Any]]:
+    """The change that waits under `token`: its file and its record; or a refusal."""
     if not TOKEN.match(token):
         raise VocabError("bad_token", token=token)
     found = next(
@@ -110,6 +110,12 @@ def commit(token: str, folders: list[Path], now: datetime, via: str) -> dict[str
     for change in record["changes"]:
         if _sha(Path(change["path"])) != change["base"]:
             raise VocabError("changed_since_preview", file=change["path"])
+    return found, record
+
+
+def commit(token: str, folders: list[Path], now: datetime, via: str) -> dict[str, Any]:
+    """Apply the change stored under `token`, exactly as it was previewed."""
+    found, record = pending(token, folders, now)
     skipped: list[str] = []
     for change in record["changes"]:
         path = Path(change["path"])

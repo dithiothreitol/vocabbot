@@ -14,7 +14,7 @@ server itself uses no model.
 
 | Address | Purpose |
 |---|---|
-| `/mcp` | the MCP endpoint with 23 tools; every call needs an access token, which names the account |
+| `/mcp` | the MCP endpoint with 24 tools; every call needs an access token, which names the account |
 | `/.well-known/oauth-protected-resource/mcp` | where the tokens come from (RFC 9728) |
 | `/.well-known/oauth-authorization-server` | the authorization server's metadata (RFC 8414) |
 | `/register`, `/authorize`, `/token`, `/revoke` | OAuth 2.1: dynamic client registration, PKCE with S256, refresh tokens that change at every use, the resource indicator (RFC 8707) and the issuer in the sign-in response (RFC 9207) |
@@ -33,15 +33,23 @@ server itself uses no model.
 - The tools run the commands of the `vocabbot` program on the account's
   folder (`learners/<account>/`) and return the same JSON as the plugin's
   skills read. The guarantees stay the same: a card under review shows only
-  its question, the engine grades every answer, and a change of the plan or
-  own words waits for a preview and the learner's yes.
+  its question, the engine grades a typed answer and the learner grades their
+  own recall after "pokaż", the model sets no grade, and a change of the plan
+  or own words waits for a preview and the learner's yes.
 - `vocab_guide` gives the model the rules and the steps of the plugin's
   skills, with the tools in place of the commands: the daily session, the
   setup and the plan, the coach, own words.
 - `accounts.db` holds the logins with scrypt hashes of the passwords.
   Invitation codes, sign-in requests, authorization codes and tokens are
   kept only as SHA-256 hashes. An access token is valid for an hour and a
-  refresh token for 90 days.
+  refresh token for 90 days. Once an hour the server removes what expired.
+- The addresses open without an account (the registration of an application,
+  the sign-in, the device codes) have a limit of size and a limit of calls an
+  hour for one IP address (`server/guard.py`), and failed sign-ins have a
+  limit within 15 minutes. Over a limit the answer is 429.
+- Longer calculations (fitting the schedule and comparing it) run one at a
+  time on the whole server and at most 6 an hour for an account, so they do
+  not slow other people's sessions down.
 - After a sign-in, the server sends the learner back only to the addresses
   of Claude (`claude.ai`, `claude.com`), ChatGPT (`chatgpt.com`) and to the
   learner's own computer (`localhost`, `127.0.0.1`).
@@ -71,7 +79,9 @@ docker compose -f deploy/compose.yaml up -d --build
 docker compose -f deploy/compose.yaml exec vocabbot vocabbot-server invite --note "Ola"
 ```
 
-`https://<domain>/health` answers with the version once the server runs. The
+The image installs the packages in the versions of `uv.lock`, the ones the
+tests run with. `https://<domain>/health` answers with the version once the
+server runs. The
 data of every account lives in the `vocabbot-data` volume; a copy of that
 volume is a complete backup.
 
@@ -135,10 +145,11 @@ accounts with the same program (in Docker, after
 
 | Command | What it does |
 |---|---|
-| `vocabbot-server invite --note "Ola" [--uses 1] [--days 14]` | a new invitation code |
+| `vocabbot-server invite --note "Ola" [--uses 1] [--days 14]` | a new invitation code and, when the server knows its address (`VOCABBOT_SERVER_URL` or `--url`), the link `/app/login?invite=<code>`, which opens the form of a new account with the code filled in |
 | `vocabbot-server accounts` | the accounts with their last activity, and the invitations |
 | `vocabbot-server password <login>` | a new password from standard input; the account's connections end |
 | `vocabbot-server delete <login> --yes` | removes the account with its plan, log and own words |
+| `vocabbot-server reports [--since YYYY-MM-DD]` | the mistakes in course entries that learners sent to the author: the day, the entry, its meaning and the description, without the login; a withdrawn report leaves the list |
 | `vocabbot-server research <file>` | the logs of the learners who agree to research now, as one zip (`-` writes it to standard output) |
 
 `--open-signup` (or `VOCABBOT_OPEN_SIGNUP=1` in `deploy/.env`) lets anyone
@@ -182,7 +193,8 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 - **The session page** (`/app/`) runs the session in a browser, also on a
   phone and from its home screen, without a chat application and without a
   model: the day's cards with the choice of stage, typing and "pokaż" with
-  the learner's own grade, recordings, notes, words put aside, more words and
+  the learner's own grade, recordings, notes, words put aside, reports of
+  mistakes in entries, a session in one chosen language, more words and
   reviews, progress with an activity map and the forecast, changes of the
   plan as previews and the first plan with a placement test. Every step runs
   a command of the engine through `/api/<name>`, so a question comes without
@@ -194,8 +206,9 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 - **The account page** (`/account`) lists the connected applications and
   computers with their last use and disconnects any of them, gives the data
   as a zip in the form of a learning folder, keeps an optional e-mail address
-  for password recovery (only as a scrypt hash) and removes the account after
-  the password. On a server that asks for the consent to research it also
+  for password recovery (only as a scrypt hash), changes the password (which
+  ends the other sessions and connections) and removes the account after the
+  password. On a server that asks for the consent to research it also
   gives and withdraws the consent.
 - **Learning folders.** `vocabbot login` signs the program in (through the
   browser, or with a code confirmed on `/device`) and links a folder to the
@@ -255,6 +268,8 @@ session as text, with a link to the recording beside the IPA.
 The server keeps the login, the password hash, the plan, the log of answers,
 own words, notes, reports of mistakes in the course, the account's time zone
 and the list of connected applications and computers with their last use.
+With the command `reports` the administrator reads only the reports a learner
+sent to the author of the courses.
 The e-mail address is optional and reaches the server only as a hash. The
 server needs no name. A server that asks for the consent to research also
 keeps when an account agreed and to which wording. The chat application processes the conversation under its own

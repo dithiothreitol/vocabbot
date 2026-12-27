@@ -3,6 +3,74 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 18 of the plan: corrections after a full review of the learning rules,
+the session page and the server.
+
+### Added
+
+- **A session in one language**: `--lang` of `today`, `next` and `drill`, the
+  field `lang` of the tools and a choice on the session page. The cards of the
+  other languages keep their dates.
+- **A day in minutes**: the plan's `day_minutes` keeps a day within a number
+  of minutes, and the first plan comes in a few lines with its expected time.
+  After a break the overdue reviews come in parts and new words wait until
+  they are done. A `review_limit` now slows the new words too.
+- **Own words can be corrected**: `vocabbot words list`, `words add --replace
+  CARD` and the tool `vocab_words`. A corrected word keeps its reviews, and a
+  word put aside can be added anew.
+- **Reports of mistakes for the author of the courses**: "Zgłoś błąd" on the
+  session page, `flag --send` and `send` of `vocab_flag`, always at the
+  learner's own decision. `vocabbot-server reports` lists them without the
+  account. Other reports stay private as before.
+- A word forgotten many times suggests a note with its result, and a word
+  repeated in the drill straight after itself says that it is the only one left.
+- The account page changes the password. An invitation has a link that opens
+  the form of a new account with the code filled in.
+- The privacy page says that recordings load from Wikimedia Commons.
+- The program's help (`--help`) is in Polish.
+
+### Changed
+
+- **Grading.** Another word of the course with the same meaning is asked again
+  and saves nothing. British and American spellings are both right. A capital
+  letter and a hyphen are a remark and leave the grade as it is, except in the
+  spelling of German nouns. A noun without its article gets the reason "brak
+  rodzajnika" instead of a word of another language. The grade of a word known
+  before the course is now called "znane wcześniej".
+- **Saved answers.** The same answer sent twice is saved once, from a page, a
+  chat or a second device. An own grade "wiem" or "prawie" needs the answer on
+  screen first. Every grade of the day can be changed, also "znane wcześniej"
+  and the day's first grade after the drill.
+- **The numbers.** Only days with measured answers count as usual minutes, a
+  planned day off does not end the row of days, a word shown once is not a
+  settled word, and after a move to a western time zone the day goes on.
+- **The placement test** goes on in steps until the share of known words
+  decides about a level. In a simulation its error fell from 42% to 13%.
+- **The gap of a sentence** covers the form the question asks for, or the
+  question says that the form differs. A sentence that shows its answer beside
+  the gap is not used.
+- **The session page**: an answer waits for the network instead of being lost,
+  the main buttons and the field stay on a phone's screen, levels, languages
+  and pauses change with buttons, and the page says how long the rest of the
+  day takes. An Enter held down or a second tap no longer grades the next card.
+- **The tools** (24): no result names a word the session still asks for, an
+  unknown field is refused, messages speak the language of a chat, results
+  and guides are shorter, and in applications that support forms the learner
+  confirms a change in a form of the application.
+- **The plugin** uses the tools of a connected VocabBot server, so that a
+  learner keeps one record. Its confirmation hook covers PowerShell, file
+  writes and the connector's `vocab_commit`.
+- **The server** answers from a state kept between calls: an answer with the
+  next card takes about 0.05 s with a log of 40,000 rows, from more than a
+  second. The image installs the versions of `uv.lock`, long calculations run
+  one at a time, the addresses open without an account have limits, expired
+  records are removed every hour, and editors such as VS Code and Cursor can
+  register.
+- Courses 2026.12.1: a new sentence for *die Decke*, *saw* and *vestido*, and
+  *la galleria* no longer accepts *il museo*.
+
 ## 1.0.0-rc.17 - 2026-12-26
 
 Stage 17 of the plan: a consent to research on the server, so that a learner

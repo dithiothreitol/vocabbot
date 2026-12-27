@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from vocabbot import (
     __version__,
@@ -73,8 +73,7 @@ class Context:
                 return date.fromisoformat(self.args.today)
             except ValueError:
                 raise VocabError("bad_day", value=self.args.today) from None
-        learner = self.learner()
-        return store.learning_day(self.now, int(learner.plan()["day_starts_at"]), learner.zone())
+        return self.learner().today(self.now)
 
     def interactive(self) -> bool:
         return not self.args.json and sys.stdin.isatty() and sys.stdout.isatty()
@@ -106,8 +105,17 @@ def read_stdin() -> str:
     return text
 
 
+def _whole(value: Any) -> int | None:
+    """A whole number from 0, or None for anything else."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
 def answer_lines(text: str) -> list[tuple[int, dict[str, Any] | None]]:
-    """JSON lines {"card": ..., "answer": ...}; a line that is not one gives None."""
+    """JSON lines {"card": ..., "answer": ...}; a line that is not one gives None.
+
+    A line may also hold the question's number (`turn`) and the milliseconds the
+    answer took (`ms`).
+    """
     out: list[tuple[int, dict[str, Any] | None]] = []
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip():
@@ -116,17 +124,26 @@ def answer_lines(text: str) -> list[tuple[int, dict[str, Any] | None]]:
             item = json.loads(line)
             if not isinstance(item["answer"], str):
                 raise TypeError
-            out.append((number, {"card": str(item["card"]), "answer": item["answer"]}))
+            given = {"card": str(item["card"]), "answer": item["answer"]}
+            numbers = {key: _whole(item.get(key)) for key in ("turn", "ms")}
+            out.append((number, {**given, **numbers}))
         except (ValueError, KeyError, TypeError):
             out.append((number, None))
     return out
+
+
+def preview_lines(preview: dict[str, Any]) -> list[str]:
+    """The lines of a preview, those of a new plan after its short description."""
+    if not preview.get("overview"):
+        return list(preview["preview"])
+    return [*preview["overview"], "", assets.text("plan.details"), *preview["preview"]]
 
 
 def finish_preview(ctx: Context, preview: dict[str, Any]) -> dict[str, Any]:
     """In a terminal ask the question; otherwise return the preview with its token."""
     if not ctx.interactive():
         return preview
-    for line in preview["preview"]:
+    for line in preview_lines(preview):
         print(line)
     reply = input(assets.text("gate.confirm")).strip().lower()
     if reply in ("t", "tak", "y", "yes"):
@@ -153,9 +170,7 @@ def _tag(code: str) -> str:
 
 def describe_question(q: dict[str, Any]) -> str:
     if q["ask"] == "word":
-        extras = [assets.text(f"pos.{q['pos']}")] if q.get("pos") else []
-        if q.get("with_article"):
-            extras.append(assets.text("drill.with_article"))
+        extras = courses.question_details(q)
         text = f"{q['meaning']} ({', '.join(extras)})" if extras else str(q["meaning"])
         if q.get("hint"):
             text += f" [{q['hint']}]"
@@ -294,8 +309,6 @@ def render_replay(data: dict[str, Any]) -> list[str]:
 def render_summary(data: dict[str, Any]) -> list[str]:
     style = _style()
     lines = [style(assets.text("cli.day", day=data["day"], weekday=_weekday(data["day"])), "bold")]
-    if data["off"]:
-        lines.append(assets.text("cli.day_off"))
     for code, counts in data["languages"].items():
         total = counts["reviews"] + counts["new"]
         done = counts["reviews_done"] + counts["new_done"]
@@ -310,20 +323,17 @@ def render_summary(data: dict[str, Any]) -> list[str]:
         lines.append(assets.text("cli.extra", count=data["extra_new"]))
     if data.get("extra_reviews"):
         lines.append(assets.text("cli.extra_reviews", count=data["extra_reviews"]))
-    if data.get("paced"):
-        lines.append(style(assets.text("cli.paced", **data["paced"]), "dim"))
+    for note in data["notes"]:
+        lines.append(style(note["text"], "cyan" if note["code"].startswith("ahead_") else "dim"))
     if data.get("ahead_hint"):
-        hint = data["ahead_hint"]
-        lines.append(
-            style(
-                assets.text(
-                    f"cli.ahead_{hint['reason']}",
-                    count=hint["count"],
-                    weekday=_weekday(hint["day"]),
-                ),
-                "cyan",
-            )
-        )
+        count = data["ahead_hint"]["count"]
+        lines.append(style(assets.text("cli.ahead_command", count=count), "dim"))
+    following = data["tomorrow"]
+    if following.get("off"):
+        lines.append(style(assets.text("cli.tomorrow_off"), "dim"))
+    elif following["reviews"] or following["new"]:
+        numbers = {key: following[key] for key in ("reviews", "new", "minutes")}
+        lines.append(style(assets.text("cli.tomorrow", **numbers), "dim"))
     if data.get("sync"):
         lines.append(style(sync_line(data["sync"]), "dim"))
     for warning in data["warnings"]:
@@ -383,6 +393,8 @@ def render_next(data: dict[str, Any]) -> list[str]:
                 meaning=meaning,
             )
         )
+        if item.get("remark"):
+            lines.append(f"  {item['remark']}")
     if not lines:
         lines.append(assets.text("cli.done"))
     return lines
@@ -412,10 +424,14 @@ def render_answer(data: dict[str, Any]) -> list[str]:
                 render_answer(result) if "error" not in result else [result["error"]["message"]]
             )
         return lines
+    if data.get("again"):
+        return [str(data["message"])]
     word = describe_word(data["word"])
     grade = data["grade"]
     if grade in ("know", "known"):
         lines = [assets.text("cli.answer_know", word=word)]
+        if data.get("errors_pl"):
+            lines.append(assets.text("cli.remarks", errors=", ".join(data["errors_pl"])))
     elif grade == "almost":
         errors = ", ".join(assets.text(f"error_classes.{e}") for e in data.get("errors", []))
         lines = [assets.text("cli.answer_almost", word=word, errors=errors)]
@@ -432,6 +448,10 @@ def render_answer(data: dict[str, Any]) -> list[str]:
         lines.append(assets.text("cli.note_line", note=data["word"]["note"]))
     if data.get("next_due"):
         lines.append(assets.text("cli.next_due", due=data["next_due"]))
+    if data.get("hard"):
+        lines.append(str(data["hard"]["text"]))
+    if data.get("repeated"):
+        lines.append(str(data["message"]))
     if data.get("level_hint"):
         lines.append(assets.text("progress.level_hint", **data["level_hint"]))
     return lines
@@ -454,6 +474,8 @@ def render_status(data: dict[str, Any]) -> list[str]:
                     name=assets.language_name(code),
                     code=code,
                     cards=info["cards"],
+                    recalled=info["recalled_today"],
+                    settled=info["settled"],
                     retention=retention,
                     target=f"{target}%",
                     week=info["due_week"],
@@ -467,9 +489,13 @@ def render_status(data: dict[str, Any]) -> list[str]:
             bar = style.bar(counts["learned"], counts["total"], 16)
             lines.append(f"  {term.pad(label, 4)} {bar} {counts['learned']}/{counts['total']}")
         for leech in info["leeches"][:5]:
+            word = leech.get("word") or assets.text("cli.waiting_today")
             lines.append(
                 assets.text(
-                    "cli.status_leech", **{k: leech[k] for k in ("word", "meaning", "lapses")}
+                    "cli.status_leech",
+                    word=word,
+                    meaning=leech["meaning"],
+                    lapses=leech["lapses"],
                 )
             )
     lines.append("")
@@ -589,7 +615,7 @@ def render_preview(data: dict[str, Any]) -> list[str]:
     if "applied" in data:
         return [*data.get("lines", []), assets.text("gate.applied", summary=data["applied"])]
     expires = data["expires"][11:16] + " UTC"
-    return [*data["preview"], assets.text("gate.token", token=data["token"], expires=expires)]
+    return [*preview_lines(data), assets.text("gate.token", token=data["token"], expires=expires)]
 
 
 def render_lines(data: dict[str, Any]) -> list[str]:
@@ -661,10 +687,12 @@ def cmd_use(ctx: Context) -> dict[str, Any]:
 def cmd_today(ctx: Context) -> dict[str, Any]:
     learner, catalog, day = ctx.learner(), ctx.catalog(), ctx.day()
     if ctx.args.extra or ctx.args.reviews:
-        added = session.add_extra(learner, catalog, day, ctx.args.extra, ctx.args.reviews)
+        added = session.add_extra(
+            learner, catalog, day, ctx.args.extra, ctx.args.reviews, ctx.args.lang
+        )
         # the cards just added come next: the reviews when both were asked for
         return with_next(ctx, added, "reviews" if ctx.args.reviews else "new")
-    out = session.summary(learner, catalog, compute(learner, catalog, day))
+    out = session.summary(learner, catalog, compute(learner, catalog, day), ctx.args.lang)
     linked = remote.describe(learner.root)
     if linked is not None:
         out["sync"] = linked
@@ -682,6 +710,7 @@ def cmd_next(ctx: Context) -> dict[str, Any]:
         count=count,
         ahead=ctx.args.ahead,
         stage=ctx.args.stage,
+        lang=ctx.args.lang,
     )
 
 
@@ -706,8 +735,10 @@ def cmd_answer(ctx: Context) -> dict[str, Any]:
             given,
             ahead=ctx.args.ahead,
             source=source,
+            ms=ctx.args.ms,
+            turn=ctx.args.turn,
         )
-        return with_next(ctx, single, session.KIND_STAGE.get(single["kind"]))
+        return with_next(ctx, single, answered_stage([single]))
     results: list[dict[str, Any]] = []
     refused = 0
     for number, item in answer_lines(ctx.text()):
@@ -729,6 +760,8 @@ def cmd_answer(ctx: Context) -> dict[str, Any]:
                     given,
                     ahead=ctx.args.ahead,
                     source=source,
+                    ms=item["ms"],
+                    turn=item["turn"],
                     with_progress=False,
                 )
             )
@@ -736,24 +769,38 @@ def cmd_answer(ctx: Context) -> dict[str, Any]:
             results.append({"card": card, "error": exc.as_dict()})
             refused += 1
     counts = session.day_progress(learner, catalog, day)
-    kinds = [r["kind"] for r in results if "kind" in r]
-    stage = session.KIND_STAGE.get(kinds[-1]) if kinds else None
-    data = {"ok": refused == 0, "results": results, "refused": refused, **counts}
-    return with_next(ctx, data, stage)
+    data: dict[str, Any] = {"ok": refused == 0, "results": results, "refused": refused, **counts}
+    hint = next((r["level_hint"] for r in results if r.get("level_hint")), None)
+    if hint is not None:
+        data["level_hint"] = hint  # once a day, so it stands where every result holds it
+    return with_next(ctx, data, answered_stage(results))
+
+
+def answered_stage(results: list[dict[str, Any]]) -> str | None:
+    """The stage the next cards come from: that of the last answer saved now.
+
+    An answer saved before (`repeated`) or a card asked again leaves the engine's order.
+    """
+    kinds = [r["kind"] for r in results if "kind" in r and not r.get("repeated")]
+    return session.KIND_STAGE.get(kinds[-1]) if kinds else None
 
 
 def with_next(ctx: Context, data: dict[str, Any], stage: str | None = None) -> dict[str, Any]:
     """With --next, the result also holds the next cards, so a card needs one call.
 
     The next cards stay in the stage of the card just answered: a learner who
-    chose the new words while reviews wait gets the next new word.
+    chose the new words while reviews wait gets the next new word. With --lang they
+    stay in one language too, and the counter is of that language.
     """
+    lang = getattr(ctx.args, "lang", None)
+    if lang is not None:
+        data.update(session.day_progress(ctx.learner(), ctx.catalog(), ctx.day(), lang))
     if not getattr(ctx.args, "next", False):
         return data
     count = batch_of(ctx)
     ahead = count if getattr(ctx.args, "ahead", False) else 0
     data["next"] = session.next_items(
-        ctx.learner(), ctx.catalog(), ctx.day(), count=count, ahead=ahead, stage=stage
+        ctx.learner(), ctx.catalog(), ctx.day(), count=count, ahead=ahead, stage=stage, lang=lang
     )
     return data
 
@@ -769,8 +816,10 @@ def cmd_grade(ctx: Context) -> dict[str, Any]:
         ctx.args.grade,
         ahead=ctx.args.ahead,
         source=source,
+        ms=ctx.args.ms,
+        turn=ctx.args.turn,
     )
-    return with_next(ctx, graded, session.KIND_STAGE.get(graded["kind"]))
+    return with_next(ctx, graded, answered_stage([graded]))
 
 
 def cmd_reveal(ctx: Context) -> dict[str, Any]:
@@ -779,7 +828,7 @@ def cmd_reveal(ctx: Context) -> dict[str, Any]:
         day: date | None = ctx.day()
     except VocabError:
         learner, day = None, None
-    return session.reveal(ctx.catalog(), ctx.args.card, learner, day)
+    return session.reveal(ctx.catalog(), ctx.args.card, learner, day, ahead=ctx.args.ahead)
 
 
 def cmd_note(ctx: Context) -> dict[str, Any]:
@@ -807,10 +856,13 @@ def cmd_lookup(ctx: Context) -> dict[str, Any]:
 
 
 def render_lookup(data: dict[str, Any]) -> list[str]:
-    lines = [
-        f"{match['card']} [{str(match['level']).upper()}] {describe_word(match['word'])}"
-        for match in data["matches"]
-    ]
+    lines = []
+    for match in data["matches"]:
+        card, level = match["card"], str(match["level"]).upper()
+        if match["waiting_today"]:
+            lines.append(assets.text("cli.waiting_match", card=card, level=level))
+        else:
+            lines.append(f"{card} [{level}] {describe_word(match['word'])}")
     return lines or [assets.text("cli.no_match")]
 
 
@@ -830,6 +882,7 @@ def cmd_regrade(ctx: Context) -> dict[str, Any]:
         session.now_utc(),
         ctx.args.card,
         ctx.args.grade,
+        first=ctx.args.first,
         source=source,
     )
 
@@ -859,9 +912,26 @@ def cmd_plan(ctx: Context) -> dict[str, Any]:
 
 
 def cmd_words(ctx: Context) -> dict[str, Any]:
-    learner = ctx.learner()
-    preview = words.add_preview(learner, ctx.catalog(), ctx.args.lang, ctx.text(), ctx.now)
-    return finish_preview(ctx, preview)
+    learner, catalog, day = ctx.learner(), ctx.catalog(), ctx.day()
+    if ctx.args.words_action == "list":
+        return words.listing(learner, catalog, day, ctx.args.lang)
+    lang, text = ctx.args.lang, ctx.text()
+    if ctx.args.replace:
+        fixed = words.fix_preview(learner, catalog, lang, ctx.args.replace, text, ctx.now, day)
+        return finish_preview(ctx, fixed)
+    return finish_preview(ctx, words.add_preview(learner, catalog, lang, text, ctx.now, day))
+
+
+def render_words(data: dict[str, Any]) -> list[str]:
+    lines = []
+    for item in data["words"]:
+        key = "words.list_waiting" if item.get("waiting_today") else "words.list_line"
+        line = assets.text(
+            key, card=item["card"], word=item.get("word", ""), meaning=item["meaning"]
+        )
+        aside = f" ({assets.text('words.list_aside')})" if item.get("put_aside") else ""
+        lines.append(line + aside)
+    return lines or [assets.text("words.list_empty")]
 
 
 def cmd_commit(ctx: Context) -> dict[str, Any]:
@@ -892,37 +962,42 @@ def cmd_quiz(ctx: Context) -> dict[str, Any]:
             if item is None:
                 raise VocabError("bad_batch_line", line=number)
             lines.append(item)
-        return quiz.check(catalog, lines, lenient=ctx.args.lenient)
+        try:
+            hidden = session.hidden_today(ctx.learner(), ctx.catalog(), ctx.day())
+        except VocabError:  # a test before the first plan
+            hidden = session.hidden_today(None, catalog, None)
+        return quiz.check(catalog, lines, lenient=ctx.args.lenient, hidden=hidden.holds)
     lang = (ctx.args.lang or "").strip().lower()
     installed = catalog.installed()
     if lang not in installed:
         raise VocabError("no_course", lang=lang)
     levels = store.parse_levels(ctx.args.levels) if ctx.args.levels else installed[lang]
-    data = quiz.questions(catalog, lang, levels, ctx.args.count)
-    return run_quiz(catalog, data, ctx.args.lenient) if ctx.interactive() else data
+    if ctx.interactive():
+        return run_quiz(catalog, lang, levels, ctx.args.lenient)
+    return quiz.questions(catalog, lang, levels, ctx.args.count, ctx.args.skip)
 
 
-def run_quiz(catalog: Catalog, data: dict[str, Any], lenient: bool) -> dict[str, Any]:
-    """The test in a terminal, level by level; it stops at the first level below the threshold."""
-    levels = ", ".join(level.upper() for level in data["levels"])
+def run_quiz(catalog: Catalog, lang: str, levels: list[str], lenient: bool) -> dict[str, Any]:
+    """The test in a terminal from the lowest of `levels`, step by step, until it is decided."""
+    named = ", ".join(level.upper() for level in levels)
     print(
-        assets.text("quiz.title", name=assets.language_name(data["lang"]), levels=levels),
+        assets.text("quiz.title", name=assets.language_name(lang), levels=named),
         flush=True,
     )
     given: list[dict[str, Any]] = []
-    for level in data["levels"]:
-        items = [item for item in data["items"] if item["level"] == level]
-        if not items:
-            continue
-        print("\n" + assets.text("quiz.level", level=level.upper()))
-        for n, item in enumerate(items, 1):
+    result: dict[str, Any] = {"results": [], "levels": {}, "suggested_levels": None}
+    step: dict[str, Any] | None = {"level": levels[0], "skip": 0}
+    while step is not None and step["level"] in levels:
+        level, skip = str(step["level"]), int(step["skip"])
+        title = "quiz.level_more" if skip else "quiz.level"
+        print("\n" + assets.text(title, level=level.upper()))
+        items = quiz.questions(catalog, lang, [level], quiz.STEP, skip)["items"]
+        for n, item in enumerate(items, skip + 1):
             prompt = assets.text("quiz.question", n=n, meaning=describe_question(item["question"]))
             given.append({"card": item["card"], "answer": input(prompt + "\n> ")})
         result = quiz.check(catalog, given, lenient=lenient)
-        if not result["levels"][level]["known"]:
-            print(assets.text("quiz.stop", percent=round(quiz.KNOWN_SHARE * 100)))
-            break
-    return quiz.check(catalog, given, lenient=lenient)
+        step = result.get("next")
+    return result
 
 
 def cmd_flag(ctx: Context) -> dict[str, Any]:
@@ -936,6 +1011,7 @@ def cmd_flag(ctx: Context) -> dict[str, Any]:
         note=note,
         skip=ctx.args.skip,
         clear=ctx.args.clear,
+        send=ctx.args.send,
     )
     # a word out of the queue or back in it changes the day: the result holds the counter after it
     out.update(session.day_progress(learner, catalog, ctx.day()))
@@ -963,6 +1039,7 @@ def cmd_drill(ctx: Context) -> dict[str, Any]:
         lambda: ctx.courses().installed(),
         ahead=ctx.args.ahead,
         plain=ctx.args.plain,
+        lang=ctx.args.lang,
     )
 
 
@@ -974,19 +1051,20 @@ def run_drill(
     *,
     ahead: int = 0,
     plain: bool = False,
+    lang: str | None = None,
 ) -> dict[str, Any]:
     """The terminal session; a linked folder sends its answers in the background and
     synchronises once more at the end."""
     from vocabbot import drill
 
     if sync.link_state(learner.root) is None:
-        return drill.run(learner, catalog, day, ahead=ahead, plain=plain)
+        return drill.run(learner, catalog, day, ahead=ahead, plain=plain, lang=lang)
 
     def push() -> Any:
         return remote.auto(learner.root, session.now_utc(), installed, push_only=True)
 
     with remote.Pusher(learner.root, push):
-        result = drill.run(learner, catalog, day, ahead=ahead, plain=plain)
+        result = drill.run(learner, catalog, day, ahead=ahead, plain=plain, lang=lang)
     closing = remote.auto(learner.root, session.now_utc(), installed)
     if closing is not None:
         info = remote.describe(learner.root)
@@ -1228,7 +1306,10 @@ def render_quiz(data: dict[str, Any]) -> list[str]:
         ]
     lines = []
     for n, result in enumerate(data["results"], 1):
-        word = result["word"]
+        word = result.get("word") or {
+            "meaning": result["card"],
+            "word": assets.text("cli.waiting_today"),
+        }
         lines.append(
             assets.text(
                 "quiz.result",
@@ -1258,20 +1339,27 @@ def render_flag(data: dict[str, Any]) -> list[str]:
     key = "cli.unflagged" if data["cleared"] else "cli.flagged"
     if data.get("skipped"):
         key = "cli.skipped"
-    return [assets.text(key, entry=data["entry"])]
+    lines = [assets.text(key, entry=data["entry"])]
+    if data.get("sent"):
+        lines.append(assets.text("cli.flag_sent"))
+    return lines
 
 
 def render_grade(data: dict[str, Any]) -> list[str]:
     if data["grade"] != "known":
         return render_answer(data)
     lines = [assets.text("cli.known", due=data.get("next_due", "-"))]
+    if data.get("hard"):
+        lines.append(str(data["hard"]["text"]))
+    if data.get("repeated"):
+        lines.append(str(data["message"]))
     if data.get("level_hint"):
         lines.append(assets.text("progress.level_hint", **data["level_hint"]))
     return lines
 
 
 def render_regrade(data: dict[str, Any]) -> list[str]:
-    return [
+    lines = [
         assets.text(
             "cli.regraded",
             card=data["card"],
@@ -1279,6 +1367,9 @@ def render_regrade(data: dict[str, Any]) -> list[str]:
             grade=assets.text(f"grades.{data['grade']}"),
         )
     ]
+    if data.get("next_due"):
+        lines.append(assets.text("cli.next_due", due=data["next_due"]))
+    return lines
 
 
 def render_drill(data: dict[str, Any]) -> list[str]:
@@ -1288,23 +1379,65 @@ def render_drill(data: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------- parser
 
 
+class HelpFormatter(argparse.HelpFormatter):
+    """argparse's help with its first word in the learner's language."""
+
+    def add_usage(
+        self, usage: str | None, actions: Any, groups: Any, prefix: str | None = None
+    ) -> None:
+        prefix = f"{assets.text('help.usage')} " if prefix is None else prefix
+        super().add_usage(usage, actions, groups, prefix)
+
+
+class Parser(argparse.ArgumentParser):
+    """The program's parser: its headings and mistakes read in the learner's language."""
+
+    def __init__(self, **settings: Any) -> None:
+        add_help = settings.pop("add_help", True)
+        super().__init__(**{"formatter_class": HelpFormatter, **settings, "add_help": False})
+        self._positionals.title = assets.text("help.arguments")
+        self._optionals.title = assets.text("help.options_title")
+        if add_help:
+            self.add_argument("-h", "--help", action="help", help=assets.text("help.show_help"))
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(2, assets.text("help.mistake", prog=self.prog, detail=message) + "\n")
+
+
 def build_parser(
-    parser_class: type[argparse.ArgumentParser] = argparse.ArgumentParser,
+    parser_class: type[argparse.ArgumentParser] = Parser,
 ) -> argparse.ArgumentParser:
     """The program's options; `parser_class` lets a server turn a mistake into an error."""
+    say = assets.text
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument(
-        "--json", action="store_true", help="print one JSON object (for the skills)"
-    )
-    common.add_argument("--learner", help="the learner's folder (default: the saved pointer)")
-    common.add_argument("--today", help="the learning day as YYYY-MM-DD (default: today)")
+    common.add_argument("--json", action="store_true", help=say("help.options.json"))
+    common.add_argument("--learner", help=say("help.options.learner"))
+    common.add_argument("--today", help=say("help.options.today"))
 
     parser = parser_class(
         prog="vocabbot",
-        description="Vocabulary in one to three languages at once, with spaced repetition.",
+        description=say("help.description"),
     )
-    parser.add_argument("--version", action="version", version=f"vocabbot {__version__}")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"vocabbot {__version__}",
+        help=say("help.show_version"),
+    )
     sub = parser.add_subparsers(dest="command")
+
+    def language_option(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--lang", help=say("help.options.only_lang"))
+
+    def question_options(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--turn",
+            type=int,
+            default=None,
+            help=say("help.options.turn"),
+        )
+        p.add_argument("--ms", type=int, default=None, help=say("help.options.ms"))
 
     def add(
         name: str,
@@ -1317,254 +1450,257 @@ def build_parser(
         p.set_defaults(handler=handler, render=render)
         return p
 
-    p = add("init", cmd_init, render_preview, "create a learner folder and a plan")
-    p.add_argument("folder", nargs="?", help="the folder (default: ~/VocabBot)")
+    p = add("init", cmd_init, render_preview, say("help.commands.init"))
+    p.add_argument("folder", nargs="?", help=say("help.options.folder"))
     p.add_argument(
         "--lang",
         action="append",
         default=[],
         metavar="CODE:LEVELS[:WEIGHT]",
-        help="a language, e.g. de:a1-a2 or en:b1-b2:2; repeat for up to three",
+        help=say("help.options.init_lang"),
     )
-    p.add_argument("--new", type=int, default=15, help="new words a day (default 15)")
-    p.add_argument("--base", default="pl", help="the base language (pl)")
+    p.add_argument("--new", type=int, default=15, help=say("help.options.init_new"))
+    p.add_argument("--base", default="pl", help=say("help.options.base"))
     p.add_argument(
         "--set",
         action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="another plan setting, e.g. days_off=sun; repeat as needed",
+        help=say("help.options.init_set"),
     )
 
-    p = add(
-        "use", cmd_use, render_simple("cli.use"), "use an existing learner's folder from now on"
-    )
-    p.add_argument("folder", help="the folder that holds registers/plan.json")
+    p = add("use", cmd_use, render_simple("cli.use"), say("help.commands.use"))
+    p.add_argument("folder", help=say("help.options.use_folder"))
 
-    p = add("today", cmd_today, render_summary, "the plan of the day")
-    p.add_argument("--extra", type=int, default=0, help="add this many new words to today")
+    p = add("today", cmd_today, render_summary, say("help.commands.today"))
+    p.add_argument("--extra", type=int, default=0, help=say("help.options.extra"))
     p.add_argument(
         "--reviews",
         type=int,
         default=0,
-        help="add this many reviews to today: due ones over the limit, then later ones",
+        help=say("help.options.reviews"),
     )
-    p.add_argument(
-        "--next", action="store_true", help="with --extra or --reviews: also the next cards"
-    )
+    p.add_argument("--next", action="store_true", help=say("help.options.today_next"))
+    language_option(p)
 
-    p = add("drill", cmd_drill, render_drill, "the day's session in the terminal")
-    p.add_argument(
-        "--ahead", type=int, default=0, help="also review this many cards before their day"
-    )
-    p.add_argument("--plain", action="store_true", help="plain text without colours")
+    p = add("drill", cmd_drill, render_drill, say("help.commands.drill"))
+    p.add_argument("--ahead", type=int, default=0, help=say("help.options.ahead_count"))
+    p.add_argument("--plain", action="store_true", help=say("help.options.plain"))
+    language_option(p)
 
-    p = add("next", cmd_next, render_next, "the next cards, without their answers")
-    p.add_argument(
-        "--count", type=int, default=None, help="cards to show (default: the plan's batch, 1)"
-    )
-    p.add_argument("--ahead", type=int, default=0)
+    p = add("next", cmd_next, render_next, say("help.commands.next"))
+    p.add_argument("--count", type=int, default=None, help=say("help.options.count"))
+    p.add_argument("--ahead", type=int, default=0, help=say("help.options.ahead_count"))
     p.add_argument(
         "--stage",
         choices=tuple(STAGES),
-        help="the stage to take first: reviews, new (words) or drill",
+        help=say("help.options.stage"),
     )
+    language_option(p)
 
-    p = add("answer", cmd_answer, render_answer, "grade a typed answer read from standard input")
-    p.add_argument("--card", help="the card, e.g. de-c00042#p")
-    p.add_argument("--stdin", action="store_true", help="read the answer from standard input")
+    p = add("answer", cmd_answer, render_answer, say("help.commands.answer"))
+    p.add_argument("--card", help=say("help.options.card"))
+    p.add_argument("--stdin", action="store_true", help=say("help.options.answer_stdin"))
     p.add_argument(
         "--batch",
         action="store_true",
-        help='read JSON lines {"card": ..., "answer": ...} from standard input',
+        help=say("help.options.batch"),
     )
-    p.add_argument("--ahead", action="store_true", help="accept a card before its day")
-    p.add_argument(
-        "--next", action="store_true", help="also return the next cards (the plan's batch)"
-    )
+    p.add_argument("--ahead", action="store_true", help=say("help.options.ahead"))
+    p.add_argument("--next", action="store_true", help=say("help.options.next"))
+    language_option(p)
+    question_options(p)
 
-    p = add(
-        "grade", cmd_grade, render_grade, "the learner's own grade: known, or a recognition card"
-    )
-    p.add_argument("--card", required=True)
-    p.add_argument("--grade", required=True, choices=session.SELF_GRADES)
-    p.add_argument("--ahead", action="store_true")
+    p = add("grade", cmd_grade, render_grade, say("help.commands.grade"))
+    p.add_argument("--card", required=True, help=say("help.options.card"))
     p.add_argument(
-        "--next", action="store_true", help="also return the next cards (the plan's batch)"
+        "--grade", required=True, choices=session.SELF_GRADES, help=say("help.options.grade")
     )
+    p.add_argument("--ahead", action="store_true", help=say("help.options.ahead"))
+    language_option(p)
+    question_options(p)
+    p.add_argument("--next", action="store_true", help=say("help.options.next"))
 
     p = add(
         "lookup",
         cmd_lookup,
         render_lookup,
-        "find course entries for a word or a Polish meaning read from standard input",
+        say("help.commands.lookup"),
     )
-    p.add_argument("--lang", required=True)
-    p.add_argument("--stdin", action="store_true", help="read the word from standard input")
+    p.add_argument("--lang", required=True, help=say("help.options.quiz_lang"))
+    p.add_argument("--stdin", action="store_true", help=say("help.options.word_stdin"))
 
     p = add(
         "reveal",
         cmd_reveal,
         render_reveal,
-        "the meaning of a recognition card, before the learner's own grade",
+        say("help.commands.reveal"),
     )
-    p.add_argument("--card", required=True)
+    p.add_argument("--card", required=True, help=say("help.options.card"))
+    p.add_argument("--ahead", action="store_true", help=say("help.options.ahead"))
 
-    p = add("regrade", cmd_regrade, render_regrade, "change today's last grade of a card")
-    p.add_argument("--card", required=True)
-    p.add_argument("--grade", required=True, choices=("know", "almost", "dont_know"))
+    p = add("regrade", cmd_regrade, render_regrade, say("help.commands.regrade"))
+    p.add_argument("--card", required=True, help=say("help.options.card"))
+    p.add_argument(
+        "--grade", required=True, choices=session.REGRADES, help=say("help.options.grade")
+    )
+    p.add_argument(
+        "--first",
+        action="store_true",
+        help=say("help.options.first"),
+    )
 
-    add("status", cmd_status, render_status, "progress for each language")
+    add("status", cmd_status, render_status, say("help.commands.status"))
 
-    p = add("forecast", cmd_forecast, render_forecast, "daily load and when levels are complete")
-    p.add_argument("--days", type=int, default=30)
+    p = add("forecast", cmd_forecast, render_forecast, say("help.commands.forecast"))
+    p.add_argument("--days", type=int, default=30, help=say("help.options.forecast_days"))
 
-    p = add("plan", cmd_plan, render_lines, "show or change the plan", group=True)
+    p = add("plan", cmd_plan, render_lines, say("help.commands.plan"), group=True)
     plan_sub = p.add_subparsers(dest="plan_action", required=True)
-    plan_sub.add_parser("show", parents=[common], help="show the plan").set_defaults(
+    plan_sub.add_parser("show", parents=[common], help=say("help.options.plan_show")).set_defaults(
         render=render_lines
     )
-    plan_set = plan_sub.add_parser("set", parents=[common], help="change the plan (preview first)")
-    plan_set.add_argument("assignments", nargs="+", metavar="KEY=VALUE")
+    plan_set = plan_sub.add_parser("set", parents=[common], help=say("help.options.plan_set"))
+    plan_set.add_argument(
+        "assignments", nargs="+", metavar="KEY=VALUE", help=say("help.options.assignments")
+    )
     plan_set.set_defaults(render=render_preview)
     plan_sub.add_parser(
         "fit",
         parents=[common],
-        help="FSRS-6 parameters fitted to the log, for the languages where they predict better"
-        " (preview first)",
+        help=say("help.options.plan_fit"),
     ).set_defaults(render=render_preview)
 
     p = add(
         "replay",
         cmd_replay,
         render_replay,
-        "replay the log and compare variants of the schedule with FSRS-6",
+        say("help.commands.replay"),
     )
     p.add_argument(
         "--share",
         type=float,
         default=replay.SHARE,
-        help="the earlier part of the reviews a fitted variant learns from (default 0.7)",
+        help=say("help.options.share"),
     )
-    p.add_argument(
-        "--days", type=int, default=28, help="days of the simulated load (0 leaves it out)"
-    )
+    p.add_argument("--days", type=int, default=28, help=say("help.options.replay_days"))
 
-    p = add("words", cmd_words, render_preview, "add own words (preview first)", group=True)
+    p = add("words", cmd_words, render_preview, say("help.commands.words"), group=True)
     words_sub = p.add_subparsers(dest="words_action", required=True)
-    words_add = words_sub.add_parser(
-        "add", parents=[common], help="add own words from standard input"
-    )
-    words_add.add_argument("--lang", required=True)
-    words_add.add_argument("--stdin", action="store_true")
+    words_add = words_sub.add_parser("add", parents=[common], help=say("help.options.words_add"))
+    words_add.add_argument("--lang", required=True, help=say("help.options.quiz_lang"))
+    words_add.add_argument("--stdin", action="store_true", help=say("help.options.words_stdin"))
+    words_add.add_argument("--replace", metavar="CARD", help=say("help.options.words_replace"))
     words_add.set_defaults(render=render_preview)
+    words_list = words_sub.add_parser("list", parents=[common], help=say("help.options.words_list"))
+    words_list.add_argument("--lang", help=say("help.options.words_lang"))
+    words_list.set_defaults(render=render_words)
 
-    p = add("commit", cmd_commit, render_preview, "apply a previewed change")
-    p.add_argument("--confirm", required=True, metavar="TOKEN")
+    p = add("commit", cmd_commit, render_preview, say("help.commands.commit"))
+    p.add_argument("--confirm", required=True, metavar="TOKEN", help=say("help.options.confirm"))
 
-    p = add("course", cmd_course, render_courses, "installed courses", group=True)
+    p = add("course", cmd_course, render_courses, say("help.commands.course"), group=True)
     course_sub = p.add_subparsers(dest="course_action", required=True)
-    course_sub.add_parser("list", parents=[common]).set_defaults(render=render_courses)
-    course_sub.add_parser("check", parents=[common]).set_defaults(render=render_check)
+    course_sub.add_parser(
+        "list", parents=[common], help=say("help.options.course_list")
+    ).set_defaults(render=render_courses)
+    course_sub.add_parser(
+        "check", parents=[common], help=say("help.options.course_check")
+    ).set_defaults(render=render_check)
 
     p = add(
         "quiz",
         cmd_quiz,
         render_quiz,
-        "a placement test: questions without answers, then --check grades the answers",
+        say("help.commands.quiz"),
     )
-    p.add_argument("--lang", help="the course language, e.g. de")
-    p.add_argument("--levels", help="levels to test, e.g. a1-b2 (default: every level)")
-    p.add_argument("--count", type=int, default=8, help="questions per level (default 8)")
+    p.add_argument("--lang", help=say("help.options.quiz_lang"))
+    p.add_argument("--levels", help=say("help.options.quiz_levels"))
+    p.add_argument("--count", type=int, default=quiz.STEP, help=say("help.options.quiz_count"))
+    p.add_argument("--skip", type=int, default=0, help=say("help.options.quiz_skip"))
     p.add_argument(
         "--check",
         action="store_true",
-        help='grade JSON lines {"card": ..., "answer": ...} from standard input; writes nothing',
+        help=say("help.options.quiz_check"),
     )
-    p.add_argument("--stdin", action="store_true", help="read the answers from standard input")
-    p.add_argument(
-        "--lenient", action="store_true", help="a missing diacritic does not lower a grade"
-    )
+    p.add_argument("--stdin", action="store_true", help=say("help.options.answers_stdin"))
+    p.add_argument("--lenient", action="store_true", help=say("help.options.lenient"))
 
     p = add(
         "flag",
         cmd_flag,
         render_flag,
-        "report a mistake in an entry (the note on standard input), or put a word aside",
+        say("help.commands.flag"),
     )
-    p.add_argument("--card", required=True)
+    p.add_argument("--card", required=True, help=say("help.options.card"))
     choice = p.add_mutually_exclusive_group()
-    choice.add_argument("--stdin", action="store_true")
-    choice.add_argument(
-        "--skip", action="store_true", help="put the word aside without reporting a mistake"
-    )
-    choice.add_argument(
-        "--clear", action="store_true", help="withdraw the report or bring the word back"
-    )
+    choice.add_argument("--stdin", action="store_true", help=say("help.options.flag_stdin"))
+    choice.add_argument("--skip", action="store_true", help=say("help.options.flag_skip"))
+    choice.add_argument("--clear", action="store_true", help=say("help.options.flag_clear"))
+    p.add_argument("--send", action="store_true", help=say("help.options.flag_send"))
 
     p = add(
         "note",
         cmd_note,
         render_note,
-        "the learner's note for a word, shown with its answer (the text on standard input)",
+        say("help.commands.note"),
     )
-    p.add_argument("--card", required=True)
+    p.add_argument("--card", required=True, help=say("help.options.card"))
     choice = p.add_mutually_exclusive_group(required=True)
-    choice.add_argument("--stdin", action="store_true", help="read the note from standard input")
-    choice.add_argument("--clear", action="store_true", help="remove the note")
+    choice.add_argument("--stdin", action="store_true", help=say("help.options.note_stdin"))
+    choice.add_argument("--clear", action="store_true", help=say("help.options.note_clear"))
 
-    p = add("doctor", cmd_doctor, render_doctor, "check the learner's folder")
-    p.add_argument("--merge", action="store_true", help="join conflict copies (preview first)")
-    p.add_argument("--repair", action="store_true", help="move damaged rows aside (preview first)")
+    p = add("doctor", cmd_doctor, render_doctor, say("help.commands.doctor"))
+    p.add_argument("--merge", action="store_true", help=say("help.options.merge"))
+    p.add_argument("--repair", action="store_true", help=say("help.options.repair"))
 
     p = add(
         "login",
         cmd_login,
         render_login,
-        "sign in to an account on a VocabBot server and link the folder to it (preview first)",
+        say("help.commands.login"),
     )
     p.add_argument(
-        "server", nargs="?", help=f"the server's address (default: {remote.DEFAULT_SERVER})"
+        "server", nargs="?", help=say("help.options.login_server", server=remote.DEFAULT_SERVER)
     )
     p.add_argument(
         "--code",
         action="store_true",
-        help="sign in with a short code confirmed on another device, without a browser here",
+        help=say("help.options.code"),
     )
     p.add_argument(
         "--plan",
         choices=("folder", "account"),
-        help="whose plan holds when the folder and the account both have one",
+        help=say("help.options.login_plan"),
     )
-    p.add_argument("--again", action="store_true", help="sign in again even when signed in")
+    p.add_argument("--again", action="store_true", help=say("help.options.again"))
 
     p = add(
         "logout",
         cmd_logout,
         render_simple("cli.logged_out"),
-        "end the program's connection to the account and unlink the folder",
+        say("help.commands.logout"),
     )
-    p.add_argument("server", nargs="?", help="the server (default: the folder's link)")
+    p.add_argument("server", nargs="?", help=say("help.options.logout_server"))
 
-    add("sync", cmd_sync, render_sync, "synchronise the folder with its account now")
+    add("sync", cmd_sync, render_sync, say("help.commands.sync"))
 
-    p = add("export", cmd_export, render_export, "save the record as a zip file")
-    p.add_argument("file", help="the zip file to write")
-    p.add_argument("--force", action="store_true", help="replace an existing file")
+    p = add("export", cmd_export, render_export, say("help.commands.export"))
+    p.add_argument("file", help=say("help.options.export_file"))
+    p.add_argument("--force", action="store_true", help=say("help.options.force"))
     p.add_argument(
         "--share",
         action="store_true",
-        help="only the review log to pass on: no typed answers, own words, notes or dates",
+        help=say("help.options.share_log"),
     )
 
     p = add(
         "import",
         cmd_import,
         render_preview,
-        "bring in a record from a zip file: a new folder, or the rows a folder lacks (preview"
-        " first)",
+        say("help.commands.import"),
     )
-    p.add_argument("file", help="the zip file of vocabbot export or of the account page")
+    p.add_argument("file", help=say("help.options.import_file"))
     return parser
 
 
@@ -1589,9 +1725,7 @@ def start_screen() -> int:
     if remote.auto(learner.root, session.now_utc(), lambda: Catalog().installed()):
         learner.forget()
     catalog = Catalog(learner=learner.root)
-    day = store.learning_day(
-        session.now_utc(), int(learner.plan()["day_starts_at"]), learner.zone()
-    )
+    day = learner.today(session.now_utc())
     data = session.summary(learner, catalog, compute(learner, catalog, day))
     linked = remote.describe(learner.root)
     if linked is not None:

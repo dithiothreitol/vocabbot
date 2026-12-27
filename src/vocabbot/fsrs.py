@@ -20,6 +20,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Any
 
 DEFAULT_PARAMETERS: tuple[float, ...] = (
     0.212,
@@ -95,6 +96,10 @@ class Scheduler:
         self.decay = -parameters[20]
         self.factor = 0.9 ** (1 / self.decay) - 1
         self.presence = tuple(presence) if presence else None
+
+    def settings(self) -> tuple[Any, ...]:
+        """What decides the dates this scheduler gives: equal settings give equal dates."""
+        return (self.w, self.retention, self.maximum_interval, self.presence)
 
     def retrievability(self, memory: Memory, elapsed_days: float) -> float:
         """Probability of recall after the given number of days."""

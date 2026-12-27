@@ -25,6 +25,12 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
   call fails with `no_learner` or `no_plan`, ask whether VocabBot is set up;
   the `vocab-start` skill sets it up. When the learner names a folder, pass
   `--learner <folder>` to every call.
+- One record of learning. When this conversation has the tools of a VocabBot
+  server (`vocab_today`, `vocab_next` and others), the learner's account keeps
+  the record: call `vocab_guide` with the topic that fits and work with those
+  tools instead of the engine here, unless the learner asks for the folder on
+  this computer. Never set up a second plan beside an existing one without
+  saying so.
 - Never set the learning day yourself; the engine knows when a day starts.
 - Never read or unpack `vocabbot.pyz`, and never open the files of the
   learner's folder to read or change them. The engine's commands are the only
@@ -44,7 +50,7 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
 - Before that, give no part of the answer: not the word, its first letter,
   its length, its article, a synonym or a cognate in the language of the
   card, and not the same word in another language being learned.
-- A new word (`phase: new`) is asked at once, as in SuperMemo, and the result
+- A new word (`phase: new`) is asked at once, and the result
   of its first answer introduces it in full. Only a plan with
   `new_words: show` puts `word` in the item of a new card: that word is
   meant to be shown first, and its question follows after the introduction.
@@ -58,21 +64,23 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
   session with `waiting_today: true`. Keep their answers back until the
   session has asked them.
 
-## The engine grades
+## Who sets a grade
 
 - Pass the learner's answer exactly as typed: no corrected letters, no added
   article, no changed case. An answer the learner marks as unknown (`?`,
   `-`, "nie wiem", "pas") goes to the engine as an empty answer.
-- The grade is the engine's. Report it as it is, with its error classes, and
-  never suggest a different one.
-- `regrade` changes today's last grade of one card, and only when the learner
-  explicitly asks for that card ("to była literówka, zalicz"). The log marks
-  such a row.
+- A typed answer gets the engine's grade. Report it as it is, with its error
+  classes, and never suggest a different one.
+- `regrade` changes a grade of today for one card, and only when the learner
+  explicitly asks for that card ("to była literówka, zalicz"). The log keeps
+  both grades.
+- A recognition card, and with `answer_mode: self` any card, gets the
+  learner's own grade after `reveal` (`know`, `almost`, `dont_know`; in the
+  drill `know` or `dont_know`), exactly as the learner gave it, never one you
+  chose. The engine refuses `know` and `almost` for an answer that was not
+  shown.
 - `grade --grade known` records that the learner knew a word before the
-  course; it is accepted only at a word's first showing. A recognition card,
-  and with `answer_mode: self` a production card after `reveal`, gets the
-  learner's own grade (`know`, `almost`, `dont_know`; in the drill `know` or
-  `dont_know`) exactly as the learner gave it, never one you chose.
+  course; it is accepted only at a word's first question.
 
 ## Numbers come from the engine
 
@@ -137,7 +145,7 @@ next message.
 - Talk in the learner's base language (Polish). Words and sentences of the
   language being learned keep their spelling: letters with diacritics,
   capitals, articles and apostrophes.
-- Grades in Polish are "wiem", "prawie", "nie wiem" and "znałem"; error
+- Grades in Polish are "wiem", "prawie", "nie wiem" and "znane wcześniej"; error
   classes and parts of speech are named as in `shared/labels.md`.
 - Engine commands, field names, card ids and file names stay out of the
   conversation unless the learner asks for them; the learner reads words,

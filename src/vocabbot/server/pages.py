@@ -29,8 +29,9 @@ import base64
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
 from functools import cache
 from html import escape
 from importlib import resources
@@ -463,12 +464,13 @@ def respond(
     return response
 
 
-def when(moment: float, lang: str = "pl") -> str:
-    """A moment as the pages show it, in UTC."""
-    stamp = datetime.fromtimestamp(moment, timezone.utc)
+def when(moment: float, lang: str = "pl", zone: tzinfo | None = None) -> str:
+    """A moment as the pages show it: in the learner's time zone, or in UTC and saying so."""
+    stamp = datetime.fromtimestamp(moment, zone or timezone.utc)
+    mark = "" if zone else " UTC"
     if lang == "en":
-        return f"{stamp.day} {MONTHS_EN[stamp.month - 1]} {stamp.year}, {stamp:%H:%M} UTC"
-    return stamp.strftime("%d.%m.%Y, %H:%M UTC")
+        return f"{stamp.day} {MONTHS_EN[stamp.month - 1]} {stamp.year}, {stamp:%H:%M}{mark}"
+    return stamp.strftime("%d.%m.%Y, %H:%M") + mark
 
 
 # ------------------------------------------------------------ building blocks
@@ -548,6 +550,11 @@ def _alert(loc: Locale, error: str | None) -> str:
         f'<div class="alert tone-red" role="alert">{_icon("alert")}'
         f"<span>{loc.t(f'errors.{error}')}</span></div>"
     )
+
+
+def _note(text: str) -> str:
+    """A line the learner should read before the form."""
+    return f'<div class="alert tone-amber" role="note">{_icon("alert")}<span>{text}</span></div>'
 
 
 def _flash(message: str | None) -> str:
@@ -762,20 +769,50 @@ def _tabs(loc: Locale, login_form: str, signup_form: str, tab: str) -> str:
     )
 
 
+@dataclass(frozen=True)
+class Typed:
+    """What a sign-in form keeps after an error: everything but the passwords."""
+
+    login: str = ""
+    tab: str = "login"
+    email: str = ""
+    invite: str = ""
+    agreed: bool = False
+
+
+NOTHING = Typed()
+
+
+def typed(form: Mapping[str, Any]) -> Typed:
+    """The fields of a sent sign-in form."""
+
+    def text(name: str, limit: int) -> str:
+        return str(form.get(name) or "").strip()[:limit]
+
+    return Typed(
+        login=text("login", 100),
+        tab="signup" if form.get("action") == "signup" else "login",
+        email=text("email", 254),
+        invite=text("invite", 40),
+        agreed=form.get("research") == "yes",
+    )
+
+
 def _login_fields(loc: Locale, login: str, focus: bool) -> str:
+    """The fields of a sign-in; the cursor waits in the first one that is empty."""
     return _field(
         "login",
         loc.t("login"),
         id_="login",
         value=login,
         extra='autocomplete="username" autocapitalize="none" spellcheck="false"'
-        + (" autofocus" if focus else ""),
+        + (" autofocus" if focus and not login else ""),
     ) + _field(
         "password",
         loc.t("password"),
         id_="password",
         kind="password",
-        extra='autocomplete="current-password"',
+        extra='autocomplete="current-password"' + (" autofocus" if focus and login else ""),
     )
 
 
@@ -794,16 +831,9 @@ def _consent(loc: Locale, who: str, agreed: bool) -> str:
     )
 
 
-def _signup_fields(
-    loc: Locale,
-    login: str,
-    focus: bool,
-    *,
-    email: bool,
-    invite: bool,
-    research: str,
-    agreed: bool,
-) -> str:
+def _signup_fields(loc: Locale, typed: Typed, *, email: bool, invite: bool, research: str) -> str:
+    focus = typed.tab == "signup"
+    login = typed.login if focus else ""
     fields = (
         _field(
             "login",
@@ -812,7 +842,7 @@ def _signup_fields(
             value=login,
             hint=loc.t("login_hint"),
             extra='autocomplete="username" autocapitalize="none" spellcheck="false"'
-            ' minlength="3" maxlength="40"' + (" autofocus" if focus else ""),
+            ' minlength="3" maxlength="40"' + (" autofocus" if focus and not login else ""),
         )
         + _field(
             "password",
@@ -820,7 +850,8 @@ def _signup_fields(
             id_="new-password",
             kind="password",
             hint=loc.t("password_hint"),
-            extra='autocomplete="new-password" minlength="12" maxlength="200"',
+            extra='autocomplete="new-password" minlength="12" maxlength="200"'
+            + (" autofocus" if focus and login else ""),
         )
         + _field(
             "password2",
@@ -836,6 +867,7 @@ def _signup_fields(
             loc.t("web.email"),
             id_="email",
             kind="email",
+            value=typed.email,
             hint=loc.t("web.email_hint"),
             extra='autocomplete="email" maxlength="254"',
             required=False,
@@ -845,13 +877,14 @@ def _signup_fields(
             "invite",
             loc.t("invite"),
             id_="invite",
+            value=typed.invite,
             hint=loc.t("invite_hint"),
             classes="input code",
             extra='autocomplete="off" autocapitalize="characters" spellcheck="false"'
             ' placeholder="ABCD-EFGH-JKMN" maxlength="20"',
         )
     if research:
-        fields += _consent(loc, research, agreed)
+        fields += _consent(loc, research, typed.agreed)
     return fields
 
 
@@ -871,35 +904,28 @@ def sign_in(
     host: str,
     open_signup: bool,
     error: str | None = None,
-    login: str = "",
-    tab: str = "login",
+    typed: Typed = NOTHING,
     *,
+    local: bool = False,
     research: str = "",
-    agreed: bool = False,
 ) -> str:
-    """The sign-in that connects a chat application (OAuth)."""
+    """The sign-in that connects a chat application (OAuth); `host` is where it leads back to,
+    and `local` says that this is a program on the learner's own computer."""
     hidden = _hidden("request", request_id) + '<input type="hidden" name="tz" value="">'
     lead = loc.t("connect_hint", app=app)
     if host:
         lead += f' {loc.t("return_to")} <span class="host">{escape(host)}</span>'
+    warning = _note(loc.t("return_local", app=app)) if local else ""
     login_form = (
         f'<form class="pane pane-login" method="post" action="/login">{hidden}'
         + _hidden("action", "login")
-        + _login_fields(loc, login if tab == "login" else "", tab == "login")
+        + _login_fields(loc, typed.login if typed.tab == "login" else "", typed.tab == "login")
         + f'<button class="btn primary block" type="submit">{loc.t("login_button")}</button></form>'
     )
     signup_form = (
         f'<form class="pane pane-signup" method="post" action="/login">{hidden}'
         + _hidden("action", "signup")
-        + _signup_fields(
-            loc,
-            login if tab == "signup" else "",
-            tab == "signup",
-            email=False,
-            invite=not open_signup,
-            research=research,
-            agreed=agreed,
-        )
+        + _signup_fields(loc, typed, email=False, invite=not open_signup, research=research)
         + f'<button class="btn primary block" type="submit">{loc.t("signup_button")}</button>'
         "</form>"
     )
@@ -907,7 +933,7 @@ def sign_in(
         loc,
         loc.say("connect", app=app),
         _head(loc.t("connect", app=app), lead, app=app),
-        _alert(loc, error) + _tabs(loc, login_form, signup_form, tab),
+        _alert(loc, error) + warning + _tabs(loc, login_form, signup_form, typed.tab),
         _version_foot(loc, f"{loc.t('disconnect', app=app)}<br>"),
     )
 
@@ -918,13 +944,13 @@ def web_sign_in(
     open_signup: bool,
     mail_ready: bool,
     error: str | None = None,
-    login: str = "",
-    tab: str = "login",
+    typed: Typed = NOTHING,
     *,
+    note: str = "",
     research: str = "",
-    agreed: bool = False,
 ) -> str:
-    """The sign-in of the session page and the account page: a browser session of 30 days."""
+    """The sign-in of the session page and the account page: a browser session of 30 days.
+    `note` is the name of a text that says why the page is shown."""
     hidden = _hidden("next", target) + '<input type="hidden" name="tz" value="">'
     forgot = (
         f'<div class="forgot"><a class="link" href="/recover">{loc.t("web.forgot")}</a></div>'
@@ -934,7 +960,7 @@ def web_sign_in(
     login_form = (
         f'<form class="pane pane-login" method="post" action="/app/login">{hidden}'
         + _hidden("action", "login")
-        + _login_fields(loc, login if tab == "login" else "", tab == "login")
+        + _login_fields(loc, typed.login if typed.tab == "login" else "", typed.tab == "login")
         + forgot
         + f'<button class="btn primary block" type="submit">{loc.t("web.login_button")}</button>'
         "</form>"
@@ -942,15 +968,7 @@ def web_sign_in(
     signup_form = (
         f'<form class="pane pane-signup" method="post" action="/app/login">{hidden}'
         + _hidden("action", "signup")
-        + _signup_fields(
-            loc,
-            login if tab == "signup" else "",
-            tab == "signup",
-            email=mail_ready,
-            invite=not open_signup,
-            research=research,
-            agreed=agreed,
-        )
+        + _signup_fields(loc, typed, email=mail_ready, invite=not open_signup, research=research)
         + f'<button class="btn primary block" type="submit">{loc.t("web.signup_button")}</button>'
         "</form>"
     )
@@ -958,7 +976,9 @@ def web_sign_in(
         loc,
         loc.say("web.sign_in_title"),
         _head(loc.t("web.sign_in_title"), loc.t("web.sign_in_lead")),
-        _alert(loc, error) + _tabs(loc, login_form, signup_form, tab),
+        _alert(loc, error)
+        + (_note(loc.t(note)) if note and not error else "")
+        + _tabs(loc, login_form, signup_form, typed.tab),
         _version_foot(loc),
     )
 
@@ -988,6 +1008,39 @@ def message_page(
 
 def expired(loc: Locale) -> str:
     return message_page(loc, loc.say("expired_title"), loc.say("expired"), tone="error")
+
+
+def unknown_app(loc: Locale) -> str:
+    """The way of an application the server does not know (any more)."""
+    return message_page(loc, loc.say("unknown_app_title"), loc.say("unknown_app"), tone="error")
+
+
+def not_found(loc: Locale) -> str:
+    return message_page(
+        loc, loc.say("not_found_title"), loc.say("not_found"), ("/app/", loc.say("nav_open"))
+    )
+
+
+def offline() -> str:
+    """The session page without a network: the service worker keeps it and shows it then.
+    It names no account and links only to the session, because nothing else opens."""
+    loc = Locale(here="/app/")
+    body = (
+        '<div class="auth-bg" aria-hidden="true"></div><main class="auth">'
+        + _head(loc.t("app.offline_title"), loc.t("app.offline_lead"), status="info")
+        + '<div class="actions-col"><a class="btn primary block" href="/app/">'
+        f"{loc.t('app.retry')}</a></div></main>"
+    )
+    return _page(loc, f"{loc.say('app.offline_title')} · VocabBot", body, soft=True)
+
+
+def worker() -> str:
+    """The service worker of the session page with the files it keeps."""
+    return (
+        static_text("sw.js")
+        .replace("/*VOCABBOT_VERSION*/", __version__)
+        .replace("/*VOCABBOT_STYLE*/", style_address())
+    )
 
 
 def recover(loc: Locale, error: str | None = None) -> str:
@@ -1139,18 +1192,20 @@ def account(
     can_export: bool,
     research: str = "",
     research_since: float | None = None,
+    zone: tzinfo | None = None,
     message: str | None = None,
     error: str | None = None,
 ) -> str:
-    """The account page: connections, the recovery e-mail, the data, research, the removal."""
+    """The account page: connections, the password, the recovery e-mail, the data, research
+    and the removal."""
     token = _hidden("csrf", csrf)
     if grants:
         rows = "".join(
             f'<li><span class="dev-icon">'
             f"{_icon('terminal' if 'vocabbot' in grant.name.lower() else 'chat')}</span>"
             f'<span class="what"><b>{escape(grant.name)}</b>'
-            f"<span>{loc.t('web.device_since', when=when(grant.created, loc.lang))} · "
-            f"{loc.t('web.device_used', when=when(grant.used, loc.lang))}</span></span>"
+            f"<span>{loc.t('web.device_since', when=when(grant.created, loc.lang, zone))} · "
+            f"{loc.t('web.device_used', when=when(grant.used, loc.lang, zone))}</span></span>"
             f'<form method="post" action="/account">{token}{_hidden("action", "unlink")}'
             f'{_hidden("grant", grant.id)}<button class="btn secondary sm" type="submit">'
             f"{loc.t('web.unlink')}</button></form></li>"
@@ -1166,6 +1221,32 @@ def account(
         loc.t("web.devices_lead"),
         devices,
         foot=loc.t("web.devices_foot") if grants else "",
+    )
+
+    def secret(name: str, label: str, id_: str, *, new: bool = False) -> str:
+        rules = 'autocomplete="new-password" minlength="12" maxlength="200"'
+        return _field(
+            name,
+            loc.t(label),
+            id_=id_,
+            kind="password",
+            hint=loc.t("password_hint") if name == "new" else "",
+            extra=rules if new else 'autocomplete="current-password"',
+        )
+
+    cards += _set(
+        loc.t("web.password_title"),
+        loc.t("web.password_lead"),
+        '<div class="fields">'
+        # the login beside the passwords tells a password manager which entry to change
+        f'<input type="text" name="login" value="{escape(login)}" autocomplete="username" hidden>'
+        + secret("password", "web.delete_password", "old-password")
+        + secret("new", "web.password_new", "changed-password", new=True)
+        + secret("new2", "web.password_new_again", "changed-password2", new=True)
+        + "</div>",
+        actions=f'<button class="btn primary sm" type="submit">{loc.t("web.password_save")}'
+        "</button>",
+        form=token + _hidden("action", "password"),
     )
     if mail_ready:
         # the address decides where a new password goes, so a change needs the password
@@ -1219,7 +1300,7 @@ def account(
     if research or research_since is not None:
         # a learner who agreed can withdraw even after the server stopped asking
         if research_since is not None:
-            desc = loc.t("research.on", when=when(research_since, loc.lang))
+            desc = loc.t("research.on", when=when(research_since, loc.lang, zone))
             button, look = "withdraw", "secondary"
         else:
             desc = loc.t("research.off", who=research)
@@ -1251,7 +1332,7 @@ def account(
         form=token + _hidden("action", "delete"),
         danger=True,
     )
-    lead = loc.t("web.account_lead", login=login, created=when(created, loc.lang))
+    lead = loc.t("web.account_lead", login=login, created=when(created, loc.lang, zone))
     body = (
         _account_top(loc, login, csrf) + '<main class="wrap narrow settings">'
         f'<div class="page-head"><h1>{loc.t("web.account_title")}</h1><p>{lead}</p></div>'

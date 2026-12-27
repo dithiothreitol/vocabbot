@@ -109,6 +109,8 @@ COLUMNS = (
     ("accounts", "research_id", "TEXT"),
     ("accounts", "research_at", "REAL"),
     ("accounts", "research_terms", "TEXT"),
+    ("clients", "used", "REAL"),
+    ("tokens", "rotated", "REAL"),
 )
 # the wording of the consent to research a learner agrees to (`server.research` in the
 # texts); a new date after a change of what is collected or why asks everybody again
@@ -117,6 +119,15 @@ SESSION_TTL = 30 * 86400
 DEVICE_TTL = 900
 DEVICE_INTERVAL = 5
 RESET_TTL = 1800
+# an application that registered and never connected anybody is forgotten after a day, one
+# that did after a year without a connection; more waiting ones than this push out the oldest
+CLIENT_IDLE = 86400
+CLIENT_KEPT = 365 * 86400
+CLIENTS_WAITING = 2000
+# a refresh token answers again for a minute after its use: two refreshes at once, or an
+# answer lost on the way, do not end the connection; after that a second use does
+REFRESH_GRACE = 60
+REFRESH_MEMORY = 7 * 86400  # how long a used refresh token is remembered to notice that
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 
 
@@ -251,6 +262,9 @@ class Registry:
                 present = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
                 if column not in present:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                    if (table, column) == ("clients", "used"):
+                        # nobody kept count before: every application known then may be in use
+                        db.execute("UPDATE clients SET used = created")
             # connections made before the account page existed are listed on it too
             now = time.time()
             db.execute(
@@ -466,11 +480,24 @@ class Registry:
                 "INSERT OR REPLACE INTO clients (id, info, created) VALUES (?, ?, ?)",
                 (client_id, info, time.time()),
             )
+            db.execute(
+                "DELETE FROM clients WHERE id IN (SELECT id FROM clients WHERE used IS NULL"
+                " ORDER BY created DESC, rowid DESC LIMIT -1 OFFSET ?)",
+                (CLIENTS_WAITING,),
+            )
 
     def client(self, client_id: str) -> str | None:
         with self._db() as db:
             row = db.execute("SELECT info FROM clients WHERE id = ?", (client_id,)).fetchone()
         return str(row[0]) if row else None
+
+    def use_client(self, client_id: str, now: float | None = None) -> None:
+        """An application a learner has just signed in with stays registered."""
+        with self._db() as db:
+            db.execute(
+                "UPDATE clients SET used = ? WHERE id = ?",
+                (time.time() if now is None else now, client_id),
+            )
 
     # ------------------------------------------------------------ sign-in requests
 
@@ -548,31 +575,51 @@ class Registry:
             return None
         return TokenRow(row[0], row[1], row[2], str(row[3]).split(), row[4], row[5], row[6])
 
-    def take_token(self, token: str, kind: str) -> TokenRow | None:
-        """Remove a token and return it; None when another call removed it first."""
-        found = self.token(token, kind)
-        if found is None:
-            return None
-        with self._db() as db:
-            done = db.execute(
-                "DELETE FROM tokens WHERE hash = ? AND kind = ?", (digest(token), kind)
+    def rotate(self, token: str, now: float | None = None) -> str:
+        """Use a refresh token: `ok`, `unknown`, or `reused` after its minute of grace.
+
+        A refresh sent twice gets a pair of tokens both times. The first use of a token ends
+        the connection's other pairs: a refresh token nobody used at once, an access token
+        after the same minute, so calls already on their way still get through.
+        """
+        now = time.time() if now is None else now
+        key = digest(token)
+        with self._db() as db, _transaction(db):
+            row = db.execute(
+                "SELECT grant_id, rotated FROM tokens"
+                " WHERE hash = ? AND kind = 'refresh' AND expires > ?",
+                (key, now),
+            ).fetchone()
+            if row is None:
+                return "unknown"
+            if row[1] is not None:
+                return "ok" if now - row[1] <= REFRESH_GRACE else "reused"
+            db.execute(
+                "UPDATE tokens SET rotated = ?, expires = min(expires, ?) WHERE hash = ?",
+                (now, now + REFRESH_MEMORY, key),
             )
-        return found if done.rowcount == 1 else None
+            db.execute(
+                "DELETE FROM tokens WHERE grant_id = ? AND hash <> ? AND kind = 'refresh'"
+                " AND rotated IS NULL",
+                (row[0], key),
+            )
+            db.execute(
+                "UPDATE tokens SET expires = min(expires, ?)"
+                " WHERE grant_id = ? AND kind = 'access'",
+                (now + REFRESH_GRACE, row[0]),
+            )
+            return "ok"
 
     def drop_grant(self, grant: str) -> None:
         with self._db() as db:
             db.execute("DELETE FROM tokens WHERE grant_id = ?", (grant,))
             db.execute("DELETE FROM grants WHERE id = ?", (grant,))
 
-    def drop_grant_tokens(self, grant: str) -> None:
-        """End the tokens of a connection and keep the connection (a refresh issues new ones)."""
-        with self._db() as db:
-            db.execute("DELETE FROM tokens WHERE grant_id = ?", (grant,))
-
     # ------------------------------------------------------------ connections (grants)
 
     def track_grant(self, grant: str, account: str, client: str, now: float) -> None:
         """Remember a connection when its first tokens are issued, and its latest use."""
+        self.use_client(client, now)
         with self._db() as db:
             db.execute(
                 "INSERT INTO grants (id, account, client, created, used) VALUES (?, ?, ?, ?, ?)"
@@ -732,7 +779,7 @@ class Registry:
         return found if done.rowcount == 1 else None
 
     def purge(self, now: float | None = None) -> int:
-        """Remove expired sign-in requests, codes, tokens, sessions and links."""
+        """Remove what expired, and the applications that nobody signed in with."""
         now = time.time() if now is None else now
         removed = 0
         with self._db() as db:
@@ -741,5 +788,12 @@ class Registry:
             removed += db.execute(
                 "DELETE FROM grants WHERE NOT EXISTS"
                 " (SELECT 1 FROM tokens t WHERE t.grant_id = grants.id)"
+            ).rowcount
+            removed += db.execute(
+                "DELETE FROM clients WHERE CASE WHEN used IS NULL THEN created < ? ELSE used < ?"
+                " END AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.client = clients.id)"
+                " AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.client = clients.id)"
+                " AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.client = clients.id)",
+                (now - CLIENT_IDLE, now - CLIENT_KEPT),
             ).rowcount
         return removed

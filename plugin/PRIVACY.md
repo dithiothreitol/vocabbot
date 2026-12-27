@@ -24,7 +24,10 @@ on a VocabBot server.
 - **An account, when the learner links one.** After `vocabbot login`, the
   folder synchronises with the account on the server the learner chose: the
   rows of the log with the typed answers, notes, own words, reports and
-  changes of the plan go there, and the account's rows come back. The
+  changes of the plan go there, and the account's rows come back. The author
+  of the courses sees a report of a mistake in an entry only when the learner
+  agrees to send it: the entry, the date and the description, without the
+  login. The
   program keeps its tokens in `~/.vocabbot/credentials.json`, readable by the
   owner only; `vocabbot logout` ends the connection. The server keeps the
   data as its privacy page (`/privacy`) says.

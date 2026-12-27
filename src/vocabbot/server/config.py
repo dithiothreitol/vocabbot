@@ -54,9 +54,10 @@ class Settings:
         if parts.path not in ("", "/") or parts.query or parts.fragment:
             raise ValueError("the server address is a scheme and a host, without a path")
         object.__setattr__(self, "url", f"{parts.scheme}://{parts.netloc}")
-        problem = zone_problem(self.timezone)
-        if problem:
-            raise ValueError(f"the server's {problem}")
+        if zone_problem(self.timezone):
+            raise ValueError(
+                f"the server's timezone {self.timezone!r} is not a name such as Europe/Warsaw"
+            )
         self.tzinfo()
 
     @property

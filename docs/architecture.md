@@ -25,7 +25,7 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `answers.py` | normalising and grading a typed answer by the rules of its language |
 | `courses.py` | the catalog of courses and own words, questions and presentations, `course check` |
 | `session.py` | the next cards, answers, own grades, regrades, `lookup`, `reveal` |
-| `quiz.py` | the placement test, graded without the log |
+| `quiz.py` | the placement test: words of a level in steps until the share of known ones is decided, graded without the log |
 | `gate.py` | previews with a token, `commit`, the decisions log |
 | `plans.py`, `words.py`, `doctor.py` | changes of the plan, own words, repairs of the folder; all as previews |
 | `progress.py` | `status`, `forecast` and the simulation of the coming weeks under several schedules |
@@ -33,7 +33,7 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `replay.py` | `replay`: predictions of every review before its outcome, log loss, RMSE(bins) and AUC of each variant against FSRS-6 on the later part of the log |
 | `presence.py` | the presence profile from the log (the chance of a session on each weekday, the usual minutes), pacing of new words |
 | `families.py` | learning by families (the plan's `together`): the set of a plan, the reviews that join a due card of their family, the order of a block, the shape and the differing parts of two forms, the correspondences of endings (`data/correspondences.json`) and the family table of a result |
-| `server/` | the remote MCP server with accounts (`vocabbot-server`, the `server` extra): OAuth 2.1 with the MCP SDK, accounts and tokens in SQLite, the sign-in page, one learner folder per account, the guides for the model, and the card of MCP Apps (`static/card.html`, its labels from `pl.json`) that shows the session's results with the recordings; outside `vocabbot.pyz` and the only part that needs packages beyond the standard library |
+| `server/` | the remote MCP server with accounts (`vocabbot-server`, the `server` extra): OAuth 2.1 with the MCP SDK, accounts and tokens in SQLite, the sign-in page, one learner folder per account, the guides for the model, and the card of MCP Apps (`static/card.html`, its labels from `pl.json`) that shows the session's results with the recordings; `tools.py` holds the 24 tools, `web.py` the session and account pages, `guard.py` the limits in front of the addresses open without an account, `reports.py` the mistakes in entries that learners sent to the author; outside `vocabbot.pyz` and the only part that needs packages beyond the standard library |
 | `cli.py`, `drill.py`, `term.py` | the program, its terminal session and the terminal layer (colour by `NO_COLOR`, `FORCE_COLOR` and `TERM=dumb`, ASCII symbols for consoles without Unicode fonts, widths of wide and combining characters) |
 
 Texts the learner reads live in `data/i18n/pl.json`; the answer rules of a
@@ -48,8 +48,11 @@ registers/day.json         extra new words of the day
 registers/.pending/        previews waiting for a yes (30 minutes)
 log/reviews.jsonl          one row per graded answer; never rewritten
 log/decisions.md           one line per approved change
-log/flags.jsonl            reports of mistakes in entries
-courses/<code>/own.jsonl   own words, and references to course words moved forward
+log/flags.jsonl            reports of mistakes in entries (`send` marks those for the author)
+                           and words put aside
+log/notes.jsonl            the learner's notes for words
+courses/<code>/own.jsonl   own words, their corrections, and references to course words
+                           moved forward
 ```
 
 The log is the source of truth. Every command replays it, so the same log and
@@ -61,10 +64,10 @@ row that names the row it replaces.
 
 | Guarantee | Kept by |
 |---|---|
-| A card under review shows no answer before the grade | `next` leaves the answer out; `reveal` refuses production cards; rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
-| The engine grades | `answer` grades the typed text; the model has no command that sets the grade of a production card; `regrade` marks its row; rule 3; the session tests compare each row with the engine's grade |
+| A card under review shows no answer before the learner's attempt | `next` leaves the answer out; `reveal` shows it only at the learner's "pokaż", and refuses production cards under `answer_mode=type`; rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
+| The model sets no grade | `answer` grades the typed text by the rules of the language; `grade` takes the learner's own grade, for a production card "wiem" and "prawie" only after `reveal`, and none of them under `answer_mode=type`; `regrade` marks its row; rule 3; the session tests compare each row with the engine's grade |
 | Numbers come from the engine | every count, date and forecast is a field of a result; rule 4 |
-| No change without a yes | `init`, `plan set`, `words add` and `doctor` repairs return a preview; only `commit --confirm <token>` writes, within 30 minutes and only if the files did not change; in Claude Code and Cowork the plugin's hook (`plugin/hooks/`) sends every `commit` and every direct write into a learner's folder to the host's permission prompt; rule 7; `validate.py` refuses a skill that writes the learner's files directly or commits without a yes |
+| No change without a yes | `init`, `plan set`, `words add` and `doctor` repairs return a preview; only `commit --confirm <token>` writes, within 30 minutes and only if the files did not change; in Claude Code and Cowork the plugin's hook (`plugin/hooks/`) sends every `commit`, also the connector's `vocab_commit`, and every direct write into a learner's folder to the host's permission prompt; rule 7; `validate.py` refuses a skill that writes the learner's files directly or commits without a yes |
 | The learner's text cannot steer the shell | answers, words and notes come on standard input; rule 6 |
 | A new word in two languages does not interfere | `sibling_gap_days` between the introductions of one concept, `sibling_distance` between its cards in a session; with a family set (`together`) these hold only towards the languages outside the set |
 | A family table never answers a question of the day | `families.table` shows no word of a card still waiting today, nor a word that is the answer of a waiting card; a test walks whole days through the commands, the tools and `/api` |

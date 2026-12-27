@@ -27,10 +27,10 @@ def test_plan_change_is_written_only_by_commit(tmp_path: Path, catalog: Catalog)
     preview = plans.set_preview(
         learner, catalog, ["new_per_day=20", "lang.es=a1-a2:2"], moment(MONDAY)
     )
-    assert "new_per_day: 15 → 20" in preview["preview"]
+    assert "Nowe słowa dziennie: 15 → 20" in preview["preview"]
     assert learner.path(store.PLAN).read_bytes() == before
     result = gate.commit(preview["token"], pending(learner), moment(MONDAY, 60), via="token")
-    assert "new_per_day" in result["applied"]
+    assert "Nowe słowa dziennie: 15 → 20" in result["applied"]
     plan = store.Learner(learner.root).plan()
     assert plan["new_per_day"] == 20
     assert [i["code"] for i in plan["languages"]] == ["de", "es"]

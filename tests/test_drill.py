@@ -8,7 +8,7 @@ from pathlib import Path
 
 from conftest import correct, make_learner, moment
 
-from vocabbot import drill
+from vocabbot import assets, drill
 from vocabbot.courses import Catalog
 from vocabbot.queue import compute
 
@@ -41,7 +41,7 @@ class Script(drill.Screen):
         return correct(self.catalog, self.current)
 
     def _key(self, prompt: str) -> str:
-        if "znałem" in prompt and self.current in self.known:
+        if "znane wcześniej" in prompt and self.current in self.known:
             return "z"
         return ""
 
@@ -275,6 +275,21 @@ class Slips(Script):
         if self.current in self.typed:
             return self.typed.pop(self.current)
         return super()._line(prompt)
+
+
+def test_the_only_word_left_asks_for_a_pause(tmp_path: Path, catalog: Catalog) -> None:
+    pause = assets.text("drill.just_asked")
+    alone = make_learner(tmp_path / "one", ["de:a1"], new_per_day=1, new_words="ask")
+    card = compute(alone, catalog, MONDAY).new[0]
+    screen = Script(catalog, wrong={card}, known=set())
+    run(alone, catalog, MONDAY, screen)
+    assert sum(pause in line for line in screen.out) == 1
+    # with another word asked in between there is nothing to say
+    pair = make_learner(tmp_path / "two", ["de:a1"], new_per_day=2)
+    screen = Script(catalog, wrong={compute(pair, catalog, MONDAY).new[0]}, known=set())
+    run(pair, catalog, MONDAY, screen)
+    assert [row["kind"] for row in pair.rows()[0]] == ["learn", "learn", "drill"]
+    assert not any(pause in line for line in screen.out)
 
 
 def test_the_terminal_names_the_language_of_a_slip(tmp_path: Path, catalog: Catalog) -> None:

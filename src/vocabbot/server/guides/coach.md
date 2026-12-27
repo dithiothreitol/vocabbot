@@ -10,8 +10,10 @@ session has asked it.
 ## Step 0: what the engine knows
 
 `vocab_status` gives, for each language: `levels` (learned and total per
-level), `cards`, `due_week`, `retention_30` against `target_retention`,
-`reviews_30`, `errors_30_pl` (error classes in Polish), `leeches` (words with
+level), `cards` (words met), `recalled_today` (words the learner should recall
+now, by the schedule), `settled` (words whose memory lasts for weeks),
+`due_week`, `retention_30` against `target_retention`, `reviews_30`,
+`errors_30_pl` (error classes in Polish), `leeches` (words with
 many lapses), `confusions` (answers given in another language being learned)
 and `mixups_30` (their counts over 30 days),
 `recent` (words introduced in the last seven days), plus `streak_days` and
@@ -59,8 +61,8 @@ logged; the engine's reviews stay as scheduled.
 `vocab_status` and `vocab_forecast` with `days` 7. Every number comes from
 these results.
 
-Per language: words learned per level (`levels.<level>.learned` of
-`levels.<level>.total`), recall over 30 days (`retention_30` against
+Per language: words met per level (`levels.<level>.learned` of
+`levels.<level>.total`), of them `recalled_today` and `settled`, recall over 30 days (`retention_30` against
 `target_retention`, null until there are reviews), `reviews_30`, `due_week`,
 the most frequent error classes (`errors_30`), hard words (`leeches`, the
 count and up to five by name), `confusions` and `mixups_30` (`hard`, `near`
@@ -80,8 +82,8 @@ option:
 
 - `retention_30` well below `target_retention` with many reviews: fewer new
   words (`new_per_day`) for a while.
-- Many reviews a day (`peak_reviews`) and little time: a `review_limit`, or
-  fewer new words.
+- Many reviews a day (`peak_reviews`) and little time: a limit of minutes
+  (`day_minutes`), or fewer new words.
 - `diacritic` among the top error classes: the keyboard layout of the
   language, or `diacritics=lenient` in the plan.
 - `article` or `gender` among the top error classes: practice of genders for
@@ -102,6 +104,9 @@ Plan changes go through a preview and the learner's yes (the topic `start`).
 
 ## Gotchas
 
+- `errors_30`, `confusions` and `mixups_30` come from typed answers only. A
+  learner who mostly says "pokaż" has few of them; say so instead of praising
+  the absence of mistakes.
 - `vocab_status` before the first review has `retention_30: null`; say there
   is nothing to measure yet.
 - `leeches` lists words from the plan's `leech_lapses` (default 4) lapses up;

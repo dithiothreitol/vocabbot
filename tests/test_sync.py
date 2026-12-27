@@ -165,7 +165,7 @@ def test_the_plan_names_the_time_zone_of_the_learning_day(tmp_path: Path) -> Non
     late = datetime(2026, 11, 17, 3, 0, tzinfo=timezone.utc)  # 22:00 in New York, Nov 16
     assert store.learning_day(late, 0, learner.zone()) == date(2026, 11, 16)
     preview = plans.set_preview(learner, Catalog(COURSES), ["timezone=Europe/Warsaw"], LATER)
-    assert "timezone: America/New_York → Europe/Warsaw" in preview["preview"]
+    assert "Strefa czasowa dnia nauki: America/New_York → Europe/Warsaw" in preview["preview"]
     with pytest.raises(VocabError) as bad:
         plans.set_preview(learner, Catalog(COURSES), ["timezone=Nowhere/Land"], LATER)
     assert bad.value.code == "plan_invalid"
@@ -793,3 +793,47 @@ def test_the_server_address_must_be_https_except_on_this_computer() -> None:
     for wrong in ("http://vocab.example.org", "https://x/path", "ftp://x", "https://u:p@x"):
         with pytest.raises(VocabError):
             remote.server_url(wrong)
+
+
+def test_a_corrected_own_word_reaches_every_device(tmp_path: Path) -> None:
+    account = Account(tmp_path / "account")
+    one = make_learner(tmp_path / "one", ["de:a1"], new_per_day=3)
+    catalog = Catalog(COURSES, learner=one.root)
+    preview = words.add_preview(one, catalog, "de", "die Tase = filiżanka", moment(MONDAY))
+    gate.commit(preview["token"], pending(one), moment(MONDAY, 1), via="token")
+    card = f"{preview['added'][0]}#p"
+    session.answer(
+        one, Catalog(COURSES, learner=one.root), MONDAY, moment(MONDAY, 2), card, "die Tase"
+    )
+    link(one.root)
+    run(one.root, account)
+    link(tmp_path / "two", plan_from=None)
+    run(tmp_path / "two", account)
+
+    # both devices correct the word; the later correction holds everywhere
+    for root, line, second in (
+        (tmp_path / "two", "die Tasse = kubek", 20),
+        (one.root, "die Tasse = filiżanka", 10),
+    ):
+        learner = store.Learner(root)
+        own = Catalog(COURSES, learner=root)
+        fixed = words.fix_preview(learner, own, "de", card, line, moment(MONDAY, second))
+        gate.commit(fixed["token"], pending(learner), moment(MONDAY, second), via="token")
+    for root in (one.root, tmp_path / "two", one.root):
+        report = run(root, account, moment(MONDAY, 60))
+        assert not report.get("refused"), report
+    for root in (one.root, tmp_path / "two", account.root):
+        catalog = Catalog(COURSES, learner=root)
+        assert [entry["gloss"]["pl"] for entry in catalog.own("de")] == ["kubek"]
+        assert len(rows_of(root, "courses/de/own.jsonl")) == 3
+        assert replay(store.Learner(root).rows()[0]).cards[card].reps == 1
+
+    late = {
+        **Catalog(COURSES, learner=one.root).own("de")[0],
+        "fixed": "2031-01-01T00:00:00.000000Z",
+    }
+    name = "courses/de/own.jsonl"
+    line = store.dump_line(late)
+    assert sync.check_line(name, line, Catalog(COURSES), LATER)[1] == "future"
+    bad = store.dump_line({**late, "fixed": "kiedyś"})
+    assert sync.check_line(name, bad, Catalog(COURSES), LATER)[1] == "invalid_row"

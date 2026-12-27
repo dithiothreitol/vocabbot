@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import copy
+from typing import Any
 
 from conftest import entry_of
 
 from vocabbot import courses
-from vocabbot.courses import Catalog
+from vocabbot.courses import Catalog, presentation, question, question_details
 
 
 def test_fixture_course_passes(catalog: Catalog) -> None:
@@ -109,3 +110,59 @@ def test_a_recording_is_a_commons_file_played_as_mp3(catalog: Catalog) -> None:
             "audio must be the file name of a recording on Wikimedia Commons"
         ]
         assert "audio" not in courses.presentation(entry)
+
+
+# ---------------------------------------------------------------- the gap of a sentence
+
+
+def with_sentence(entry: dict[str, Any], text: str, gap: str) -> dict[str, Any]:
+    return {**entry, "example": {"text": text, "gap": gap, "pl": "Zdanie."}}
+
+
+def test_the_gap_covers_the_article_right_before_it(catalog: Catalog) -> None:
+    dog = entry_of(catalog, "de", 1)
+    noun = {**dog, "pos": "noun", "lemma": "Trend", "display": "der Trend", "gender": "m"}
+    noun.pop("bare", None)
+    for text, gap, shown, base_form in (
+        ("Der Trend geht zu kleinen Autos.", "Trend", "___ geht zu kleinen Autos.", False),
+        ("Das ist der Trend.", "der Trend", "Das ist ___.", False),
+        # the sentence has another form than the card asks for
+        ("Sie folgen dem Trend.", "Trend", "Sie folgen ___.", True),
+        ("Der neue Trend geht schnell.", "Trend", "Der neue ___ geht schnell.", True),
+        ("Ein Trend, zwei Trends.", "Trends", "Ein Trend, zwei ___.", True),
+    ):
+        q = question(with_sentence(noun, text, gap), "p")
+        if "Ein Trend" in shown:
+            # the word itself would stand beside the gap
+            assert "sentence" not in q and "sentence_pl" not in q
+            continue
+        assert q["sentence"] == shown
+        assert q.get("base_form", False) is base_form
+        assert question_details(q)[1:] == [
+            "forma podstawowa z rodzajnikiem" if base_form else "z rodzajnikiem"
+        ]
+    verb = {**dog, "pos": "verb", "lemma": "gehen", "display": "gehen"}
+    verb.pop("gender", None)
+    q = question(with_sentence(verb, "Ich gehe nach Hause.", "gehe"), "p")
+    assert q["sentence"] == "Ich ___ nach Hause." and q["base_form"] is True
+    assert question_details(q)[1:] == ["forma podstawowa"]
+    assert "base_form" not in question(with_sentence(verb, "Wir gehen.", "gehen"), "p")
+
+
+def test_an_elided_article_belongs_to_the_gap(catalog: Catalog) -> None:
+    french = entry_of(catalog, "fr", 1)
+    noun = {**french, "pos": "noun", "lemma": "orge", "display": "l'orge", "gender": "f"}
+    noun.pop("bare", None)
+    for text, shown in (
+        ("Il cultive de l'orge ici.", "Il cultive de ___ ici."),
+        ("Il cultive de l’orge ici.", "Il cultive de ___ ici."),
+        ("Il cultive cette orge ici.", "Il cultive cette ___ ici."),
+        ("Il parle d'orge.", "Il parle d'___."),
+    ):
+        assert question(with_sentence(noun, text, "orge"), "p")["sentence"] == shown
+
+
+def test_an_answer_lists_the_other_right_spellings(catalog: Catalog) -> None:
+    english = entry_of(catalog, "en", 1)
+    entry = {**english, "pos": "noun", "lemma": "color", "display": "color", "accept": []}
+    assert presentation(entry)["also"] == ["colour"]

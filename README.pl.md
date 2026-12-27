@@ -7,9 +7,14 @@ angielskim, niemieckim, hiszpańskim, francuskim i włoskim, od poziomu A1 do B2
 osób, których językiem bazowym jest polski. Nauka przebiega tak jak w kursach
 słownictwa SuperMemo: nowe słowa według częstości, trzy oceny każdej
 odpowiedzi, powtórki w dniu wyznaczonym przez algorytm oraz utrwalanie słów
-z błędną odpowiedzią. Jeden silnik obsługuje dwie drogi nauki: program
-`vocabbot` w terminalu oraz wtyczkę dla Claude'a i Codexa, która prowadzi tę
-samą sesję w czacie.
+z błędną odpowiedzią. Jeden silnik obsługuje trzy drogi nauki: program
+`vocabbot` w terminalu, wtyczkę dla Claude'a i Codexa, która prowadzi tę samą
+sesję w czacie, oraz serwer ze stroną sesji w przeglądarce i połączeniem
+z aplikacjami czatu.
+
+Serwer autora działa pod adresem [vocabbot.run](https://vocabbot.run); konto
+zakłada się tam z kodem zaproszenia. Własny serwer opisuje
+[docs/server.pl.md](docs/server.pl.md).
 
 ## Przebieg nauki
 
@@ -23,6 +28,13 @@ samą sesję w czacie.
   i kolejne słowa dochodzą do dnia na prośbę, dowolną liczbę razy. Po
   powtórkach zaplanowanych na dziś następna tura podaje karty o najbliższych
   terminach, a algorytm uwzględnia krótszy odstęp w ich następnym terminie.
+  Sesja może też objąć jeden wybrany język (`vocabbot drill --lang de`,
+  a w czacie „dziś tylko niemiecki”).
+- **Czas.** Przy 10 nowych słowach dziennie sesja zajmuje w symulacji około
+  7 minut w pierwszym tygodniu i około 15 minut po dwóch miesiącach.
+  Ustawienie `day_minutes` mieści dzień w podanej liczbie minut. Po przerwie
+  zaległe powtórki wracają w częściach, a nowe słowa czekają, aż zaległości
+  znikną.
 - **Karty.** Karta pokazuje polskie znaczenie, część mowy i zdanie
   przykładowe z luką, a uczący się wpisuje słowo. Nowe słowo pojawia się
   od razu jako takie pytanie, tak jak w SuperMemo, a wynik pierwszej
@@ -32,11 +44,17 @@ samą sesję w czacie.
   `new_words=show` pokazuje nowe słowo przed pytaniem. Licznik dnia otwiera
   każdą wiadomość sesji w czacie.
 - **Oceny.** Silnik porównuje wpisaną odpowiedź z hasłem według reguł języka.
-  Zgodność daje „wiem”, drobne potknięcie (znak diakrytyczny, jedna litera,
-  rodzajnik, wielkość litery, inna forma słowa) daje „prawie”, pozostałe
-  odpowiedzi dają „nie wiem”. Ocena „znałem” przy pierwszym pokazaniu
-  oznacza słowo znane przed kursem. Utrwalanie ma dwie oceny: „wiem”
-  zdejmuje kartę z utrwalania, każda inna odpowiedź ją tam zostawia.
+  Zgodność daje „wiem”, drobne potknięcie (znak diakrytyczny, jedna litera
+  w dłuższym słowie, inna forma słowa, inny rodzajnik tego samego rodzaju)
+  daje „prawie”, pozostałe odpowiedzi dają „nie wiem”. Rodzajnik należy do
+  rzeczownika niemieckiego, hiszpańskiego, francuskiego i włoskiego, więc
+  jego brak albo zły rodzaj daje „nie wiem” z podanym powodem. Wielka litera
+  i łącznik są tylko uwagą, z wyjątkiem pisowni niemieckich rzeczowników.
+  Pisownia brytyjska i amerykańska są równie poprawne. Gdy uczący się wpisze
+  inne słowo kursu o tym samym znaczeniu, silnik niczego nie zapisuje i pyta
+  jeszcze raz. Słowo znane przed kursem ma ocenę „znane wcześniej”.
+  Utrwalanie ma dwie oceny: „wiem” zdejmuje kartę z utrwalania, każda inna
+  odpowiedź ją tam zostawia. Ocenę można zmienić tego samego dnia.
 - **Kolejność powtórek.** Sesja podaje najpierw karty najbardziej zagrożone
   zapomnieniem. Gdy sesja kończy się wcześniej, na później zostają karty,
   którym dzień zwłoki szkodzi najmniej, a limit powtórek zatrzymuje karty
@@ -45,13 +63,14 @@ samą sesję w czacie.
   kolejność losową.
 - **Obsługa karty.** Tak jak przyciskiem „Check” w SuperMemo, uczący się
   może zamiast wpisywania napisać „pokaż”, zobaczyć odpowiedź i samemu
-  ocenić przypomnienie. Wpisane słowo nadal ocenia silnik, a ustawienie
+  ocenić przypomnienie. Słowo wpisane ocenia silnik, a ustawienie
   planu `answer_mode=type` zostawia samo wpisywanie. Tłumaczenie zdania
   pojawia się na prośbę uczącego się albo od razu przy ustawieniu
   `sentence_translation=shown`. Każdy wynik podaje termin powrotu karty
-  („wróci za 4 dni”), chyba że plan ma `next_review=hidden`. Słowo, którego uczący się nie chce,
-  trafia na bok i wraca na prośbę, a własna notatka do słowa pojawia się
-  przy jego odpowiedzi.
+  („wróci za 4 dni”), chyba że plan ma `next_review=hidden`. Słowo, którego
+  uczący się nie chce, trafia na bok i wraca na prośbę, a własna notatka do
+  słowa pojawia się przy jego odpowiedzi. Przy słowie zapomnianym wiele razy
+  wynik proponuje taką notatkę.
 - **Harmonogram.** FSRS-6 wyznacza kolejną powtórkę dla trwałości 90%, czyli
   dla wartości stosowanej w kursach SuperMemo. Wyniki zgadzają się
   z biblioteką py-fsrs 6.3.3.
@@ -73,7 +92,7 @@ samą sesję w czacie.
 - **Plan.** Języki, poziomy, wagi, liczba nowych słów, dni wolne, docelowa
   trwałość i kolejność języków są ustawieniami planu. Każda zmiana planu
   i własnych słów powstaje najpierw jako podgląd i trafia do folderu nauki
-  dopiero po potwierdzeniu.
+  dopiero po potwierdzeniu. Poprawka własnego słowa zachowuje jego powtórki.
 - **Urządzenia.** Konto na serwerze VocabBota jest zapisem nauki na każdym
   urządzeniu. `vocabbot login` łączy z nim folder nauki na komputerze, a folder
   synchronizuje się potem sam i działa bez sieci; strona sesji serwera

@@ -2,6 +2,7 @@
 
     registers/plan.json        languages, levels, weights, limits, retention, days off
     registers/day.json         new words and reviews added to one day
+    registers/shown.json       the answers revealed today, before the learner's own grades
     registers/.pending/        previews waiting for a confirm token
     registers/sync.json        the link to an account on a server and how far it reached
     log/reviews.jsonl          one row per graded answer, never rewritten
@@ -29,11 +30,16 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
+from vocabbot import assets
 from vocabbot.errors import VocabError
 
 PLAN = "registers/plan.json"
 DAY = "registers/day.json"
-DAY_SETTINGS = ("extra_new", "extra_reviews")
+SHOWN = "registers/shown.json"
+# what the learner added to a day: to every language of the plan, or to one of them
+DAY_KINDS = ("extra_new", "extra_reviews")
+DAY_LANGUAGES = ("de", "en", "es", "fr", "it")
+DAY_SETTINGS = (*DAY_KINDS, *(f"{kind}_{code}" for kind in DAY_KINDS for code in DAY_LANGUAGES))
 PENDING = "registers/.pending"
 SYNC = "registers/sync.json"
 REVIEWS = "log/reviews.jsonl"
@@ -65,6 +71,8 @@ DEFAULT_PLAN: dict[str, Any] = {
     # side by side (families.py); empty: every language on its own, the gaps above hold
     "together": [],
     "review_limit": None,
+    # the minutes of a day: due reviews over them wait, new words fill what is left; empty: no limit
+    "day_minutes": None,
     "days_off": [],
     "day_starts_at": 4,
     "leech_lapses": 4,
@@ -104,6 +112,8 @@ NUMBERS: dict[str, tuple[type, float, float]] = {
     "max_languages": (int, 1, 6),
     "batch": (int, 1, 20),
 }
+# numbers that may stay empty, which means no limit: (minimum, maximum)
+LIMITS = {"review_limit": (10, 1000), "day_minutes": (5, 240)}
 CHOICES: dict[str, tuple[str, ...]] = {
     "mix": ("interleaved", "blocks"),
     "diacritics": ("strict", "lenient"),
@@ -117,6 +127,12 @@ CHOICES: dict[str, tuple[str, ...]] = {
 PARAMETER_COUNT = 21
 
 
+def problem(code: str, key: str = "", **params: Any) -> str:
+    """A sentence about a wrong value of the plan, with the setting's name for the learner."""
+    name = params.pop("name", None) or (assets.text(f"settings.{key}") if key else "")
+    return assets.text(f"plan_problems.{code}", name=name, **params)
+
+
 def parameter_problems(parameters: Any) -> list[str]:
     """FSRS-6 parameters of the plan: {language: 21 numbers within the bounds of py-fsrs}."""
     from vocabbot.optimize import LOWER, UPPER
@@ -124,7 +140,7 @@ def parameter_problems(parameters: Any) -> list[str]:
     if parameters is None or parameters == {}:
         return []
     if not isinstance(parameters, dict):
-        return ["parameters must map a language to its FSRS-6 parameters"]
+        return [problem("parameters", "parameters", count=PARAMETER_COUNT)]
     problems = []
     for code, values in parameters.items():
         if (
@@ -132,9 +148,10 @@ def parameter_problems(parameters: Any) -> list[str]:
             or len(values) != PARAMETER_COUNT
             or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in values)
         ):
-            problems.append(f"parameters.{code} must be {PARAMETER_COUNT} numbers")
+            problems.append(problem("parameters", "parameters", count=PARAMETER_COUNT))
         elif any(not lo <= v <= hi for v, lo, hi in zip(values, LOWER, UPPER, strict=True)):
-            problems.append(f"parameters.{code} lie outside the bounds of FSRS-6")
+            name = assets.language_name(code)
+            problems.append(problem("parameters_bounds", "parameters", language=name))
     return problems
 
 
@@ -149,7 +166,7 @@ def zone_problem(name: Any) -> str | None:
     if name == "":
         return None
     if not isinstance(name, str) or not ZONE_NAME.fullmatch(name):
-        return "timezone must be an IANA time zone such as Europe/Warsaw, or empty"
+        return problem("timezone", "timezone")
     if name == "UTC":
         return None
     known = _zone_names()
@@ -159,8 +176,8 @@ def zone_problem(name: Any) -> str | None:
         return None
     spelled = next((item for item in known if item.lower() == name.lower()), None)
     if spelled:
-        return f"timezone {name} is spelled {spelled}"
-    return f"timezone {name} is not a known time zone"
+        return problem("timezone_spelling", "timezone", value=name, spelled=spelled)
+    return problem("timezone_unknown", "timezone", value=name)
 
 
 _ZONES: set[str] | None = None
@@ -423,72 +440,72 @@ def plan_problems(plan: dict[str, Any], installed: dict[str, list[str]]) -> list
     """What is wrong with a plan; `installed` maps a course language to its levels."""
     problems: list[str] = []
     if plan.get("schema") != 1:
-        problems.append("schema must be 1")
+        problems.append(problem("options", "schema", options="1"))
     if plan.get("base") not in BASE_LANGUAGES:
-        problems.append(f"base must be one of {', '.join(BASE_LANGUAGES)}")
+        problems.append(problem("options", "base", options=", ".join(BASE_LANGUAGES)))
     for key, (kind, low, high) in NUMBERS.items():
         value = plan.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
-            problems.append(f"{key} must be a number")
+            problems.append(problem("number", key))
         elif kind is int and not isinstance(value, int):
-            problems.append(f"{key} must be a whole number")
+            problems.append(problem("whole", key))
         elif not low <= value <= high:
-            problems.append(f"{key} must lie between {low:g} and {high:g}")
+            scale = "{:.0%}" if key == "retention" else "{:g}"
+            problems.append(problem("between", key, low=scale.format(low), high=scale.format(high)))
     for key, options in CHOICES.items():
         if plan.get(key) not in options:
-            problems.append(f"{key} must be one of {', '.join(options)}")
+            problems.append(problem("options", key, options=", ".join(options)))
     problems += parameter_problems(plan.get("parameters"))
     zone_issue = zone_problem(plan.get("timezone", ""))
     if zone_issue:
         problems.append(zone_issue)
-    limit = plan.get("review_limit")
-    if limit is not None and (
-        isinstance(limit, bool) or not isinstance(limit, int) or not 10 <= limit <= 1000
-    ):
-        problems.append("review_limit must be empty or a whole number from 10 to 1000")
+    for key, (low, high) in LIMITS.items():
+        limit = plan.get(key)
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or not low <= limit <= high
+        ):
+            problems.append(problem("limit", key, low=low, high=high))
     directions = plan.get("directions")
     if (
         not isinstance(directions, list)
         or not directions
         or any(d not in DIRECTIONS for d in directions)
     ):
-        problems.append("directions must list produce, recognize or both")
+        problems.append(problem("options", "directions", options=", ".join(DIRECTIONS)))
     together = plan.get("together", [])
     if not isinstance(together, list) or any(
         not isinstance(code, str) or not code.isalpha() or len(code) != 2 for code in together
     ):
-        problems.append("together must list language codes")
+        problems.append(problem("together", "together"))
     days_off = plan.get("days_off")
     if (
         not isinstance(days_off, list)
         or any(d not in WEEKDAYS for d in days_off)
         or len(set(days_off)) > 6
     ):
-        problems.append("days_off must list at most six of " + ", ".join(WEEKDAYS))
+        problems.append(problem("days_off", "days_off", options=", ".join(WEEKDAYS)))
     languages = plan.get("languages")
     if not isinstance(languages, list) or not languages:
-        problems.append("the plan needs at least one language")
+        problems.append(problem("no_languages"))
         return problems
     max_languages = plan.get("max_languages", 3)
     if isinstance(max_languages, int) and len(languages) > max_languages:
-        problems.append(
-            f"the plan has {len(languages)} languages and max_languages is {max_languages}"
-        )
+        problems.append(problem("too_many_languages", count=len(languages), max=max_languages))
     seen: set[str] = set()
     for item in languages:
         code = item.get("code") if isinstance(item, dict) else None
         if not isinstance(code, str):
-            problems.append("every language needs a code")
+            problems.append(problem("language_code"))
             continue
+        name = assets.language_name(code) if code in assets.known_languages() else code
         if code in seen:
-            problems.append(f"{code} appears twice")
+            problems.append(problem("language_twice", name=name))
         seen.add(code)
         if code == plan.get("base"):
-            problems.append(f"{code} is the base language")
+            problems.append(problem("language_base", name=name))
         if code not in installed:
-            problems.append(
-                f"no course for {code} (installed: {', '.join(sorted(installed)) or 'none'})"
-            )
+            found = ", ".join(sorted(installed)) or assets.text("plan.none")
+            problems.append(problem("no_course", name=name, installed=found))
             continue
         levels = item.get("levels")
         if (
@@ -496,19 +513,23 @@ def plan_problems(plan: dict[str, Any], installed: dict[str, list[str]]) -> list
             or not levels
             or any(level not in LEVELS for level in levels)
         ):
-            problems.append(f"{code}: levels must be a list of {', '.join(LEVELS)}")
+            problems.append(problem("levels", name=name, options=", ".join(LEVELS)))
         else:
             missing = [level for level in levels if level not in installed[code]]
             if missing:
                 problems.append(
-                    f"{code}: level {', '.join(missing)} is not installed "
-                    f"(installed: {', '.join(installed[code])})"
+                    problem(
+                        "level_missing",
+                        name=name,
+                        levels=", ".join(missing),
+                        installed=", ".join(installed[code]),
+                    )
                 )
         weight = item.get("weight", 1)
         if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 5:
-            problems.append(f"{code}: weight must be a whole number from 1 to 5")
+            problems.append(problem("weight", name=name))
         if not isinstance(item.get("paused", False), bool):
-            problems.append(f"{code}: paused must be true or false")
+            problems.append(problem("paused", name=name))
     return problems
 
 
@@ -532,12 +553,14 @@ def complete_plan(plan: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------- the folder
 
 
-def _stat_key(path: Path) -> tuple[int, int] | None:
+def _stat_key(path: Path) -> tuple[int, int, int] | None:
+    """What changes with every change of a file: its size, its time and, when it is replaced
+    as a whole (`write_text`), the file itself."""
     try:
         st = path.stat()
     except FileNotFoundError:
         return None
-    return (st.st_size, st.st_mtime_ns)
+    return (st.st_size, st.st_mtime_ns, st.st_ino)
 
 
 def _by_time(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -552,28 +575,38 @@ class Learner:
     The review log is read once per process and kept in memory in the order of
     the log; rows this process appends are added to that copy, and any other
     change of the file or of its conflict copies makes the next read start
-    again from the files.
+    again from the files. The plan is read again when its file changes. The
+    server keeps the objects of its accounts between calls, so nothing here may
+    outlive a change of the files it came from.
     """
 
     root: Path
     _plan: dict[str, Any] | None = field(default=None, repr=False)
+    _plan_key: tuple[Any, ...] | None = field(default=None, repr=False)
     _rows: list[dict[str, Any]] | None = field(default=None, repr=False)
     _damaged: list[int] = field(default_factory=list, repr=False)
     _rows_key: tuple[Any, ...] | None = field(default=None, repr=False)
+    _latest: tuple[str, str] = field(default=("", ""), repr=False)
+    # how many times the log was read from the files: what is computed from its rows holds
+    # until the next such reading, because rows added in this process only join at the end
+    readings: int = field(default=0, repr=False)
     cache: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def path(self, relative: str) -> Path:
         return self.root / relative
 
     def plan(self) -> dict[str, Any]:
-        if self._plan is None:
+        """The plan with the defaults of missing settings (do not change the dict)."""
+        path = self.path(PLAN)
+        key = _stat_key(path)
+        if self._plan is None or key != self._plan_key:
             try:
-                raw = json.loads(self.path(PLAN).read_text(encoding="utf-8"))
+                raw = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError) as exc:
                 raise VocabError("plan_unreadable", detail=str(exc)) from None
             if not isinstance(raw, dict):
                 raise VocabError("plan_unreadable", detail="not an object")
-            self._plan = complete_plan(raw)
+            self._plan, self._plan_key = complete_plan(raw), key
         return self._plan
 
     def forget(self) -> None:
@@ -602,7 +635,33 @@ class Learner:
             )
             self._rows = sorted(rows, key=log_order)
             self._rows_key = key
+            self._latest = (
+                max((str(r["day"]) for r in rows if isinstance(r.get("day"), str)), default=""),
+                max((str(r["ts"]) for r in rows if isinstance(r.get("ts"), str)), default=""),
+            )
+            self.readings += 1
         return self._rows, self._damaged
+
+    def size(self) -> int:
+        """The rows of the log held in memory now."""
+        return len(self._rows) if self._rows is not None else 0
+
+    def latest(self) -> tuple[str, str]:
+        """The last learning day and the last time of the log ("" for an empty log)."""
+        self.rows()
+        return self._latest
+
+    def today(self, now: datetime, tz: tzinfo | None = None) -> date:
+        """The learning day of `now` in the plan's time zone, or in `tz` for a plan without one.
+
+        After a move to a time zone further west the calendar shows a day the log has already
+        left. The day of the last answer then goes on, so the session accepts answers and no
+        row stands before an earlier one. A log further ahead means a wrong clock, not a move.
+        """
+        day = learning_day(now, int(self.plan()["day_starts_at"]), self.zone() or tz)
+        last, _ = self.latest()
+        following = day + timedelta(days=1)
+        return following if last == following.isoformat() else day
 
     def append_review(self, row: dict[str, Any]) -> None:
         """Append a row; it is the latest of the log, so the copy in memory stays in order."""
@@ -621,6 +680,8 @@ class Learner:
         ):
             self._rows.append(row)
             self._rows_key = self._log_key()
+            day, stamp = self._latest
+            self._latest = (max(day, str(row["day"])), max(stamp, str(row["ts"])))
         else:
             self._rows = None
 
@@ -673,35 +734,58 @@ class Learner:
             return {}
         return data if isinstance(data, dict) else {}
 
-    def _day_setting(self, day: date, key: str) -> int:
-        try:
-            data = json.loads(self.path(DAY).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return 0
-        if not isinstance(data, dict) or data.get("day") != day.isoformat():
-            return 0
-        value = data.get(key, 0)
-        return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+    def added(self, day: date) -> dict[str, int]:
+        """What the learner added to the day, by the names of DAY_SETTINGS.
 
-    def _set_day_setting(self, day: date, key: str, value: int) -> None:
-        settings = {name: self._day_setting(day, name) for name in DAY_SETTINGS}
-        settings[key] = value
-        kept = {name: number for name, number in settings.items() if number > 0}
-        write_text(self.path(DAY), dump_json({"day": day.isoformat(), **kept}))
+        `extra_new` holds new words on top of the plan's number and `extra_reviews`
+        reviews (due ones over the limit, then later ones), for every language of the
+        plan; the same names with a language (`extra_new_de`) hold those of that one.
+        """
+        data = self.day_register()
+        if data.get("day") != day.isoformat():
+            return {}
+        return {
+            name: value
+            for name in DAY_SETTINGS
+            if isinstance(value := data.get(name), int)
+            and not isinstance(value, bool)
+            and value > 0
+        }
 
     def extra_new(self, day: date) -> int:
         """New words the learner added to the day, on top of the plan's number."""
-        return self._day_setting(day, "extra_new")
-
-    def set_extra_new(self, day: date, extra: int) -> None:
-        self._set_day_setting(day, "extra_new", extra)
+        return self.added(day).get("extra_new", 0)
 
     def extra_reviews(self, day: date) -> int:
         """Reviews the learner added to the day: due ones over the limit, then later ones."""
-        return self._day_setting(day, "extra_reviews")
+        return self.added(day).get("extra_reviews", 0)
 
-    def set_extra_reviews(self, day: date, extra: int) -> None:
-        self._set_day_setting(day, "extra_reviews", extra)
+    def add(self, day: date, kind: str, count: int, lang: str | None = None) -> None:
+        """Set how many new words or reviews (`kind`) the learner added, to one language
+        or to the whole plan."""
+        name = kind if lang is None else f"{kind}_{lang}"
+        if name not in DAY_SETTINGS:
+            raise ValueError(f"unknown setting of a day: {name}")
+        kept = {**self.added(day), name: count}
+        kept = {key: number for key, number in kept.items() if number > 0}
+        write_text(self.path(DAY), dump_json({"day": day.isoformat(), **kept}))
+
+    def shown(self, day: date) -> dict[str, int]:
+        """The cards whose answer was revealed on the day: the number of the question each
+        reveal belongs to. A device keeps its own file; it is not synchronised."""
+        try:
+            data = json.loads(self.path(SHOWN).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        if not isinstance(data, dict) or data.get("day") != day.isoformat():
+            return {}
+        cards = data.get("cards")
+        return dict(cards) if isinstance(cards, dict) else {}
+
+    def note_shown(self, day: date, card: str, turn: int) -> None:
+        """Remember that the learner has seen the answer to this question of the card."""
+        cards = {**self.shown(day), card: turn}
+        write_text(self.path(SHOWN), dump_json({"day": day.isoformat(), "cards": cards}))
 
     def own_path(self, lang: str) -> Path:
         return self.path(OWN.format(lang=lang))

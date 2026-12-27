@@ -25,7 +25,9 @@ VocabBota.
 - **Konto, gdy uczący się je połączy.** Po `vocabbot login` folder
   synchronizuje się z kontem na serwerze wybranym przez uczącego się: trafiają
   tam wiersze dziennika z wpisanymi odpowiedziami, notatki, własne słowa,
-  zgłoszenia i zmiany planu, a wiersze konta wracają do folderu. Program
+  zgłoszenia i zmiany planu, a wiersze konta wracają do folderu. Zgłoszenie
+  błędu w haśle widzi autor kursów tylko wtedy, gdy uczący się zgodzi się je
+  wysłać: hasło, datę i opis, bez loginu. Program
   przechowuje swoje tokeny w pliku `~/.vocabbot/credentials.json` dostępnym
   tylko dla właściciela, a `vocabbot logout` kończy połączenie. Serwer
   przechowuje dane tak, jak opisuje jego strona prywatności (`/privacy`).

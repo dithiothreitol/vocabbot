@@ -129,7 +129,7 @@ def test_the_set_of_a_plan() -> None:
 def test_the_setting_goes_through_a_preview(tmp_path: Path, catalog: Catalog) -> None:
     learner = make_learner(tmp_path, [*SET, "en:a1-a2"], new_per_day=6)
     preview = change(learner, catalog, MONDAY, "together=fr,es")
-    assert preview["summary"].endswith("together: none → es,fr")
+    assert preview["summary"].endswith("Nauka rodzinami: wyłączona → hiszpański, francuski")
     assert any(line.startswith("Prognoza na 28 dni") for line in preview["preview"])
     assert learner.plan()["together"] == ["es", "fr"]
     assert "Nauka rodzinami: hiszpański, francuski" in plans.describe(learner.plan())
@@ -540,6 +540,10 @@ def test_the_preview_shows_the_load_before_and_after(tmp_path: Path, catalog: Ca
     before = progress.forecast(learner, catalog, day, 28, plan=old)
     after = progress.forecast(learner, catalog, day, 28, plan=new)
     line = next(line for line in preview["preview"] if line.startswith("Prognoza"))
-    assert f"obecnie {before['average_reviews']} powtórek" in line
-    assert f"po zmianie {after['average_reviews']} powtórek" in line
+
+    def written(number: float) -> str:
+        return str(number).replace(".", ",")  # a Polish text writes a comma
+
+    assert f"obecnie {written(before['average_reviews'])} powtórek" in line
+    assert f"po zmianie {written(after['average_reviews'])} powtórek" in line
     assert after["joined_share"] > 0

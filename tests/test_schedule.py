@@ -325,12 +325,14 @@ def test_the_day_plans_by_presence(tmp_path: Path, catalog: Catalog) -> None:
     assert dp.presence is not None
     summary = session.summary(learner, catalog, dp)
     hint = summary.get("ahead_hint")
-    if dp.due_tomorrow:
-        assert hint == {
-            "day": (friday + timedelta(days=1)).isoformat(),
-            "count": min(dp.due_tomorrow, presence.AHEAD_MAX),
-            "reason": "usually_skipped",
-        }
+    # the cards of Saturday the learner has not answered yet on Friday
+    waiting = [card for card in dp.next_day if card not in dp.today.seen]
+    assert waiting and len(waiting) < dp.due_tomorrow
+    assert hint == {
+        "day": (friday + timedelta(days=1)).isoformat(),
+        "count": min(len(waiting), presence.AHEAD_MAX),
+        "reason": "usually_skipped",
+    }
     off = make_learner(tmp_path / "off", ["de:a1-a2", "fr:a1-a2"], new_per_day=6, presence="off")
     write_log(tmp_path / "off", catalog, 54)
     assert compute(off, catalog, friday).presence is None
@@ -375,8 +377,8 @@ def test_plan_fit_needs_a_better_prediction(tmp_path: Path, catalog: Catalog) ->
     plan["parameters"] = {"de": list(FORGETFUL)}
     store.write_text(learner.path(store.PLAN), store.dump_json(plan))
     preview = plans.set_preview(learner, catalog, ["parameters=default"], session.now_utc())
-    assert any("parameters: de → FSRS-6" in line for line in preview["preview"])
+    assert any("dopasowane do dziennika: niemiecki → brak" in line for line in preview["preview"])
     with pytest.raises(VocabError):
         plans.set_preview(learner, catalog, ["parameters=yes"], session.now_utc())
     preview = plans.set_preview(learner, catalog, ["presence=off"], session.now_utc())
-    assert any("presence: on → off" in line for line in preview["preview"])
+    assert any("Plan według obecności: włączony → wyłączony" in line for line in preview["preview"])

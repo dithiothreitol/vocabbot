@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,10 +41,13 @@ def test_a_commit_asks_and_shows_the_preview(tmp_path: Path, catalog: Catalog) -
     command = f'python3 "/x/bin/vocabbot.pyz" commit --confirm {preview["token"]} --json'
     reason = gate_hook.decide(bash(command, learner.root))
     assert reason is not None
-    assert "new_per_day: 15 → 20" in reason
+    assert "Nowe słowa dziennie: 15 → 20" in reason
     assert "plan.json" in reason
     elsewhere = gate_hook.decide(bash(command + f' --learner "{learner.root}"', tmp_path))
-    assert elsewhere is not None and "new_per_day" in elsewhere
+    assert elsewhere is not None and "Nowe słowa dziennie" in elsewhere
+    assert reason.count("15 → 20") == 1 and "Prognoza" in reason
+    windows = {**bash(command.replace("python3", "& python"), learner.root)}
+    assert gate_hook.decide({**windows, "tool_name": "PowerShell"}) == reason
     unknown = gate_hook.decide(bash("vocabbot commit --confirm 0123456789abcdef", tmp_path))
     assert unknown == gate_hook.TEXT["unknown"]
 
@@ -53,6 +57,17 @@ def test_other_calls_pass(tmp_path: Path) -> None:
         assert gate_hook.decide(bash(command, tmp_path)) is None
     write = {"tool_name": "Write", "tool_input": {"file_path": str(tmp_path / "notes.md")}}
     assert gate_hook.decide(write) is None
+
+
+def test_a_commit_through_the_connector_asks() -> None:
+    call = {"tool_input": {"token": "0123456789abcdef"}}
+    for name in ("mcp__vocabbot__vocab_commit", "mcp__claude_ai_VocabBot__vocab_commit"):
+        assert gate_hook.decide({**call, "tool_name": name}) == gate_hook.TEXT["connector"]
+    assert gate_hook.decide({**call, "tool_name": "mcp__vocabbot__vocab_answer"}) is None
+    matchers = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    patterns = [item["matcher"] for item in matchers["PreToolUse"]]
+    for name in ("Bash", "PowerShell", "mcp__claude_ai_VocabBot__vocab_commit", "Edit"):
+        assert sum(re.fullmatch(pattern, name) is not None for pattern in patterns) == 1
 
 
 def test_a_direct_write_into_a_learner_folder_asks(tmp_path: Path) -> None:
@@ -81,3 +96,31 @@ def test_the_shell_wrapper_runs_the_gate(tmp_path: Path) -> None:
         env={**env, "VOCABBOT_HOOK": "off"},
     )
     assert quiet.stdout.strip() == ""
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="needs sh")
+def test_without_python_the_shell_wrapper_asks_about_a_commit(tmp_path: Path) -> None:
+    """No Python on the path: the wrapper answers for the gate, and only about a commit."""
+    shell = str(shutil.which("sh"))
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in ("cat", "dirname"):
+        found = str(
+            shutil.which(name, path=str(Path(shell).parent) + os.pathsep + os.environ["PATH"])
+        )
+        script = f'#!/bin/sh\nexec "{Path(found).as_posix()}" "$@"\n'
+        (tools / name).write_text(script, encoding="utf-8", newline="\n")
+        (tools / name).chmod(0o755)
+
+    def ask(tool: str, tool_input: dict[str, str], **more: str) -> str:
+        payload = json.dumps({"tool_name": tool, "tool_input": tool_input})
+        env = {**os.environ, "PATH": str(tools), **more}
+        command = [shell, str(HOOKS / "gate.sh")]
+        done = subprocess.run(command, input=payload.encode(), capture_output=True, env=env)
+        return done.stdout.decode("utf-8")
+
+    commit = {"command": "vocabbot commit --confirm 0123456789abcdef"}
+    answer = json.loads(ask("Bash", commit))["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "ask" and "Python" in answer["permissionDecisionReason"]
+    assert ask("Write", {"file_path": str(tmp_path / "a.md")}) == ""
+    assert ask("Bash", commit, VOCABBOT_HOOK="off") == ""

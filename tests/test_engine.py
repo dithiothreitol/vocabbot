@@ -334,6 +334,9 @@ def test_lookup_finds_words_and_meanings(tmp_path: Path, catalog: Catalog) -> No
     by_word = session.lookup(learner, catalog, MONDAY, "de", "haus")
     assert by_word["matches"][0]["card"] == house
     assert by_word["matches"][0]["waiting_today"] is True
+    # the session asks for the word today, so its answer stays there
+    asked = session.lookup(learner, catalog, MONDAY, "de", "dom")["matches"][0]
+    assert asked["card"] == house and "word" not in asked
     by_meaning = session.lookup(None, catalog, None, "de", "dom")
     match = next(m for m in by_meaning["matches"] if m["card"] == house)
     assert match["waiting_today"] is False
@@ -426,8 +429,8 @@ def test_the_level_hint_comes_once_a_day_for_the_present_levels(catalog: Catalog
         "suggested": "a2",
         "setting": "lang.en.levels=a2",
     }
-    # the next day the first word over the mark brings it again: 7 of 10, then 8 of 10
-    rows.append(row(21, "known", tuesday.isoformat()))
+    # the next day the first word over the mark brings it again: 6 of 10, then 7 of 10
+    rows.append(row(21, "know", tuesday.isoformat()))
     assert session.level_hint(rows, catalog, "en", plan, tuesday) is None
     rows.append(row(22, "known", tuesday.isoformat()))
     assert session.level_hint(rows, catalog, "en", plan, tuesday) is not None
@@ -604,7 +607,7 @@ def test_a_new_word_is_asked_at_once(tmp_path: Path, catalog: Catalog) -> None:
     assert result["grade"] == "dont_know" and result["drill"] and result["word"]["word"]
     assert result["left"] == {"reviews": 0, "new": 2, "drill": 1}
 
-    # "znałem" without an answer still works at the first showing
+    # "known" without an answer still works at the first showing
     result = session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 3), declared, "known")
     assert result["grade"] == "known"
     listed = session.summary(learner, catalog, compute(learner, catalog, MONDAY))
@@ -624,7 +627,7 @@ def test_the_drill_has_two_grades(tmp_path: Path, catalog: Catalog) -> None:
     card, given = next(iter(close.items()))
     first = session.answer(learner, catalog, MONDAY, moment(MONDAY, 1), card, given)
     assert (first["kind"], first["grade"]) == ("learn", "almost")
-    again = session.answer(learner, catalog, MONDAY, moment(MONDAY, 2), card, given)
+    again = session.answer(learner, catalog, MONDAY, moment(MONDAY, 2), card, given, turn=1)
     assert (again["kind"], again["auto"], again["grade"]) == ("drill", "almost", "dont_know")
     assert again["errors"] and again["drill"] and again["left"]["drill"] == 1
     with pytest.raises(VocabError) as error:
@@ -735,6 +738,7 @@ def test_self_assessment_shows_the_answer_and_keeps_the_learners_grade(
     assert (drill["phase"], drill["grades"]) == ("drill", ["know", "dont_know"])
     again = session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 2), missed, "almost")
     assert (again["kind"], again["grade"]) == ("drill", "dont_know")
+    session.reveal(catalog, missed, learner, MONDAY)
     done = session.self_grade(learner, catalog, MONDAY, moment(MONDAY, 3), missed, "know")
     assert done["left"]["drill"] == 0
 
@@ -789,7 +793,12 @@ def test_a_word_put_aside_leaves_the_queue_until_it_comes_back(
         session.answer(learner, catalog, day, moment(day), review, correct(catalog, review))
     assert error.value.code == "card_suspended"
     cleared = session.flag(learner, catalog, review, moment(day, 1), clear=True)
-    assert cleared == {"entry": review.split("#")[0], "cleared": True, "skipped": False}
+    assert cleared == {
+        "entry": review.split("#")[0],
+        "cleared": True,
+        "skipped": False,
+        "sent": False,
+    }
     back = compute(learner, catalog, day)
     assert review in back.reviews
     assert back.before.cards[review].due(back.scheduler) == before.before.cards[review].due(
@@ -817,12 +826,19 @@ def test_a_note_comes_with_the_answer_and_never_with_the_question(
     entry = catalog.card(card)
     assert entry is not None
     found = session.lookup(learner, catalog, MONDAY, "de", str(entry["display"]))
-    assert found["matches"][0]["word"]["note"] == "Hund jak hound"
+    assert "word" not in found["matches"][0]
+    assert "Hund jak hound" not in json.dumps(found, ensure_ascii=False)
     result = session.answer(learner, catalog, MONDAY, moment(MONDAY, 2), card, "")
     assert result["word"]["note"] == "Hund jak hound"
     following = session.next_items(learner, catalog, MONDAY, count=10)
     assert "Hund jak hound" not in json.dumps(following, ensure_ascii=False)
+    session.answer(
+        learner, catalog, MONDAY, moment(MONDAY, 2), card, correct(catalog, card), turn=1
+    )
+    found = session.lookup(learner, catalog, MONDAY, "de", str(entry["display"]))
+    assert found["matches"][0]["word"]["note"] == "Hund jak hound"
 
     session.save_note(learner, catalog, card, moment(MONDAY, 3), clear=True)
     assert learner.notes() == {}
-    assert "note" not in session.reveal(catalog, card, learner, MONDAY)["word"]
+    found = session.lookup(learner, catalog, MONDAY, "de", str(entry["display"]))
+    assert "note" not in found["matches"][0]["word"]

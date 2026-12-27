@@ -14,7 +14,7 @@ korzysta z żadnego modelu.
 
 | Adres | Przeznaczenie |
 |---|---|
-| `/mcp` | punkt MCP z 23 narzędziami; każde wywołanie wymaga tokenu dostępu, który wskazuje konto |
+| `/mcp` | punkt MCP z 24 narzędziami; każde wywołanie wymaga tokenu dostępu, który wskazuje konto |
 | `/.well-known/oauth-protected-resource/mcp` | informacja o źródle tokenów (RFC 9728) |
 | `/.well-known/oauth-authorization-server` | metadane serwera autoryzacji (RFC 8414) |
 | `/register`, `/authorize`, `/token`, `/revoke` | OAuth 2.1: dynamiczna rejestracja klientów, PKCE z S256, tokeny odświeżania wymieniane przy każdym użyciu, wskaźnik zasobu (RFC 8707) i wystawca w odpowiedzi logowania (RFC 9207) |
@@ -33,15 +33,24 @@ korzysta z żadnego modelu.
 - Narzędzia uruchamiają polecenia programu `vocabbot` na folderze konta
   (`learners/<konto>/`) i zwracają ten sam JSON, który czytają umiejętności
   wtyczki. Gwarancje pozostają te same: karta w powtórce pokazuje tylko
-  pytanie, każdą odpowiedź ocenia silnik, a zmiana planu lub własnych słów
-  czeka na podgląd i potwierdzenie uczącego się.
+  pytanie, wpisaną odpowiedź ocenia silnik, a po haśle „pokaż” ocenia się
+  uczący się, model nie wystawia żadnej oceny, a zmiana planu lub własnych
+  słów czeka na podgląd i potwierdzenie uczącego się.
 - Narzędzie `vocab_guide` przekazuje modelowi zasady i kroki umiejętności
   wtyczki, w których miejsce poleceń zajmują narzędzia: codzienną sesję,
   konfigurację i plan, trenera oraz własne słowa.
 - Plik `accounts.db` przechowuje loginy ze skrótami haseł w scrypt. Kody
   zaproszeń, żądania logowania, kody autoryzacji i tokeny trafiają tam
   wyłącznie jako skróty SHA-256. Token dostępu działa godzinę, a token
-  odświeżania 90 dni.
+  odświeżania 90 dni. Raz na godzinę serwer usuwa wpisy, których termin
+  minął.
+- Adresy dostępne bez konta (rejestracja aplikacji, logowanie, kody
+  urządzeń) mają limit wielkości żądania i limit wywołań na godzinę dla
+  jednego adresu IP (`server/guard.py`), a nieudane logowania mają limit
+  w oknie 15 minut. Po przekroczeniu limitu odpowiedź ma kod 429.
+- Dłuższe obliczenia (dopasowanie harmonogramu i jego porównanie) wykonują
+  się na całym serwerze po jednym, najwyżej 6 w godzinie dla konta, dlatego
+  nie spowalniają sesji innych osób.
 - Po zalogowaniu serwer odsyła uczącego się wyłącznie na adresy Claude
   (`claude.ai`, `claude.com`), ChatGPT (`chatgpt.com`) oraz na jego własny
   komputer (`localhost`, `127.0.0.1`).
@@ -73,7 +82,9 @@ docker compose -f deploy/compose.yaml up -d --build
 docker compose -f deploy/compose.yaml exec vocabbot vocabbot-server invite --note "Ola"
 ```
 
-Adres `https://<domena>/health` po uruchomieniu odpowiada numerem wersji.
+Obraz instaluje pakiety w wersjach z pliku `uv.lock`, czyli w tych samych,
+z którymi działają testy. Adres `https://<domena>/health` po uruchomieniu
+odpowiada numerem wersji.
 Dane wszystkich kont znajdują się w wolumenie `vocabbot-data`, więc kopia tego
 wolumenu stanowi pełną kopię zapasową.
 
@@ -136,10 +147,11 @@ programem (w Dockerze po `docker compose -f deploy/compose.yaml exec vocabbot`):
 
 | Polecenie | Działanie |
 |---|---|
-| `vocabbot-server invite --note "Ola" [--uses 1] [--days 14]` | nowy kod zaproszenia |
+| `vocabbot-server invite --note "Ola" [--uses 1] [--days 14]` | nowy kod zaproszenia oraz, gdy serwer zna swój adres (`VOCABBOT_SERVER_URL` albo `--url`), odnośnik `/app/login?invite=<kod>`, który otwiera formularz nowego konta z wpisanym kodem |
 | `vocabbot-server accounts` | konta z ostatnią aktywnością oraz zaproszenia |
 | `vocabbot-server password <login>` | nowe hasło ze standardowego wejścia; połączenia konta wygasają |
 | `vocabbot-server delete <login> --yes` | usunięcie konta razem z planem, dziennikiem i własnymi słowami |
+| `vocabbot-server reports [--since RRRR-MM-DD]` | błędy w hasłach kursów, które uczący się wysłali autorowi: dzień, hasło, znaczenie i opis, bez loginu; zgłoszenie wycofane znika z listy |
 | `vocabbot-server research <plik>` | dzienniki osób, które zgadzają się obecnie na badania, w jednym archiwum zip (`-` zapisuje je na standardowe wyjście) |
 
 Opcja `--open-signup` (albo `VOCABBOT_OPEN_SIGNUP=1` w `deploy/.env`)
@@ -183,7 +195,8 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 - **Strona sesji** (`/app/`) prowadzi sesję w przeglądarce, także
   w telefonie i z ekranu głównego, bez aplikacji czatu i bez modelu: karty
   dnia z wyborem etapu, wpisywanie i „pokaż” z własną oceną, nagrania,
-  notatki, odkładanie słów, kolejne słowa i powtórki, postępy z mapą
+  notatki, odkładanie słów, zgłoszenia błędów w hasłach, sesję w jednym
+  wybranym języku, kolejne słowa i powtórki, postępy z mapą
   aktywności i prognozą, zmiany planu jako podgląd oraz pierwszy plan
   z testem poziomującym. Każdy krok wykonuje polecenie silnika przez
   `/api/<nazwa>`, więc pytanie przychodzi bez odpowiedzi i ocenia silnik.
@@ -195,8 +208,8 @@ ssh root@203.0.113.7 docker exec vocabbot-app vocabbot-server research - > resea
 - **Strona konta** (`/account`) pokazuje połączone aplikacje i komputery
   z datą ostatniego użycia i odłącza każde z nich, pobiera dane jako
   archiwum zip w postaci folderu nauki, przechowuje opcjonalny adres e-mail
-  do odzyskania hasła (wyłącznie jako skrót scrypt) i usuwa konto po
-  podaniu hasła. Na serwerze, który prosi o zgodę na badania, pozwala ją
+  do odzyskania hasła (wyłącznie jako skrót scrypt), zmienia hasło (co kończy
+  pozostałe sesje i połączenia) i usuwa konto po podaniu hasła. Na serwerze, który prosi o zgodę na badania, pozwala ją
   także wyrazić i wycofać.
 - **Foldery nauki.** `vocabbot login` loguje program na serwerze (przez
   przeglądarkę albo kodem potwierdzonym na `/device`) i łączy folder
@@ -255,7 +268,9 @@ z odnośnikiem do nagrania obok zapisu IPA.
 
 Serwer przechowuje login, skrót hasła, plan, dziennik odpowiedzi, własne
 słowa, notatki, zgłoszenia błędów w kursie, strefę czasową konta oraz listę
-połączonych aplikacji i komputerów z datą ostatniego użycia. Adres e-mail
+połączonych aplikacji i komputerów z datą ostatniego użycia. Administrator
+czyta poleceniem `reports` wyłącznie zgłoszenia, które uczący się wysłał
+autorowi kursów. Adres e-mail
 jest opcjonalny i trafia na serwer wyłącznie jako skrót. Serwer nie
 potrzebuje imienia. Serwer, który prosi o zgodę na badania, przechowuje także
 czas wyrażenia zgody i wersję jej treści.

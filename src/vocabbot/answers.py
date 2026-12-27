@@ -2,11 +2,14 @@
 
 The engine, not the model, decides how good an answer was. An exact answer is
 "know"; one small difference (a missing accent, one typo in a longer word,
-another article of the right gender, the wrong letter case, another form of
-the same word) is "almost"; anything else is "dont_know". The gender belongs
-to a German, Spanish or French noun, so an article of another gender, or no
+another article of the right gender, another form of the same word) is
+"almost"; anything else is "dont_know". The gender belongs to a German,
+Spanish, French or Italian noun, so an article of another gender, or no
 article where the article shows the gender or the plural, is "dont_know" too.
-The error classes go to the review log, where status and the coach read them.
+A capital letter and a hyphen are remarks: they are named and leave the grade
+as it is, except for the letter case in German, where it is a part of the
+word. British and American spellings are both right. The error classes go to
+the review log, where status and the coach read them.
 """
 
 from __future__ import annotations
@@ -25,6 +28,8 @@ GRADE_RANK = {KNOW: 0, ALMOST: 1, DONT_KNOW: 2}
 ERROR_CLASSES = (
     "blank",
     "case",
+    "spacing",
+    "several",
     "diacritic",
     "typo",
     "article",
@@ -32,15 +37,24 @@ ERROR_CLASSES = (
     "gender",
     "form",
     "reflexive",
+    "synonym",
     "wrong_language",
     "wrong",
 )
 # errors that make an answer "dont_know" on their own
-HARD_ERRORS = frozenset({"wrong", "wrong_language", "blank", "gender", "no_article"})
+HARD_ERRORS = frozenset({"wrong", "wrong_language", "blank", "gender", "no_article", "synonym"})
 TYPO_MIN_LENGTH = 5
+MAX_PARTS = 3  # answers given together ("fast, quick") that are read one by one
 
 _APOSTROPHES = str.maketrans({"’": "'", "ʼ": "'", "‘": "'", "´": "'", "`": "'"})
 _EDGE = ' .,!?;:¡¿"«»„”“'
+# characters a page or a PDF leaves in copied text: soft hyphens, joiners, marks of direction
+_INVISIBLE = dict.fromkeys(
+    [0x00AD, *range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x206A), 0xFEFF]
+)
+_HYPHENS = re.compile("[-\u2010\u2011\u2013]")
+_SEPARATORS = re.compile(r"\s*[,;/]\s*")
+_WORD = re.compile(r"[^\W\d_]+")
 
 
 @dataclass(frozen=True)
@@ -65,6 +79,10 @@ class Rules:
     other_elided: tuple[str, ...] = ()
     # what replaces the reflexive suffix in the plain verb: Italian lavarsi, lavare
     reflexive_base: str = ""
+    # a word and its other right spelling (color, colour), both ways
+    spellings: dict[str, str] = field(default_factory=dict)
+    # by part of speech, the words British and American English use for one thing (truck, lorry)
+    regional: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
 
     @property
     def elided_forms(self) -> tuple[str, ...]:
@@ -125,6 +143,15 @@ def rules(code: str) -> Rules:
         article_variants=dict(data.get("article_variants", {})),
         other_elided=tuple(data.get("other_elided_articles", ())),
         reflexive_base=str(data.get("reflexive", {}).get("base", "")),
+        spellings={
+            word: other
+            for american, british in data.get("spellings", {}).items()
+            for word, other in ((american, british), (british, american))
+        },
+        regional={
+            pos: {word: tuple(others) for word, others in words.items()}
+            for pos, words in data.get("regional", {}).items()
+        },
     )
 
 
@@ -144,6 +171,18 @@ def without_reflexive(expected: str, entry: dict[str, Any], lang: Rules) -> str 
     return None
 
 
+def core_of(entry: dict[str, Any]) -> str:
+    """The word alone, without its article or reflexive pronoun: 'Hund', 'laver'."""
+    lang = rules(str(entry["lang"]))
+    _, core = split_article(normalize(str(entry["display"])), lang)
+    low = core.casefold()
+    for prefix in lang.reflexive_prefixes if entry.get("pos") == "verb" else ():
+        start = prefix if prefix.endswith("'") else prefix + " "
+        if low.startswith(start) and len(core) > len(start):
+            return core[len(start) :]
+    return core
+
+
 @dataclass(frozen=True)
 class Verdict:
     """The engine's grade of one typed answer."""
@@ -157,9 +196,14 @@ class Verdict:
         return (GRADE_RANK[self.grade], len(self.errors), self.errors)
 
 
+def visible(text: str) -> str:
+    """The text without characters nobody sees, which would make a right answer wrong."""
+    return text.translate(_INVISIBLE)
+
+
 def normalize(text: str) -> str:
     """One space between words, straight apostrophes, no punctuation at the ends."""
-    cleaned = unicodedata.normalize("NFC", text).translate(_APOSTROPHES)
+    cleaned = unicodedata.normalize("NFC", visible(text)).translate(_APOSTROPHES)
     cleaned = " ".join(cleaned.split()).strip(_EDGE)
     return re.sub(r"'\s+", "'", cleaned)
 
@@ -223,6 +267,20 @@ def _case_differs(given: str, expected: str, initial: bool) -> bool:
     return False
 
 
+def _same_but_hyphens(given: str, expected: str) -> bool:
+    """A hyphen for a space or for nothing: "ice-cream" for "ice cream", "email" for "e-mail".
+
+    A space left out or put in where no hyphen stands ("icecream") stays a typo.
+    """
+    if not _HYPHENS.search(given + expected):
+        return False
+    return any(
+        " ".join(_HYPHENS.sub(instead, given).split())
+        == " ".join(_HYPHENS.sub(instead, expected).split())
+        for instead in (" ", "")
+    )
+
+
 def core_errors(
     given: str, expected: str, lang: Rules, *, initial: bool, typo_length: int | None = None
 ) -> list[str]:
@@ -237,7 +295,10 @@ def core_errors(
     if g == e:
         return []
     errors: list[str] = []
-    if g.casefold() != e.casefold():
+    if g.casefold() != e.casefold() and _same_but_hyphens(g.casefold(), e.casefold()):
+        g, e = _HYPHENS.sub("", g).replace(" ", ""), _HYPHENS.sub("", e).replace(" ", "")
+        errors.append("spacing")
+    elif g.casefold() != e.casefold():
         g_plain, e_plain = plain(g.casefold()), plain(e.casefold())
         g_raw, e_raw = plain(given.casefold()), plain(expected.casefold())
         length = len(e_plain) if typo_length is None else typo_length
@@ -279,8 +340,14 @@ def article_errors(
     return ["article"]
 
 
-def grade_from(errors: Iterable[str], *, lenient: bool = False) -> str:
-    counted = [e for e in errors if not (lenient and e == "diacritic")]
+def grade_from(errors: Iterable[str], lang: Rules, *, lenient: bool = False) -> str:
+    """The grade the error classes give; a remark alone ("case", "spacing") takes nothing away."""
+    remarks = {"spacing"}
+    if not lang.nouns_capitalized:
+        remarks.add("case")  # "monday" for "Monday"; in German the capital makes a noun
+    if lenient:
+        remarks.add("diacritic")
+    counted = [e for e in errors if e not in remarks]
     if not counted:
         return KNOW
     if HARD_ERRORS.intersection(counted):
@@ -297,7 +364,7 @@ def _comparisons(
     whole = core_errors(given, expected, lang, initial=True, typo_length=len(plain(e_core)))
     if g_article is None or e_article is None or g_article.casefold() == e_article.casefold():
         # "la livre" for "le livre" is one letter away, but the article is not a typo
-        yield Verdict(grade_from(whole, lenient=lenient), tuple(whole), expected)
+        yield Verdict(grade_from(whole, lang, lenient=lenient), tuple(whole), expected)
     if (
         e_article is not None
         and e_article == lang.elided
@@ -308,7 +375,7 @@ def _comparisons(
         core = core_errors(given[1:], e_core, lang, initial=False)
         if "wrong" not in core:
             errors = ["article", *core]
-            yield Verdict(grade_from(errors, lenient=lenient), tuple(errors), expected)
+            yield Verdict(grade_from(errors, lang, lenient=lenient), tuple(errors), expected)
     if g_article is None and e_article is None:
         return
     articles = article_errors(g_article, e_article, entry, lang)
@@ -319,7 +386,7 @@ def _comparisons(
         yield Verdict(DONT_KNOW, tuple(articles + core), expected)
         return
     errors = articles + core
-    yield Verdict(grade_from(errors, lenient=lenient), tuple(errors), expected)
+    yield Verdict(grade_from(errors, lang, lenient=lenient), tuple(errors), expected)
 
 
 def _best(
@@ -358,9 +425,46 @@ def _spelled_elsewhere(
 
 
 def accepted_forms(entry: dict[str, Any]) -> list[str]:
-    forms = [str(entry["display"])]
-    forms += [str(a) for a in entry.get("accept", ()) if a not in forms]
+    """The word and every other right answer: the course's `accept`, the words of the other
+    variety of the language (truck, lorry) and the other spelling of each (color, colour)."""
+    lang = rules(str(entry["lang"]))
+    forms = [str(entry["display"]), *(str(a) for a in entry.get("accept", ()))]
+    words = lang.regional.get(str(entry.get("pos")), {})
+    forms += [other for form in list(forms) for other in words.get(form.casefold(), ())]
+    return list(dict.fromkeys(forms + _other_spellings(forms, lang)))
+
+
+def _other_spellings(forms: Iterable[str], lang: Rules) -> list[str]:
+    if not lang.spellings:
+        return []
+    return [_WORD.sub(lambda m: lang.spellings.get(m[0].casefold(), m[0]), form) for form in forms]
+
+
+def _sentence_forms(entry: dict[str, Any], lang: Rules) -> list[str]:
+    """The word as its example sentence has it, when that is not the form the card asks for.
+
+    The sentence shows a gap, so a learner may write what stands there: "gehe" for "gehen",
+    "der Ecke" for "die Ecke" in "an der Ecke". It is the right word in another form.
+    """
+    example = entry.get("example") or {}
+    gap = normalize(str(example.get("gap") or ""))
+    if not gap:
+        return []
+    own = {split_article(normalize(form), lang)[1].casefold() for form in accepted_forms(entry)}
+    article, core = split_article(gap, lang)
+    forms = [gap] if article is not None or core.casefold() not in own else []
+    if article is None:
+        before = str(example.get("text") or "").partition(str(example["gap"]))[0].split()
+        if before and before[-1].casefold() in lang.article_words:
+            forms.append(f"{before[-1]} {gap}")
+    elif core.casefold() not in own:
+        forms.append(core)
     return forms
+
+
+def _right_word(verdict: Verdict) -> bool:
+    """The answer holds the card's own word, and only its article is wrong or missing."""
+    return not {"wrong", "typo", "blank"}.intersection(verdict.errors)
 
 
 def grade(
@@ -370,31 +474,68 @@ def grade(
     lenient: bool = False,
     siblings: Iterable[dict[str, Any]] = (),
     near: Iterable[str] = (),
+    synonyms: Iterable[dict[str, Any]] = (),
 ) -> Verdict:
     """Grade a typed answer to a production card of `entry`.
 
     `siblings` are entries of the same concept in other languages; an answer
-    that matches one of them is reported as given in that language. `near`
+    that matches one of them is reported as given in that language, unless it
+    is the card's own word without its article ("Trend" for "der Trend"). `near`
     names the other languages the learner is learning: an answer one letter
     or one accent away ("sempre" for "siempre") keeps its grade "almost", and
     when it is exactly the word of one of these languages the verdict names
     that language too. For a learner of Spanish alone "sempre" stays a typo.
+
+    `synonyms` are other entries of the same language that answer the same
+    question ("author" for "pisarz, autor"). Such an answer has the class
+    "synonym": a session asks the card again instead of grading it.
+
+    Two or three answers given together ("fast, quick") are read one by one.
     """
-    siblings = list(siblings)
-    lang = rules(str(entry["lang"]))
+    siblings, near, synonyms = list(siblings), set(near), list(synonyms)
     given = normalize(answer)
     if not given:
         return Verdict(DONT_KNOW, ("blank",))
+    verdict = _grade_one(given, entry, lenient, siblings, near, synonyms)
+    parts = [part for part in map(normalize, _SEPARATORS.split(given)) if part]
+    if verdict.grade == KNOW or not 1 < len(parts) <= MAX_PARTS:
+        return verdict
+    each = [_grade_one(part, entry, lenient, siblings, near, synonyms) for part in parts]
+    best = min(each, key=Verdict.key)
+    if best.grade == DONT_KNOW:
+        return verdict if "synonym" not in best.errors else best
+    if any(v.grade == DONT_KNOW and "synonym" not in v.errors for v in each):
+        return Verdict(ALMOST, ("several",), best.matched)  # a right word beside a wrong one
+    return best
+
+
+def _grade_one(
+    given: str,
+    entry: dict[str, Any],
+    lenient: bool,
+    siblings: list[dict[str, Any]],
+    near: set[str],
+    synonyms: list[dict[str, Any]],
+) -> Verdict:
+    lang = rules(str(entry["lang"]))
     best = _best(given, accepted_forms(entry), entry, lang, lenient)
     if best.grade == KNOW:
         return best
     forms = [str(f) for f in (entry.get("forms") or {}).values()]
+    forms += [*_other_spellings(forms, lang), *_sentence_forms(entry, lang)]
     other_form = _best(given, forms, entry, lang, lenient=True)
     if other_form.grade == KNOW and (best.grade == DONT_KNOW or "typo" in best.errors):
         # "drank" for "drink" is another form of the word, not a typo
         return Verdict(ALMOST, ("form",), other_form.matched)
+    if best.grade == DONT_KNOW and _right_word(best):
+        return best
+    if best.grade == DONT_KNOW or "typo" in best.errors:
+        for other in synonyms:
+            match = _best(given, accepted_forms(other), other, lang, lenient=True)
+            if _right_word(match) and "gender" not in match.errors:
+                return Verdict(DONT_KNOW, ("synonym",), match.matched)
     if best.grade != DONT_KNOW:
-        return _spelled_elsewhere(given, best, siblings, set(near))
+        return _spelled_elsewhere(given, best, siblings, near)
     for form in accepted_forms(entry):
         base = without_reflexive(normalize(form), entry, lang)
         if base and _best(given, [base], entry, lang, lenient=True).grade == KNOW:

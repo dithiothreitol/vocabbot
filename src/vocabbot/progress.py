@@ -10,11 +10,21 @@ from typing import Any
 
 from vocabbot import assets, families, store
 from vocabbot import presence as attendance
-from vocabbot.book import RATING, Book, CardState, ParameterSet, replay, second_answers, spread_key
+from vocabbot.book import (
+    RATING,
+    Book,
+    CardState,
+    ParameterSet,
+    Row,
+    replay,
+    second_answers,
+    spread_key,
+)
 from vocabbot.courses import Catalog, card_id, split_card
 from vocabbot.fsrs import AGAIN, DEFAULT_PARAMETERS, FIT_MIN_ANSWERS, GOOD, Memory, Scheduler
 from vocabbot.queue import DIRECTION_CODES, compute, rotate, split_quota
-from vocabbot.session import _seconds, summary
+from vocabbot.session import Hidden, _seconds, summary
+from vocabbot.session import streak as streak_days
 
 WINDOW_DAYS = 30
 FORECAST_MAX = 365
@@ -22,6 +32,25 @@ RECENT_DAYS = 7
 RECENT_MAX = 40
 CONFUSIONS_MAX = 20
 ACTIVITY_DAYS = 84  # twelve weeks of answers per day, for the activity of the session page
+SETTLED_DAYS = 21  # a word whose memory lasts this many days counts as settled
+
+
+def _named(entry: dict[str, Any] | None, hidden: Hidden) -> dict[str, Any]:
+    """A word of the lists in `status`; the word itself stays out while today's session asks it."""
+    if entry is None:
+        return {"word": "", "meaning": "", "waiting_today": False}
+    meaning = entry["gloss"]["pl"]
+    if hidden.holds(entry):
+        return {"meaning": meaning, "waiting_today": True}
+    return {"word": entry["display"], "meaning": meaning, "waiting_today": False}
+
+
+def _mistake(row: Row) -> bool:
+    """A typed answer with an error; a remark beside a right answer is not one, and neither is
+    a word the learner did not know at its first question."""
+    if not row.error or row.auto in ("know", "known"):
+        return False
+    return not (row.kind == "learn" and row.error in ("blank", "wrong"))
 
 
 def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any]:
@@ -32,6 +61,7 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
     since = day - timedelta(days=WINDOW_DAYS)
     week = day + timedelta(days=7)
     remaining = {item.card for item in dp.sequence}
+    hidden = Hidden(remaining, catalog)
     languages: dict[str, Any] = {}
     for item in plan["languages"]:
         code = item["code"]
@@ -52,6 +82,11 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
                 ),
                 "total": len(own) * len(directions),
             }
+        scheduler = dp.scheduler_for(code)
+        recall = sum(
+            scheduler.retrievability(state.memory, (day - state.last_day).days)
+            for state in cards.values()
+        )
         recent = [row for row in book.rows if row.lang == code and row.day > since]
         reviews = [row for row in recent if row.kind == "review"]
         recalled = sum(1 for row in reviews if row.grade in ("know", "almost"))
@@ -65,13 +100,11 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
             leeches.append(
                 {
                     "card": card,
-                    "word": entry["display"] if entry else card,
-                    "meaning": entry["gloss"]["pl"] if entry else "",
+                    **_named(entry, hidden),
                     "lapses": state.lapses,
-                    "waiting_today": card in remaining,
                 }
             )
-        errors = Counter(row.error for row in recent if row.error)
+        errors = Counter(row.error for row in recent if _mistake(row))
         # mix-ups between languages: the word of another language ("dont_know") and its
         # spelling one letter or one accent away ("almost", `near`); typed answers only,
         # because a self-assessment leaves no text
@@ -85,17 +118,20 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
                 confusions.append(
                     {
                         "card": row.card,
-                        "word": entry["display"],
-                        "meaning": entry["gloss"]["pl"],
+                        **_named(entry, hidden),
                         "given": row.raw.get("given", ""),
                         "other_lang": row.raw.get("other_lang"),
                         "near": row.error != "wrong_language",
                         "day": row.day.isoformat(),
-                        "waiting_today": row.card in remaining,
                     }
                 )
         languages[code] = {
             "cards": len(cards),
+            # what the learner should recall today, by the schedule, and the words whose memory
+            # already lasts for weeks: a word shown once is in learning, not yet remembered
+            "recalled_today": round(recall),
+            "settled": sum(1 for s in cards.values() if s.memory.stability >= SETTLED_DAYS),
+            "known_before": sum(1 for state in cards.values() if state.known),
             "levels": levels,
             "due_week": sum(
                 1 for state in cards.values() if state.due(dp.scheduler_for(code)) <= week
@@ -118,13 +154,7 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
             "recent": recent_words(catalog, cards, remaining, day),
             "paused": bool(item.get("paused")),
         }
-    days = sorted({row.day for row in book.rows})
-    streak = 0
-    cursor = day if day in days else day - timedelta(days=1)
-    learned_days = set(days)
-    while cursor in learned_days:
-        streak += 1
-        cursor -= timedelta(days=1)
+    streak = streak_days({row.day for row in book.rows}, day, plan["days_off"])
     per_day = Counter(row.day for row in book.rows)
     first = day - timedelta(days=ACTIVITY_DAYS - 1)
     activity = [
@@ -358,11 +388,13 @@ def simulate(
 
     `absent` names the days the learner does not learn (besides the days off);
     `pace` keeps the new words within the usual minutes, as the plan's
-    presence setting does.
+    presence setting does. The size of a day follows the rules of the queue
+    (presence.reviews_of_day and new_of_day), with the return after a break.
     """
     day = dp.day
     plan = dp.plan
     seconds = _seconds(dp)
+    usual = pace.minutes if pace is not None else None
     directions = [DIRECTION_CODES[d] for d in plan["directions"]]
     codes = {item["code"] for item in plan["languages"]}
     memory: dict[str, Memory] = {}
@@ -417,6 +449,7 @@ def simulate(
     }
     complete: dict[str, dict[str, str]] = defaultdict(dict)
     rows: list[dict[str, Any]] = []
+    introduced: list[Counter[str]] = []  # the new words of each coming learning day by language
     carry: list[str] = []
     reviewed = late = 0
     overdue = 0
@@ -431,6 +464,10 @@ def simulate(
     by_concept: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     queued: dict[str, set[str]] = {}
     joined_total = 0
+
+    def recall_of(card: str, current: date) -> float:
+        elapsed = (current - last[card]).days
+        return scheduler_for(card[:2]).retrievability(memory[card], elapsed)
 
     def note(card: str, first_day: date) -> None:
         found = families.key_of(card, catalog.card(card))
@@ -471,9 +508,18 @@ def simulate(
                 }
             )
             continue
-        limit = plan.get("review_limit")
-        todays = due_now[:limit] if isinstance(limit, int) else due_now
-        carry = due_now[len(todays) :]
+        cutoff = attendance.left_behind(current, plan["days_off"])
+        late_now = sum(1 for card in due_now if due_of.get(card, current) < cutoff)
+        most, held = attendance.reviews_of_day(plan, len(due_now), late_now, usual, seconds)
+        if offset == 0:
+            planned_today = {item.card for item in dp.sequence if item.phase == "review"}
+            todays = [card for card in due_now if card in planned_today]
+        elif most < len(due_now):
+            todays = sorted(due_now, key=lambda card: recall_of(card, current))[:most]
+        else:
+            todays = due_now
+        taken = set(todays)
+        carry = [card for card in due_now if card not in taken]
         for card in todays:
             scheduler = scheduler_for(card[:2])
             elapsed = (current - last[card]).days
@@ -521,11 +567,9 @@ def simulate(
         if offset == 0:
             new_cards = [item.card for item in dp.sequence if item.phase == "new"]
         else:
-            planned = int(plan["new_per_day"])
-            if pace is not None and pace.minutes:
-                planned = attendance.paced(
-                    planned, len(todays) + len(joined), pace.minutes, seconds
-                )
+            planned, _ = attendance.new_of_day(
+                plan, len(todays) + len(joined), len(carry), held, usual, seconds
+            )
             quota = split_quota(planned, weights, current.toordinal())
             new_cards = []
             if together:
@@ -555,6 +599,8 @@ def simulate(
                 remaining_by_level[key] -= 1
                 if remaining_by_level[key] == 0:
                     complete[key[0]][key[1]] = current.isoformat()
+        if offset > 0:
+            introduced.append(Counter(card[:2] for card in new_cards))
         minutes = (
             (len(todays) + len(joined)) * seconds["review"] + len(new_cards) * seconds["new"]
         ) / 60
@@ -564,13 +610,19 @@ def simulate(
                 "reviews": len(todays) + len(joined),
                 "new": len(new_cards),
                 "minutes": round(minutes),
+                **({"waiting": len(carry)} if carry else {}),
             }
         )
+    # past the simulated days the words come at the pace of their last two weeks, which a
+    # limit of minutes or of reviews may keep under the plan's number
+    lately = introduced[-14:]
     for (code, level), left in remaining_by_level.items():
         if left > 0 and level not in complete[code]:
-            per_week = split_quota(int(plan["new_per_day"]), weights, 0).get(code, 0) * (
-                7 - len(plan["days_off"])
-            )
+            if lately:
+                a_day = sum(day_words[code] for day_words in lately) / len(lately)
+            else:
+                a_day = split_quota(int(plan["new_per_day"]), weights, 0).get(code, 0)
+            per_week = a_day * (7 - len(plan["days_off"]))
             if per_week:
                 weeks_needed = left / per_week
                 complete[code][level] = (
@@ -601,7 +653,7 @@ def simulate(
         ),
         "assumes": (
             "reviews recalled with the predicted probability; "
-            "four in five new words known at the first test"
+            f"{round(right_share * 100)}% of the new words known at their first question"
         ),
     }
 

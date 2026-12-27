@@ -25,13 +25,13 @@ on version 1.0.0-rc.4.
 | 2 | Session in the chat | "sesja" on three days | one card at a time (the plan's `batch`, 1 by default); a new word asked at once and shown in full after its first answer; no answer before its grade; the drill at the end; the counter in every message; the recording link beside the IPA plays the word; in Claude and ChatGPT the card with its play button; the new words of the day in the summary; "nowe" and "powtórki" change the stage, "więcej słów" and "jeszcze powtórki" add cards to the day; "pokaż" shows the answer for your own grade and "tłumaczenie" a sentence's translation; "nie chcę tego słowa" and "zapisz notatkę: …" |
 | 3 | Session in the terminal | `vocabbot drill` on three days | typing ä, ß, ñ, é, ç; a right answer saved at once; the marked difference after a mistake; the grade keys; `/cofnij`, `/znam`, `/koniec`; `/nowe`, `/powtorki`, `/wiecej` and the choice after the day's list; colours and symbols in your terminal |
 | 4 | Switching during a day | start in the chat, finish in the terminal | the same order, no card twice |
-| 5 | A word known before the course | "to słowo znałem" | "znałem" only at the first showing; the daily limit unchanged; after most of ten new words known, one offer of a higher level or the placement test |
+| 5 | A word known before the course | "to słowo znałem" | "znane wcześniej" only at the first showing; the daily limit unchanged; after most of ten new words known, one offer of a higher level or the placement test |
 | 6 | A changed grade | "to była literówka, zalicz" | only that card changes; the row is marked in the log |
-| 7 | Own words | a text or a photo of a page | a preview split into own, moved and left-out words; written after the yes |
-| 8 | A mistake in an entry | "to tłumaczenie jest złe" | the card leaves the queue until the report is withdrawn |
+| 7 | Own words | a text or a photo of a page | a preview split into own, moved and left-out words; written after the yes; "popraw moje słowo …" keeps the reviews |
+| 8 | A mistake in an entry | "to tłumaczenie jest złe" | the card leaves the queue until the report is withdrawn; "Zgłoś błąd" on the session page sends the description, and `vocabbot-server reports` shows it without the login |
 | 9 | A plan change | "mniej nowych słów", "dodaj trzeci język" | a preview, the yes, a new forecast |
 | 10 | The coach | "przegląd tygodnia", "ciągle mylę …" | numbers match `vocabbot status`; the model's content is marked as generated |
-| 11 | A day off and a backlog | a day without learning, then a session | the reviews come on the next day; the forecast follows |
+| 11 | A day off and a backlog | a day without learning, then a session | the reviews come on the next day; after a longer break they come in parts, without new words; the forecast follows |
 | 12 | Two computers | the same folder on a second computer (`vocabbot use`) | one shared state; `vocabbot doctor` finds conflict copies and joins them after a yes |
 | 13 | A schedule fitted to you | after two weeks: `vocabbot status`, `vocabbot replay`, `vocabbot plan fit` | the presence profile matches your week; the day before a skipped day offers reviews ahead; `plan fit` saves parameters only with a better score than FSRS-6 |
 | 14 | The account on a computer | `vocabbot login` with an existing folder, then `vocabbot login --code` on a second computer | the preview counts the answers on both sides; nothing changes before the yes; the second computer downloads the account; `status` shows the last synchronisation and 0 rows waiting |

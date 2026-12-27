@@ -13,18 +13,27 @@ from __future__ import annotations
 import json
 import re
 import secrets
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
-from vocabbot import assets, gate, store
-from vocabbot.answers import normalize, rules, split_article
-from vocabbot.courses import POS, Catalog, entry_problems, own_rank
+from vocabbot import assets, gate, session, store
+from vocabbot.answers import normalize, rules, split_article, visible
+from vocabbot.courses import (
+    POS,
+    Catalog,
+    card_id,
+    entry_problems,
+    meanings,
+    own_rank,
+    shared_meaning,
+)
 from vocabbot.errors import VocabError
 
 LINE = re.compile(
     r"^(?P<display>.+?)\s*(?:\((?P<gender>[mfn])\))?\s*(?:\[(?P<pos>[a-z]+)\])?\s*=\s*(?P<rest>.+)$"
 )
 MAX_WORDS = 200
+MAX_FIELD = 200  # characters of one field of an own word
 
 
 def _from_line(line: str, lang: str) -> dict[str, Any]:
@@ -55,9 +64,20 @@ def _from_line(line: str, lang: str) -> dict[str, Any]:
     return entry
 
 
+def _cleaned(value: Any) -> Any:
+    """A JSON value without characters nobody sees, which copied text often brings along."""
+    if isinstance(value, str):
+        return " ".join(visible(value).split())
+    if isinstance(value, list):
+        return [_cleaned(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _cleaned(item) for key, item in value.items()}
+    return value
+
+
 def parse(text: str, lang: str) -> list[dict[str, Any]]:
     entries = []
-    for line in text.splitlines():
+    for line in visible(text).splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -68,7 +88,7 @@ def parse(text: str, lang: str) -> list[dict[str, Any]]:
                 raise VocabError("bad_word_line", line=line[:80]) from None
             if not isinstance(item, dict):
                 raise VocabError("bad_word_line", line=line[:80])
-            entries.append(item)
+            entries.append(_cleaned(item))
         else:
             entries.append(_from_line(line, lang))
     if not entries:
@@ -82,44 +102,239 @@ def _key(text: str) -> str:
     return normalize(text).casefold()
 
 
-def _course_match(
-    raw: dict[str, Any], by_display: dict[str, dict[str, Any]], by_lemma: dict[str, list[Any]]
-) -> dict[str, Any] | None:
-    """The course entry a learner's word names: the same display, else a single same lemma."""
-    found = by_display.get(_key(str(raw.get("display", ""))))
-    if found is not None:
-        return found
-    same = by_lemma.get(_key(str(raw.get("lemma") or raw.get("display", ""))), [])
-    return same[0] if len(same) == 1 else None
+def _named(raw: dict[str, Any], by_name: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """The course entries a learner's word names: by the word as shown first, then by its lemma."""
+    names = (_key(str(raw.get("display", ""))), _key(str(raw.get("lemma") or "")))
+    found = {str(e["id"]): e for name in names if name for e in by_name.get(name, [])}
+    return list(found.values())
+
+
+def _gloss(raw: dict[str, Any]) -> str:
+    gloss = raw.get("gloss")
+    return str(gloss.get("pl") or "") if isinstance(gloss, dict) else ""
+
+
+def _same_word(raw: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The entry with a meaning the learner's word has; the first one when no meaning is given.
+
+    "bank = brzeg rzeki" is not the course's "bank = bank", so it becomes an entry of its own.
+    """
+    meant = meanings(_gloss(raw))
+    if not meant:
+        return entries[0] if entries else None
+    return next(
+        (e for e in entries if shared_meaning(meant, meanings(str(e["gloss"]["pl"])))), None
+    )
+
+
+def _too_long(entry: dict[str, Any]) -> list[str]:
+    """The fields of an own word that are longer than a word, a meaning or a sentence needs."""
+    example = entry.get("example")
+    example = example if isinstance(example, dict) else {}
+    accept = entry.get("accept")
+    forms = entry.get("forms")
+    values: list[tuple[str, Any]] = [
+        ("display", entry.get("display")),
+        ("lemma", entry.get("lemma")),
+        ("gloss", _gloss(entry)),
+        ("hint", entry.get("hint")),
+        ("example", example.get("text")),
+        ("example", example.get("pl")),
+        *(("accept", item) for item in (accept if isinstance(accept, list) else ())),
+        *(("forms", item) for item in (forms.values() if isinstance(forms, dict) else ())),
+    ]
+    return [
+        assets.text(
+            "words.too_long",
+            word=str(entry.get("display", "?"))[:40],
+            field=name,
+            length=len(value),
+            max=MAX_FIELD,
+        )
+        for name, value in values
+        if isinstance(value, str) and len(value) > MAX_FIELD
+    ]
+
+
+def preview_line(entry: dict[str, Any]) -> str:
+    """One own word as the learner approves it, with every field that changes its question or
+    its grading: the hint, the other accepted answers, the forms and the sentence."""
+    details = []
+    if entry.get("hint"):
+        details.append(assets.text("words.detail_hint", text=entry["hint"]))
+    if entry.get("accept"):
+        details.append(assets.text("words.detail_accept", text=", ".join(entry["accept"])))
+    if entry.get("forms"):
+        details.append(assets.text("words.detail_forms", text=", ".join(entry["forms"].values())))
+    if (entry.get("example") or {}).get("text"):
+        details.append(assets.text("words.detail_example", text=entry["example"]["text"]))
+    word, meaning = entry["display"], entry["gloss"]["pl"]
+    if not details:
+        return assets.text("words.line", word=word, meaning=meaning)
+    return assets.text("words.details", word=word, meaning=meaning, details="; ".join(details))
+
+
+ENTRY_FIELDS = (
+    *("lemma", "display", "gender", "forms", "accept"),
+    *("gloss", "ipa", "hint", "example"),
+)
+
+
+def _filled(raw: dict[str, Any]) -> dict[str, Any]:
+    """The fields of a course entry the learner gave for a word."""
+    return {key: raw[key] for key in ENTRY_FIELDS if raw.get(key) not in (None, "", [], {})}
+
+
+def _with_lemma(entry: dict[str, Any], lang: str) -> dict[str, Any]:
+    if not entry.get("lemma"):
+        article, core = split_article(str(entry.get("display", "")), rules(lang))
+        entry["lemma"] = core if article and entry["pos"] == "noun" else entry.get("display", "")
+    return entry
+
+
+def listing(
+    learner: store.Learner, catalog: Catalog, day: date, lang: str | None = None
+) -> dict[str, Any]:
+    """The learner's own words, the newest first, with the card a correction names.
+
+    A word the day's session still asks for comes without its spelling (`waiting_today`).
+    """
+    hidden = session.hidden_today(learner, catalog, day)
+    met = {str(row.get("card", "")).split("#")[0] for row in learner.rows()[0]}
+    aside = learner.suspended()
+    out: list[dict[str, Any]] = []
+    for code in [lang] if lang is not None else assets.known_languages():
+        for entry in reversed(catalog.own(code)):
+            item: dict[str, Any] = {"card": card_id(str(entry["id"]), "p"), "lang": code}
+            if hidden.holds(entry):
+                item["waiting_today"] = True
+            else:
+                item["word"] = entry["display"]
+            item["meaning"] = _gloss(entry)
+            if entry.get("hint"):
+                item["hint"] = entry["hint"]
+            item["met"] = entry["id"] in met
+            if entry["id"] in aside:
+                item["put_aside"] = True
+            out.append(item)
+    return {"words": out}
+
+
+def fix_preview(
+    learner: store.Learner,
+    catalog: Catalog,
+    lang: str,
+    card: str,
+    text: str,
+    now: datetime,
+    day: date | None = None,
+) -> dict[str, Any]:
+    """Preview of a correction of one own word: a new row with its id, and its reviews stay.
+
+    What the new line does not give stays as it was, except what belongs to the old
+    spelling: its forms, its pronunciation and the other accepted answers, and the
+    sentence when it does not hold the new word.
+    """
+    earlier = catalog.card(card) or catalog.entry(card)
+    if earlier is None or earlier.get("level") != "own" or earlier.get("lang") != lang:
+        raise VocabError("not_own_word", card=card)
+    given = parse(text, lang)
+    if len(given) != 1:
+        raise VocabError("one_word", card=card)
+    raw = given[0]
+    entry = {k: v for k, v in earlier.items() if k in ("id", "concept", "lang", "level", "rank")}
+    if raw.get("pos") in POS and (raw["pos"] != "other" or "pos" not in earlier):
+        entry["pos"] = raw["pos"]
+    else:
+        entry["pos"] = earlier["pos"]
+    kept = {key: earlier[key] for key in ENTRY_FIELDS if key in earlier}
+    if raw.get("display") and _key(str(raw["display"])) != _key(str(earlier["display"])):
+        for key in ("lemma", "gender", "forms", "accept", "ipa"):
+            kept.pop(key, None)
+        example = kept.get("example") or {}
+        if example.get("text"):
+            again = _from_line(f"{raw['display']} = x | {example['text']} | ", lang)["example"]
+            if "gap" in again:
+                kept["example"] = {**example, "gap": again["gap"]}
+            else:
+                kept.pop("example")
+    entry.update({**kept, **_filled(raw)})
+    entry = _with_lemma(entry, lang)
+    entry["sources"] = list(earlier.get("sources") or ["own"])
+    entry["checked"] = False
+    if {k: entry.get(k) for k in ("pos", *ENTRY_FIELDS)} == {
+        k: earlier.get(k) for k in ("pos", *ENTRY_FIELDS)
+    }:
+        raise VocabError("nothing_to_add", detail=preview_line(entry))
+    entry["fixed"] = max(store.iso(now), _after(str(earlier.get("fixed") or "")))
+    label = str(entry.get("display", "?"))
+    problems = [*_too_long(entry), *(f"{label}: {p}" for p in entry_problems(entry, own=True))]
+    if problems:
+        raise VocabError("words_invalid", problems=problems, detail="; ".join(problems))
+    lines = [assets.text("words.fix_after", line=preview_line(entry))]
+    if not session.hidden_today(learner, catalog, day).holds(earlier):
+        lines.insert(0, assets.text("words.fix_before", line=preview_line(earlier)))
+    lines.append(assets.text("words.fix_keeps"))
+    result = gate.preview(
+        learner.path(store.PENDING),
+        assets.text("words.fix_summary", lang=lang),
+        lines,
+        [gate.Change(learner.own_path(lang), "append", store.dump_line(entry) + "\n")],
+        now,
+        learner.path(store.DECISIONS),
+    )
+    result["fixed"] = entry["id"]
+    return result
+
+
+def _after(stamp: str) -> str:
+    """A time just after an earlier correction, so the newer one always holds."""
+    if not stamp:
+        return ""
+    return store.iso(store.parse_iso(stamp) + timedelta(microseconds=1))
 
 
 def add_preview(
-    learner: store.Learner, catalog: Catalog, lang: str, text: str, now: datetime
+    learner: store.Learner,
+    catalog: Catalog,
+    lang: str,
+    text: str,
+    now: datetime,
+    day: date | None = None,
 ) -> dict[str, Any]:
     """Preview of own words added to courses/<lang>/own.jsonl.
 
-    A word the course already has is not copied: the preview moves that course
-    entry forward, so it comes before the course order. A word already in own
-    words or already being learned is left out with a note.
+    A word the course already has with the same meaning is not copied: the
+    preview moves that course entry forward, so it comes before the course
+    order. With another meaning it becomes an entry of its own, and the preview
+    says so. A word already in own words or already being learned is left out
+    with a note. With the learning day, the notes do not name a word that the day's
+    session still asks for.
     """
     if lang not in assets.known_languages():
         raise VocabError("unknown_language", lang=lang)
     own = catalog.own(lang)
+    # a word put aside may come back with another spelling or meaning, as a new entry
+    aside = learner.suspended()
     # after every row of own.jsonl, also the course words moved forward and those of other devices
     rank = max(
         own_rank(store.read_jsonl(learner.own_path(lang))[0]),
         *(int(e.get("rank", 0)) for e in own),
         0,
     )
-    existing = {_key(str(e["display"])): str(e["id"]) for e in own}
+    existing: dict[str, list[dict[str, Any]]] = {}
+    for e in own:
+        if e["id"] not in aside:
+            existing.setdefault(_key(str(e["display"])), []).append(e)
     course = catalog.course(lang, list(store.LEVELS))
-    by_display = {_key(str(e["display"])): e for e in course}
-    by_lemma: dict[str, list[Any]] = {}
+    by_name: dict[str, list[dict[str, Any]]] = {}
     by_meaning: dict[tuple[str, str], list[Any]] = {}
     for e in course:
-        by_lemma.setdefault(_key(str(e.get("lemma", ""))), []).append(e)
-    for e in [*course, *own]:
+        for name in dict.fromkeys((_key(str(e["display"])), _key(str(e.get("lemma", ""))))):
+            by_name.setdefault(name, []).append(e)
+    for e in [*course, *(e for e in own if e["id"] not in aside)]:
         by_meaning.setdefault((_key(str(e["gloss"]["pl"])), str(e.get("pos"))), []).append(e)
+    hidden = session.hidden_today(learner, catalog, day)
     learning = {str(row.get("card", "")).split("#")[0] for row in learner.rows()[0]}
     learning |= catalog.moved_forward(lang)
     new_entries: list[dict[str, Any]] = []
@@ -129,10 +344,13 @@ def add_preview(
     problems: list[str] = []
     for raw in parse(text, lang):
         label = str(raw.get("display", "?"))
-        if _key(label) in existing:
-            skipped.append(assets.text("words.duplicate", word=label, id=existing[_key(label)]))
+        mine = existing.get(_key(label), [])
+        found = _same_word(raw, mine)
+        if found is not None:
+            skipped.append(assets.text("words.duplicate", word=label, id=found["id"]))
             continue
-        match = _course_match(raw, by_display, by_lemma)
+        named = _named(raw, by_name)
+        match = _same_word(raw, named)
         if match is not None:
             if str(match["id"]) in learning:
                 skipped.append(assets.text("words.learning", word=match["display"]))
@@ -150,37 +368,42 @@ def add_preview(
             "rank": rank,
             "pos": raw.get("pos") if raw.get("pos") in POS else "other",
         }
-        for key in (
-            "lemma",
-            "display",
-            "gender",
-            "forms",
-            "accept",
-            "gloss",
-            "ipa",
-            "hint",
-            "example",
-        ):
-            if raw.get(key) not in (None, "", [], {}):
-                entry[key] = raw[key]
-        if not entry.get("lemma"):
-            article, core = split_article(str(entry.get("display", "")), rules(lang))
-            entry["lemma"] = (
-                core if article and entry["pos"] == "noun" else entry.get("display", "")
-            )
+        entry = _with_lemma({**entry, **_filled(raw)}, lang)
         entry["sources"] = ["own"]
         entry["checked"] = False
-        existing[_key(label)] = entry["id"]
+        problems += _too_long(entry)
         for problem in entry_problems(entry, own=True):
             problems.append(f"{label}: {problem}")
-        meaning = (_key(str((entry.get("gloss") or {}).get("pl", ""))), str(entry["pos"]))
+        for known in [*named, *mine]:
+            own_word = known.get("level") == "own"
+            if hidden.holds(known):
+                text_key = "words.other_meaning_waiting"
+                clashes.append(assets.text(text_key, word=label, meaning=_gloss(entry)))
+                continue
+            clashes.append(
+                assets.text(
+                    "words.other_meaning",
+                    word=known["display"],
+                    known=known["gloss"]["pl"],
+                    where=assets.text("words.where_own")
+                    if own_word
+                    else assets.text("words.where_course", level=str(known["level"]).upper()),
+                    meaning=_gloss(entry),
+                )
+            )
+        existing.setdefault(_key(label), []).append(entry)
+        meaning = (_key(_gloss(entry)), str(entry["pos"]))
         same = by_meaning.setdefault(meaning, [])
-        if same and not entry.get("hint"):
+        if same and not entry.get("hint") and hidden.holds(same[0]):
+            clashes.append(
+                assets.text("words.same_meaning_waiting", word=label, meaning=_gloss(entry))
+            )
+        elif same and not entry.get("hint"):
             clashes.append(
                 assets.text(
                     "words.same_meaning",
                     word=label,
-                    meaning=(entry.get("gloss") or {}).get("pl", ""),
+                    meaning=_gloss(entry),
                     other=same[0]["display"],
                 )
             )
@@ -190,9 +413,7 @@ def add_preview(
         raise VocabError("words_invalid", problems=problems, detail="; ".join(problems))
     if not new_entries and not moved:
         raise VocabError("nothing_to_add", detail="; ".join(skipped))
-    lines = [
-        assets.text("words.line", word=e["display"], meaning=e["gloss"]["pl"]) for e in new_entries
-    ]
+    lines = [preview_line(e) for e in new_entries]
     lines += [
         assets.text(
             "words.moved",

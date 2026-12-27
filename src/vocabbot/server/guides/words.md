@@ -24,6 +24,12 @@
    one.
 4. **What follows.** Own and moved words come first among the new words of
    the next days, within the daily limit of new words.
+5. **A correction.** `vocab_words` lists the own words with their cards.
+   `vocab_words_add` with `replaces` (the card) and one line in the format
+   below is the preview of the corrected word; its reviews stay. A field the
+   line leaves out stays as it was, except what belonged to the old spelling.
+   A word the learner no longer wants goes aside with `vocab_flag` and
+   `skip: true`; after that the same word can be added anew.
 
 ## B. A mistake in a course entry
 
@@ -31,6 +37,9 @@
    `vocab_lookup` with the word.
 2. `vocab_flag` with the card and the learner's note. The card leaves the
    queue until the report is withdrawn with `vocab_flag` and `clear: true`.
+   Ask before the call whether the author of the courses may read the report
+   (the entry, the day and the description, without the account); after a yes
+   add `send: true`.
 3. A correction the learner wants to learn now can be an own word with the
    right meaning (A).
 4. A word without a mistake that the learner does not want to learn goes
@@ -74,7 +83,10 @@ engine takes as right; `hint` tells two words with one Polish meaning apart.
 - `words_invalid`: the message names the word and the missing or wrong field
   (no Polish meaning, a noun without gender). Fix the line and preview again.
 - `nothing_to_add`: every word is already an own word or already being
-  learned; the message lists them.
+  learned; the message lists them. An own word with a mistake is corrected
+  with `replaces`.
+- A preview line "Uwaga: … ma już znaczenie …": the course has the word with
+  another meaning, and the learner's meaning becomes an entry of its own.
 - `bad_word_line`: a line has no `=` and is not JSON.
 - One call takes up to 200 words. Larger lists go in parts, each with its own
   preview.

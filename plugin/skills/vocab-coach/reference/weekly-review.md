@@ -6,7 +6,9 @@ Every number comes from `status` and `forecast` of this conversation.
 
 | What | From |
 |---|---|
-| words learned per level | `levels.<level>.learned` of `levels.<level>.total` |
+| words met per level | `levels.<level>.learned` of `levels.<level>.total` |
+| words recalled now | `recalled_today` of `cards`, by the schedule |
+| settled words | `settled`: the memory lasts for weeks |
 | recall over 30 days | `retention_30` against `target_retention` (null until there are reviews) |
 | reviews over 30 days | `reviews_30` |
 | reviews due within 7 days | `due_week` |
@@ -30,8 +32,8 @@ At most three, each tied to a number above, each phrased as an option:
 
 - `retention_30` well below `target_retention` with many reviews: fewer new
   words (`new_per_day`) for a while.
-- Many reviews a day (`peak_reviews`) and little time: a `review_limit`, or
-  fewer new words.
+- Many reviews a day (`peak_reviews`) and little time: a limit of minutes
+  (`day_minutes`), or fewer new words.
 - `diacritic` among the top error classes: the keyboard layout of the
   language, or `diacritics=lenient` in the plan.
 - `article` or `gender` among the top error classes: the coach's practice

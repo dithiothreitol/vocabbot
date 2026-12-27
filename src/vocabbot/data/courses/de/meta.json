@@ -2,7 +2,7 @@
   "lang": "de",
   "base": "pl",
   "title": "VocabBot A1–B2",
-  "version": "2026.11.6",
+  "version": "2026.12.1",
   "levels": {
     "a1": 1016,
     "a2": 1162,
@@ -40,7 +40,7 @@
     },
     {
       "id": "editor",
-      "name": "VocabBot editors: basic words, meanings and the starting list (tools/courses/editor.jsonl)",
+      "name": "VocabBot editors: basic words, meanings, the starting list (tools/courses/editor.jsonl) and corrections of single entries (tools/courses/overrides.json)",
       "license": "CC BY-SA 4.0"
     },
     {

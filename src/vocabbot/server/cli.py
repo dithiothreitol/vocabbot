@@ -6,6 +6,7 @@
     vocabbot-server password LOGIN        (the new password on standard input)
     vocabbot-server delete LOGIN --yes
     vocabbot-server research FILE         (the logs of the learners who agree; - for stdout)
+    vocabbot-server reports [--since DAY] (the mistakes in entries that learners sent)
 
 Every option has an environment variable as its default (VOCABBOT_SERVER_URL,
 VOCABBOT_SERVER_DATA, VOCABBOT_SERVER_TIMEZONE, VOCABBOT_SERVER_OPEN_SIGNUP,
@@ -20,7 +21,7 @@ import argparse
 import os
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from vocabbot import __version__
@@ -86,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
     invite.add_argument("--uses", type=int, default=1, help="accounts it opens (default 1)")
     invite.add_argument("--days", type=float, default=14, help="days it is valid (default 14)")
     invite.add_argument("--note", default="", help="whom it is for, for your own list")
+    invite.add_argument(
+        "--url",
+        default=env("VOCABBOT_SERVER_URL", ""),
+        help="the public address of the server, for the link that opens the new account",
+    )
 
     sub.add_parser("accounts", help="list the accounts and the invitations")
 
@@ -100,7 +106,18 @@ def build_parser() -> argparse.ArgumentParser:
         "research", help="collect the logs of the learners who agree to research now"
     )
     research.add_argument("file", help="the zip to write in place of the earlier one; - for stdout")
+    reports = sub.add_parser(
+        "reports", help="list the mistakes in course entries that learners sent to the author"
+    )
+    reports.add_argument(
+        "--since", type=_day, metavar="DAY", help="only from this day on (YYYY-MM-DD)"
+    )
     return parser
+
+
+def _day(value: str) -> str:
+    """The day as the reports write it; argparse turns a ValueError into its message."""
+    return date.fromisoformat(value).isoformat()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -146,6 +163,9 @@ def main(argv: list[str] | None = None) -> int:
         except (ValueError, KeyError) as exc:
             print(f"vocabbot-server: {exc}", file=sys.stderr)
             return 2
+        # a long calculation of one learner (`plan fit`, `replay`) hands the interpreter over
+        # ten times as often, so everybody else's cards do not wait for it
+        sys.setswitchinterval(0.0005)
         uvicorn.run(
             build(settings),
             host=args.host,
@@ -160,6 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "invite":
         code = registry.create_invite(uses=args.uses, days=args.days, note=args.note)
         print(code)
+        if args.url:
+            # the link opens the new account with the code filled in
+            print(f"{args.url.rstrip('/')}/app/login?invite={code}")
         return 0
     if args.command == "accounts":
         for row in registry.accounts():
@@ -185,6 +208,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{log.ident}\t{log.note}", file=sys.stderr)
         held = sum(log.answers > 0 for log in logs)
         print(f"{len(logs)} learners agree, {held} logs collected", file=sys.stderr)
+        return 0
+    if args.command == "reports":
+        from vocabbot.courses import Catalog
+        from vocabbot.server.reports import collect as standing
+
+        found = standing(data / "learners", Catalog(), args.since or "")
+        for report in found:
+            print(report.line)
+        print(f"{len(found)} reports", file=sys.stderr)
         return 0
     account = registry.find(args.login)
     if account is None:

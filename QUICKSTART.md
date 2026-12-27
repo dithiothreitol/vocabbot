@@ -23,7 +23,12 @@ codex plugin add vocabbot@vocabbot
 
 **Terminal only**: `uv tool install vocabbot` (or `pipx install vocabbot`).
 
-Every way needs Python 3.10 or later. On Windows, check with
+**Nothing to install**: an account on a VocabBot server, for example on
+[vocabbot.run](https://vocabbot.run), opened with an invitation code. The
+session page then runs in the browser of a computer or a phone, and section 6
+describes the connection with a chat application.
+
+The other ways need Python 3.10 or later. On Windows, check with
 `python --version`: `python3` can be a Microsoft Store alias that runs
 nothing.
 
@@ -40,8 +45,10 @@ for:
 - the folder for your learning (`~/VocabBot` by default; a synced folder such
   as OneDrive lets two computers share it).
 
-It shows the plan as a preview and saves it after your yes, then quotes the
-forecast: minutes a day and when each level will have been introduced.
+It shows the plan in a few lines: the languages and levels, the number of new
+words, the expected minutes a day in the first weeks and when each level will
+have been introduced. It saves the plan after your yes, and every setting can be
+changed later.
 
 In a terminal the same setup is one command:
 
@@ -67,14 +74,18 @@ in one and end in the other.
   "pokaż" to see the answer and grade yourself: wiem, prawie or nie wiem.
   "?" means you do not know. In the terminal an empty Enter shows the
   answer for your own grade.
-- Every answer is graded at once: wiem, prawie (with what was off) or nie
-  wiem. Words that went wrong come back at the end of the session.
+- The engine grades a typed word at once: wiem, prawie or nie wiem, with the
+  reason. A noun without its article gets "nie wiem", and a capital letter in
+  English, Spanish, French or Italian is only a remark. When you type another
+  right word with the same meaning, the question comes again and no grade is
+  saved. Words that went wrong come back at the end of the session.
 - In the terminal a right answer is saved at once and folds into one line.
   After a mistake you see your answer next to the right one with the
   differing letters marked; Enter saves the proposed grade and 1, 2 and 3
   choose another (the drill has two grades, 1 and 3). At the
   answer prompt `/znam` marks a new word as known, `/cofnij` changes the grade
-  of the previous answer, `/pomoc` lists the commands and `/koniec` (or q at a
+  of the previous answer, and in the drill also the day's first grade (the key
+  p), `/pomoc` lists the commands and `/koniec` (or q at a
   key prompt) ends the session with everything saved.
 - You choose what to learn. In the chat say "nowe" to move to the new words
   while reviews wait, "powtórki" to go back, "więcej słów" for more new
@@ -91,6 +102,12 @@ in one and end in the other.
   …" brings it back.
   "Zapisz notatkę: …" (in the terminal `/notatka …` after the answer) keeps
   your note, shown with the word's answer from then on.
+- For a session in one language say "dziś tylko niemiecki" in the chat, or run
+  `vocabbot drill --lang de`. The cards of the other languages keep their
+  dates.
+- After a break the overdue reviews come in parts, and new words wait until they
+  are done. The setting `day_minutes`, for example
+  `vocabbot plan set day_minutes=15`, keeps every day within that time.
 - `vocabbot` without a command shows the plan of the day; Enter starts the
   session.
 - A grade changes only when you ask for it ("to była literówka, zalicz").
@@ -101,6 +118,16 @@ in one and end in the other.
 a photo of a textbook page. VocabBot shows what it will add: your own words,
 course words moved to the front of the queue, and words left out because you
 already learn them. Nothing is saved before your yes.
+
+"Popraw moje słowo Feierabend: po pracy" changes an own word and keeps its
+reviews. In a terminal `vocabbot words list` shows your own words with the ids of
+their cards, and `vocabbot words add --lang de --replace <card> --stdin` takes
+the corrected line.
+
+Report a mistake in a course entry with "to tłumaczenie jest złe", or with the
+button "Zgłoś błąd" on the session page. The word then waits outside the reviews
+until you bring it back. The author of the courses reads only the reports you
+send, and sees the entry, the date and the description, without your login.
 
 ## 5. Progress and the plan
 
@@ -122,7 +149,9 @@ already learn them. Nothing is saved before your yes.
 ## 6. Several devices
 
 The recommended way is an account on a VocabBot server, which keeps your
-record for every device:
+record for every device. On [vocabbot.run](https://vocabbot.run) an account opens
+with an invitation code: the link of an invitation (`/app/login?invite=CODE`)
+opens the form with the code filled in.
 
 - **A computer.** `vocabbot login` signs the program in through the browser
   and links your learning folder to the account. When the folder and the
@@ -139,11 +168,13 @@ record for every device:
 - **A phone.** The chat application connected to the server, or the
   server's session page (`https://<server>/app/`) in the browser, which you
   can add to the home screen. A session begun on one device goes on on
-  another at the same card.
+  another at the same card. The server's address for a chat application is
+  `https://<server>/mcp`; [docs/server.md](docs/server.md) describes the
+  connection of Claude and ChatGPT.
 - **The account page** (`/account`) lists the connected applications and
   computers and disconnects them, gives your data as a zip
-  (`vocabbot import <file.zip>` opens it as a folder), keeps an optional
-  e-mail address for password recovery and removes the account.
+  (`vocabbot import <file.zip>` opens it as a folder), changes the password,
+  keeps an optional e-mail address for password recovery and removes the account.
   `vocabbot logout` ends a computer's connection.
 
 Without an account, keep the learning folder in a synced folder. On the

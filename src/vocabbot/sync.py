@@ -300,8 +300,19 @@ def check_line(
                 return None, "invalid_row"
             if entry_problems(row, own=True):
                 return None, "invalid_row"
+            fixed = _moment(row["fixed"]) if "fixed" in row else None
+            if "fixed" in row and fixed is None:
+                return None, "invalid_row"
+            if fixed is not None and fixed > late:
+                return None, "future"
             known = catalog.entry(str(row["id"]))
-            if known is not None and store.canonical(known) != store.canonical(row):
+            # a correction of an own word has its id; two other words never share one
+            corrected = "fixed" in row or (known is not None and "fixed" in known)
+            if (
+                known is not None
+                and not corrected
+                and store.canonical(known) != store.canonical(row)
+            ):
                 return None, "id_taken"
     return store.canonical(row), None
 

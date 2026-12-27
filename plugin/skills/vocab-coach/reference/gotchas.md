@@ -2,6 +2,9 @@
 
 - `status` before the first review has `retention_30: null`; say there is
   nothing to measure yet.
+- `errors_30`, `confusions` and `mixups_30` come from typed answers only. A
+  learner who mostly says "pokaż" has few of them; say so instead of praising
+  the absence of mistakes.
 - `leeches` lists words from the plan's `leech_lapses` (default 4) lapses
   up; an empty list is good news.
 - `recent` leaves out words marked as known and words still waiting in

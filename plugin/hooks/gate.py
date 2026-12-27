@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """VocabBot confirmation gate for Claude Code and Cowork: a PreToolUse hook.
 
-It sends two kinds of tool call to the host's own permission prompt, so that the
+It sends three kinds of tool call to the host's own permission prompt, so that the
 learner answers and not the model:
 
 - `commit --confirm TOKEN` of the engine (`vocabbot.pyz` or the `vocabbot`
-  program). The prompt shows what the stored preview changes.
+  program) in Bash or PowerShell. The prompt shows what the stored preview changes.
+- `vocab_commit` of the VocabBot connector. Its preview lies on the server, so the
+  prompt says to compare it with the preview shown in the conversation.
 - A host write tool (Write, Edit, MultiEdit, NotebookEdit) aimed at a file in a
   learner's folder, which would go around the engine.
 
@@ -26,7 +28,9 @@ from pathlib import Path
 COMMIT_RE = re.compile(r"vocabbot(?:\.pyz)?['\"]?\s+commit\b")
 TOKEN_RE = re.compile(r"--confirm(?:=|\s+)['\"]?([0-9a-f]{16})\b")
 LEARNER_RE = re.compile(r"--learner(?:=|\s+)(?:\"([^\"]+)\"|'([^']+)'|(\S+))")
+SHELL_TOOLS = {"Bash", "PowerShell"}
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+CONNECTOR_COMMIT = re.compile(r"^mcp__.+__vocab_commit$")
 PLAN = Path("registers") / "plan.json"
 PENDING = Path("registers") / ".pending"
 TEXT = {
@@ -35,6 +39,10 @@ TEXT = {
     "unknown": (
         "VocabBot: ten zapis nie wskazuje podglądu, który bramka może pokazać; potwierdź tylko "
         "wtedy, gdy zmiana była pokazana w rozmowie"
+    ),
+    "connector": (
+        "VocabBot prosi o potwierdzenie zapisu zmiany na koncie; potwierdź tylko zmianę, którą "
+        "podgląd w rozmowie już pokazał"
     ),
     "direct": ("VocabBot: {path} należy do folderu nauki, a ten zapis omija silnik i jego podgląd"),
 }
@@ -84,10 +92,10 @@ def load_pending(folders: list[Path], token: str) -> dict | None:
 def commit_reason(record: dict | None) -> str:
     if not record:
         return TEXT["unknown"]
-    lines = [str(line) for line in record.get("lines") or []]
+    summary = str(record.get("summary") or "")
+    lines = [line for line in map(str, record.get("lines") or []) if line not in summary]
     shown = "; ".join(lines[:4]) + (f" (+{len(lines) - 4})" if len(lines) > 4 else "")
     files = [Path(str(c.get("path", ""))).name for c in record.get("changes") or []]
-    summary = str(record.get("summary") or "")
     return f"{TEXT['commit']}: {summary}. {shown} [{TEXT['files']}: {', '.join(files)}]"
 
 
@@ -96,7 +104,9 @@ def decide(data: dict) -> str | None:
     tool = data.get("tool_name") or ""
     tool_input = data.get("tool_input") or {}
     cwd = Path(data.get("cwd") or os.getcwd())
-    if tool == "Bash":
+    if CONNECTOR_COMMIT.match(tool):
+        return TEXT["connector"]
+    if tool in SHELL_TOOLS:
         command = str(tool_input.get("command") or "")
         if not COMMIT_RE.search(command):
             return None

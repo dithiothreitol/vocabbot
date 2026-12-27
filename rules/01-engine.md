@@ -19,6 +19,12 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
   call fails with `no_learner` or `no_plan`, ask whether VocabBot is set up;
   the `vocab-start` skill sets it up. When the learner names a folder, pass
   `--learner <folder>` to every call.
+- One record of learning. When this conversation has the tools of a VocabBot
+  server (`vocab_today`, `vocab_next` and others), the learner's account keeps
+  the record: call `vocab_guide` with the topic that fits and work with those
+  tools instead of the engine here, unless the learner asks for the folder on
+  this computer. Never set up a second plan beside an existing one without
+  saying so.
 - Never set the learning day yourself; the engine knows when a day starts.
 - Never read or unpack `vocabbot.pyz`, and never open the files of the
   learner's folder to read or change them. The engine's commands are the only
