@@ -3,7 +3,7 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
-## Unreleased
+## 1.0.0-rc.19 - 2026-12-27
 
 Stage 20 of the plan: typing of young words, own words on the session page and
 the direction of the cards.
