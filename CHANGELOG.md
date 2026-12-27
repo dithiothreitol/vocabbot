@@ -3,7 +3,7 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
-## Unreleased
+## 1.0.0-rc.18 - 2026-12-27
 
 Stage 18 of the plan: corrections after a full review of the learning rules,
 the session page and the server.
