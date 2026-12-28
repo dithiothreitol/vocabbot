@@ -54,8 +54,9 @@ wydanej i wdrożonej tego samego dnia. Etap 21 (te same słowa we wszystkich
 językach albo inne w każdym oraz własna ocena jako podstawowa odpowiedź),
 dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.21`, wydanej
 i wdrożonej 28.12.2026. Etap 22 (kursy norweski, grecki i ukraiński oraz wybór
-języka bazowego, polskiego albo angielskiego) dodałeś i zrealizowałem
-28.12.2026; czeka na Twoją zgodę na wydanie.
+języka bazowego, polskiego albo angielskiego), dodany i zrealizowany
+28.12.2026, wszedł do wersji `1.0.0-rc.22`, wydanej i wdrożonej tego samego
+dnia.
 Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
@@ -3270,7 +3271,7 @@ Kryteria akceptacji i wyniki:
 | starszy program z planem, który ma nowy język albo `base=en` | sprawdzone na wersji rc.21: dzień działa po polsku, nowe języki są pomijane, a zmiana planu zgłasza brak kursu do czasu aktualizacji |
 | strony | strona główna, formularz konta i sesja w szerokościach 320 i 390 pikseli bez przewijania w poziomie, w obu motywach, w przeglądarce Chrome |
 | kontrole repozytorium | ruff i mypy bez uwag; 589 testów na Pythonie 3.15 i 549 na 3.10 (40 testów potoku danych wymaga pakietów, których środowisko 3.10 nie ma); `build.py skills --check`, `validate.py`, `claude plugin validate --strict` i `session_test.py --check` (12 z 12) przechodzą |
-| rozmiar | `vocabbot.pyz` rośnie z 4,3 do 7,8 MB; serwer z dziewięcioma kursami i oboma językami bazowymi zajmuje w pomiarze na Windows 258 MB przy limicie 384 MB, a jedno wywołanie programu trwa około połowy czasu wersji rc.21, bo program czyta tylko potrzebne kursy |
+| rozmiar | `vocabbot.pyz` rośnie z 4,3 do 7,8 MB; serwer z dziewięcioma kursami i oboma językami bazowymi zajmuje po obciążeniu dwunastoma kontami w kontenerze 291 MB przy limicie 384 MB (wersja rc.21 w tym samym pomiarze 286 MB), a jedno wywołanie programu trwa około połowy czasu wersji rc.21, bo program czyta tylko potrzebne kursy |
 | koszt | kursy 23,97 USD z 30 USD; angielski jako język bazowy 5,03 USD przy szacunku około 5 USD |
 
 Wnioski:
@@ -3292,10 +3293,21 @@ Poza zakresem: nynorsk, system politoniczny w greckim, wzorce końcówek
 (`correspondences.json`) dla nowych języków, język interfejsu
 terminala niezależny od planu oraz kolejne języki bazowe.
 
-Stan na 28.12.2026: zakres zrealizowany. Wydanie i wdrożenie wymagają Twojej
-osobnej zgody. Sesje z modelem oraz karta w prawdziwym Claude i ChatGPT nie były
-sprawdzane. Kursów nie czytała osoba, dla której norweski, grecki albo
+Stan na 28.12.2026: zakres zrealizowany. Sesje z modelem oraz karta
+w prawdziwym Claude i ChatGPT nie były sprawdzane. Kursów nie czytała osoba, dla której norweski, grecki albo
 ukraiński jest językiem ojczystym.
+
+Wydanie i wdrożenie za Twoją zgodą z 28.12.2026: commit `c1e577d`, tag
+`v1.0.0-rc.22`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc22` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc22-c1e577d`
+działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
+publikacją programu. Przed wdrożeniem wersje rc.21 i rc.22 odczytały na serwerze
+kopię danych w kontenerze bez sieci: na każdym koncie dzień, następna karta
+i dziennik były takie same, także po powrocie do rc.21. Po wdrożeniu przeszedłem
+stronę w przeglądarce na tymczasowym koncie z angielskim jako językiem bazowym
+i trzema nowymi językami, od rejestracji do zmiany języka bazowego na polski;
+konto jest usunięte.
 
 ---
 

@@ -60,22 +60,21 @@ learner's own grade as the basic answer) on 27.12.2026; it was carried out on th
 same day and went into version `1.0.0-rc.21`, released and deployed on
 28.12.2026. You added Stage 22 (Norwegian, Greek and Ukrainian courses, and a
 choice of the base language, Polish or English) on 28.12.2026; it was carried out
-on the same day and waits for your approval of a release. Version 1.0 still needs
-the pilot described in `docs/pilot.md`.
+on the same day and went into version `1.0.0-rc.22`, released and deployed on the
+same day. Version 1.0 still needs the pilot described in `docs/pilot.md`.
 
 ---
 
 ## 1. Goal and definition of done
 
 VocabBot is an open tool for learning vocabulary in one, two or three foreign
-languages at once, at levels A1–A2 and B1–B2, for a Polish or, since
-Stage 22, an English speaker. Learning
-works as in the SuperMemo vocabulary courses: the learner meets new words in
-order of frequency, grades every answer with one of three grades and comes
-back to the word on the day the review algorithm sets. The tool offers one
-engine in two ways: its own `vocabbot` program in a terminal, and a
-conversation with Claude or Codex led by a plugin with skills in the Agent
-Skills standard.
+languages at once, at levels A1–A2 and B1–B2, for a Polish or, since Stage 22,
+an English speaker. Learning works as in the SuperMemo vocabulary courses: the
+learner meets new words in order of frequency, grades every answer with one of
+three grades and comes back to the word on the day the review algorithm sets.
+The tool offers one engine in two ways: its own `vocabbot` program in a
+terminal, and a conversation with Claude or Codex led by a plugin with skills in
+the Agent Skills standard.
 
 Version 1.0 is done when all conditions hold:
 
@@ -3334,7 +3333,7 @@ Acceptance criteria and results:
 | an older program with a plan that has a new language or `base=en` | checked with version rc.21: the day works in Polish, the new languages are left out, and a change of the plan reports the missing course until the update |
 | pages | the start page, the form of an account and the session at widths of 320 and 390 pixels without scrolling sideways, in both themes, in the Chrome browser |
 | checks of the repository | ruff and mypy without remarks; 589 tests on Python 3.15 and 549 on 3.10 (40 tests of the data pipeline need packages the 3.10 environment does not have); `build.py skills --check`, `validate.py`, `claude plugin validate --strict` and `session_test.py --check` (12 of 12) pass |
-| size | `vocabbot.pyz` grows from 4.3 to 7.8 MB; the server with nine courses and both base languages takes 258 MB, measured on Windows, with a limit of 384 MB, and one call of the program takes about half the time of rc.21, as the program reads only the courses it needs |
+| size | `vocabbot.pyz` grows from 4.3 to 7.8 MB; the server with nine courses and both base languages takes 291 MB in a container after a load of twelve accounts, with a limit of 384 MB (rc.21 takes 286 MB in the same measurement), and one call of the program takes about half the time of rc.21, as the program reads only the courses it needs |
 | cost | courses 23.97 USD of 30 USD; English as a base language 5.03 USD against an estimate of about 5 USD |
 
 Conclusions:
@@ -3357,10 +3356,22 @@ Out of scope: Nynorsk, the polytonic spelling of Greek, patterns of endings
 (`correspondences.json`) for the new languages, a language of the terminal's
 interface apart from the plan, and further base languages.
 
-Status on 28.12.2026: the scope is done. The release and the deployment need your
-separate approval. The sessions with a model and the card in the real Claude and
-ChatGPT were not checked. No native speaker of Norwegian, Greek or Ukrainian has
-read the courses.
+Status on 28.12.2026: the scope is done. Sessions with a model and the card in the
+real Claude and ChatGPT were not checked. No native speaker of Norwegian, Greek or
+Ukrainian has read the courses.
+
+Release and deployment with your approval of 28.12.2026: commit `c1e577d`,
+tag `v1.0.0-rc.22`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc22` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc22-c1e577d` runs at `https://vocabbot.run`; it was
+deployed after a backup of the data and before publishing the program. Before the
+deployment the versions rc.21 and rc.22 read a copy of the data on the server in a
+container without a network: the day, the next card and the log were the same on
+every account, also after the way back to rc.21. After it I walked through the page
+in a browser with a temporary account, with English as the base language and the
+three new languages, from the sign-up to a change of the base language to Polish;
+the account is deleted.
 
 ---
 
