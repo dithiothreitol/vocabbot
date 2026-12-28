@@ -3,7 +3,7 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
-## Unreleased
+## 1.0.0-rc.22 - 2026-12-28
 
 Stage 22 of the plan: Norwegian, Greek and Ukrainian, and the learner's own
 base language.
