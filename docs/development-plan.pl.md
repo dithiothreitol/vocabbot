@@ -51,8 +51,9 @@ samego dnia.
 Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
 sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
 wydanej i wdrożonej tego samego dnia. Etap 21 (te same słowa we wszystkich
-językach albo inne w każdym oraz własna ocena jako podstawowa odpowiedź)
-dodałeś 27.12.2026; zakres jest zrealizowany i czeka na Twoją zgodę na wydanie.
+językach albo inne w każdym oraz własna ocena jako podstawowa odpowiedź),
+dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.21`, wydanej
+i wdrożonej 28.12.2026.
 Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
@@ -3187,7 +3188,7 @@ Wyniki na kursach A1–A2 (10 dni, 15 nowych kart dziennie):
 
 Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
 
-Stan na 27.12.2026: zakres zrealizowany, bez wydania. Kontrole: pytest 539
+Stan na 27.12.2026: zakres zrealizowany. Kontrole: pytest 539
 testów na Pythonie 3.15 oraz 501 na 3.10 (1 pominięty), `ruff`, `mypy`,
 `build.py skills --check`, `validate.py`, `session_test.py --check` 12 z 12
 sesji, `claude plugin validate ./plugin --profile directory --strict` oraz
@@ -3198,6 +3199,16 @@ sprawdzonym stanie, a dane przechodzą z rc.20 do nowej wersji i z powrotem bez
 strat, także na działającym serwerze. To porównanie wykryło dwie usterki po
 zgłoszeniu słowa w planie ze wspólnymi słowami; obie są poprawione i mają testy.
 Sesje z modelem oraz karta w prawdziwym Claude i ChatGPT nie były sprawdzane.
+
+Wydanie i wdrożenie za Twoją zgodą z 28.12.2026: commit `904036c`, tag
+`v1.0.0-rc.21`, wydanie przedpremierowe na GitHubie z kompletem 9 paczek
+i `vocabbot 1.0.0rc21` w PyPI przez zaufane publikowanie, z sumami zgodnymi
+z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc21-904036c`
+działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
+publikacją programu. Przed wdrożeniem wersje rc.20 i rc.21 odczytały na serwerze
+kopię danych w kontenerze bez sieci: na każdym koncie dzień, następna karta
+i dziennik były takie same. Po wdrożeniu przeszedłem stronę w przeglądarce
+na tymczasowym koncie, od rejestracji do zmiany planu; konto jest usunięte.
 
 ---
 

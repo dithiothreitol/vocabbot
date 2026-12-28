@@ -56,8 +56,9 @@ accepted it the same day, and it went after Stage 20 into version
 words and the direction of the cards on the session page) on 27.12.2026; it was
 carried out, released as version `1.0.0-rc.19` and deployed on the same day. You
 added Stage 21 (the same words in all languages or other words in each, and the
-learner's own grade as the basic answer) on 27.12.2026; its scope is done and
-waits for your approval of a release. Version 1.0 still needs
+learner's own grade as the basic answer) on 27.12.2026; it was carried out on the
+same day and went into version `1.0.0-rc.21`, released and deployed on
+28.12.2026. Version 1.0 still needs
 the pilot described in `docs/pilot.md`.
 
 ---
@@ -3250,7 +3251,7 @@ Results on the A1–A2 courses (10 days, 15 new cards a day):
 
 Cost: none. The release and the deployment need your separate approval.
 
-Status on 27.12.2026: the scope is done and not released. Checks: pytest 539
+Status on 27.12.2026: the scope is done. Checks: pytest 539
 tests on Python 3.15 and 501 on 3.10 (1 skipped), `ruff`, `mypy`,
 `build.py skills --check`, `validate.py`, `session_test.py --check` 12 of 12
 sessions, `claude plugin validate ./plugin --profile directory --strict`, and a
@@ -3261,6 +3262,17 @@ same in every state checked, and the data goes from rc.20 to the new version and
 without loss, also on a running server. The comparison found two faults after a report
 of a word in a plan with common words; both are corrected and have tests. The sessions
 with a model and the card in the real Claude and ChatGPT were not checked.
+
+Release and deployment with your approval of 28.12.2026: commit `904036c`,
+tag `v1.0.0-rc.21`, a prerelease on GitHub with all 9 packages and
+`vocabbot 1.0.0rc21` on PyPI through trusted publishing, with checksums
+matching GitHub. CI is green. The server
+`vocabbot-server:1.0.0rc21-904036c` runs at `https://vocabbot.run`; it was
+deployed after a backup of the data and before publishing the program. Before the
+deployment the versions rc.20 and rc.21 read a copy of the data on the server in a
+container without a network: the day, the next card and the log were the same on
+every account. After it I walked through the page in a browser with a temporary
+account, from the sign-up to a change of the plan; the account is deleted.
 
 ---
 
