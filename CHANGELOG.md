@@ -3,7 +3,7 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
-## Unreleased
+## 1.0.0-rc.21 - 2026-12-28
 
 Stage 21 of the plan: the same words in every language, and the learner's own
 grade as the basic answer.
