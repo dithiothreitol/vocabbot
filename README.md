@@ -35,10 +35,11 @@ describes a server of your own.
   the overdue reviews come back in parts, and new words wait until they are
   done.
 - **Cards.** A card shows the Polish meaning, the part of speech and an
-  example sentence with a gap; the learner types the word. A new word
+  example sentence with a gap; the learner recalls the word, sees the answer
+  and chooses "wiem", "prawie" or "nie wiem", or types the word. A new word
   comes at once as such a question, as in SuperMemo, and the result of the
   first answer shows it in full: gender, forms, IPA, a link to a recording
-  and an example. A right first answer marks the word as known before the
+  and an example. "Wiem" at the first answer marks the word as known before the
   course and brings one more new word. The plan's `new_words=show` shows a
   new word before its question. The day's counter starts every message of a
   session in a chat.
@@ -60,13 +61,13 @@ describes a server of your own.
   costs least, and a review limit keeps those most at risk. The plan's
   `review_order` changes it to the most overdue first, the order of the
   course, the shortest intervals first or a random order.
-- **The card's controls.** The learner types new and young words, and the
-  engine grades them: a typed answer shows what goes wrong. Once a word is
-  remembered for 21 days, the learner may say "pokaż" instead, as with
-  SuperMemo's "Check", see the answer and grade the recall. The plan's
-  `typed_until` changes the number of days (0 allows "pokaż" at every word),
-  and `answer_mode=type` leaves typing only. A sentence's translation comes when the learner asks
-  for it, or at once with `sentence_translation=shown`. Every result says
+- **The card's controls.** The basic way is SuperMemo's "Check": the learner
+  asks for the answer ("pokaż", a button, or Enter in the terminal) and grades
+  the recall. Typing the word is there at every card, and the engine then
+  grades it and shows what went wrong. The plan can ask for typing: of words
+  remembered for fewer days than `typed_until` (for example 21), or of every
+  word with `answer_mode=type`. A sentence's translation comes when the learner
+  asks for it, or at once with `sentence_translation=shown`. Every result says
   when the card comes back ("wróci za 4 dni"), unless `next_review=hidden`. A
   word the learner does not want goes aside and comes back on request, and
   the learner's own note for a word appears with its answer. With a word
@@ -77,20 +78,26 @@ describes a server of your own.
   second cards of words already met take turns with new words.
 - **Schedule.** FSRS-6 sets the next review for a recall of 90% by default,
   the target of the SuperMemo courses. Its results match py-fsrs 6.3.3.
-- **Several languages.** New words a day are shared between the languages by
-  weight; the languages are interleaved in one session; one concept is not
-  introduced in two languages within three days; an answer given in another
-  language being learned is recognised and named, also when it is that
-  language's spelling one letter or one accent away ("sempre" for Spanish
-  "siempre" keeps "almost" and is counted as a mix-up in `status`).
-- **Families.** The plan setting `together` (for example `together=es,it,fr`)
-  learns the same words in the chosen languages together: a concept enters
-  all of them on one day, its cards stand side by side, a due card brings its
-  family in the other languages once half of their interval has passed, and
-  the result of an answer shows the family with the letters that differ and
-  the regular correspondence of endings (`-ción`, `-zione`, `-tion`). Without
-  the setting every language keeps its own order and the gaps above; `status`
-  measures both ways.
+- **Several languages: the same words or other words.** The learner chooses,
+  when the plan is made and at any time later (`together`):
+  - *the same words in every language* (`together=all`, the default of a new
+    plan): a new word enters all the languages on one day, its cards stand side
+    by side, and a due card brings its family in the other languages once half
+    of their interval has passed. The result of an answer shows the family with
+    the letters that differ and the regular correspondence of endings (`-ción`,
+    `-zione`, `-tion`). The number of new words a day counts cards, so 15 a day
+    make 5 words in each of three languages. The languages share the words of
+    the levels chosen for each of them, so they need the same levels;
+  - *other words in each language* (`together=none`): every language keeps its
+    own order, the weights divide the new words between them, and one concept is
+    not introduced in two languages within three days.
+
+  A list (`together=es,it`) shares the words between some languages of the plan
+  only, and `status` measures both ways. Either way the languages meet in one
+  session, and an answer given in another language being learned is recognised
+  and named, also when it is that language's spelling one letter or one accent
+  away ("sempre" for Spanish "siempre" keeps "almost" and is counted as a mix-up
+  in `status`).
 - **Plan.** Languages, levels, weights, new words a day, days off, the target
   recall and the order of languages are settings of a plan. Every change of
   the plan or of the learner's own words is a preview first and is written

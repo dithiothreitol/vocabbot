@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from vocabbot import cli, store
+from vocabbot import assets, cli, store
 from vocabbot.courses import Catalog
 
 DAY = "2026-11-16"
@@ -483,8 +483,7 @@ def test_the_card_as_in_supermemo_through_the_commands(
     folder = tmp_path / "nauka"
     preview = program.run("init", str(folder), "--lang", "de:a1", "--new", "3")
     assert any(
-        "Odpowiedź na kartę: wpisanie słowa albo pokazanie odpowiedzi i własna ocena, tak jak w"
-        " SuperMemo" in line
+        assets.text("settings.answer_mode") + ": " + assets.text("answer_mode.self") in line
         for line in preview["preview"]
     )
     program.run("commit", "--confirm", preview["token"])
@@ -494,8 +493,13 @@ def test_the_card_as_in_supermemo_through_the_commands(
     program.run("commit", "--confirm", change["token"], *learner)
     text = program.text("plan", "show", *learner)
     assert "Tłumaczenie zdania: na żądanie, tak jak w SuperMemo" in text
-    # a new word is typed until the plan says otherwise
-    young = "Wpisywanie nowych i młodych słów: "
+    # every answer may be shown until the plan asks to type young words
+    young = "Obowiązkowe wpisywanie nowych i młodych słów: "
+    assert young + "nie, każdą odpowiedź można pokazać" in text
+    assert program.run("next", *learner)["items"][0]["reveal"] is True
+    change = program.run("plan", "set", "typed_until=21", *learner)
+    program.run("commit", "--confirm", change["token"], *learner)
+    text = program.text("plan", "show", *learner)
     assert young + "dopóki pamięć słowa trwa krócej niż 21 dni" in text
     waiting = program.run("next", *learner)["items"][0]
     assert "reveal" not in waiting
@@ -503,7 +507,7 @@ def test_the_card_as_in_supermemo_through_the_commands(
     assert refused["error"]["code"] == "type_young" and "21 dni" in refused["error"]["message"]
     change = program.run("plan", "set", "typed_until=0", *learner)
     program.run("commit", "--confirm", change["token"], *learner)
-    assert young + "wyłączone" in program.text("plan", "show", *learner)
+    assert young + "nie, " in program.text("plan", "show", *learner)
     assert program.run("today", *learner)["view"] == {
         "new_words": "ask",
         "answer_mode": "self",

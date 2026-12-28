@@ -23,7 +23,7 @@
   var PHASE_ICON = { "new": "sparkles", review: "repeat", drill: "target" };
   var KEYS = { know: "1", known: "1", almost: "2", dont_know: "3" };
   var ALL_GRADES = ["know", "almost", "dont_know"];
-  var YOUNG_DAYS = 21;   // the plan's default of `typed_until`: a word remembered for less is typed
+  var YOUNG_DAYS = 21;   // `typed_until` of the choice "new and young words are typed"
   var OWN_SHOWN = 10;    // own words listed before "Pokaż wszystkie"
   var SETTLE = 450;      // a card that has just come up takes no tap and no Enter this long (ms)
   var BUSY_AFTER = 300;  // a slower call shows its work on the pressed button
@@ -70,6 +70,7 @@
     looking: false,  // that result is on screen again
     again: null,     // another right word was typed, so the question stays
     draft: "",       // the text typed for the question on screen
+    typing: false,   // the learner chose to type the word instead of seeing the answer
     asked: "",       // the card and the number of the question on screen
     ms: undefined,   // the time of the recall, taken when the answer is revealed
     resent: false,   // the answer went out again after a lost connection
@@ -237,7 +238,7 @@
     };
     return box;
   }
-  function stepper(value, low, high, id) {
+  function stepper(value, low, high, id, onChange) {
     var box = el("div", "stepper");
     var input = el("input");
     input.type = "number";
@@ -249,7 +250,9 @@
     function step(by) {
       var next = Math.min(high, Math.max(low, (parseInt(input.value, 10) || 0) + by));
       input.value = String(next);
+      if (onChange) onChange();
     }
+    if (onChange) input.addEventListener("input", onChange);
     var less = el("button");
     less.type = "button";
     less.setAttribute("aria-label", "−");
@@ -613,7 +616,8 @@
     var asked = S.item ? S.item.card + "/" + (S.item.turn || 0) : "";
     if (asked !== S.asked) {
       S.asked = asked;
-      S.draft = "";
+      S.draft = takeDraft();
+      S.typing = Boolean(S.draft);
       S.again = null;
       startClock();
     }
@@ -681,6 +685,18 @@
       remark.className += " apart";
       card.appendChild(remark);
     }
+    var own = item.reveal === true;
+    if (showsFirst(item)) {
+      // as in SuperMemo: the answer, then "wiem", "prawie" or "nie wiem"; typing is the other way
+      var ways = el("div", "answer");
+      var answerButton = btn(t("show_answer"), { variant: "primary", size: "lg", block: true, icon: "eye", kbd: "↵", onClick: function () { reveal(item); } });
+      answerButton.setAttribute("aria-describedby", "prompt about context");
+      ways.appendChild(answerButton);
+      ways.appendChild(btn(t("type_word"), { variant: "ghost", block: true, icon: "pencil", onClick: function () { S.typing = true; render(); } }));
+      card.appendChild(ways);
+      add(card, previousRow());
+      return card;
+    }
     var form = el("form", "answer");
     form.autocomplete = "off";
     if (S.again) form.appendChild(note("blue", "info", S.again.message));
@@ -697,11 +713,9 @@
     input.placeholder = t("answer_placeholder");
     input.setAttribute("aria-label", t("answer_label"));
     input.setAttribute("aria-describedby", "prompt about context");
-    input.value = S.draft || takeDraft();
+    input.value = S.draft;
     add(field, input, kbd("↵"));
     form.appendChild(field);
-    // a new or young word is typed; the item says when its answer may be shown instead
-    var own = item.reveal === true;
     var row = el("div", "actions");
     row.appendChild(btn(t("check"), { variant: "primary", type: "submit", grow: true }));
     if (own) row.appendChild(btn(t("show"), { icon: "eye", grow: true, onClick: function () { reveal(item); } }));
@@ -727,6 +741,10 @@
     add(card, previousRow());
     return card;
   }
+  // the item says when the answer of a card may be shown; otherwise the plan asks to type it
+  function showsFirst(item) {
+    return item.reveal === true && !S.typing && !S.again && (item.question || {}).ask !== "meaning";
+  }
   function takeDraft() {
     var found = kept("vocabbot-draft");
     if (!found) return "";
@@ -739,7 +757,12 @@
   // the way back to the last grade, for as long as its word is not what the card asks
   function previousRow() {
     if (!S.previous || (S.item && S.previous.card === S.item.card)) return null;
-    var row = el("div", "toolrow");
+    var row = el("div", "toolrow previous");
+    // what was saved, without the word: it may be the answer of this card too
+    var last = el("span", "last tone-" + (GRADE_TONE[S.previous.grade] || "blue"));
+    add(last, icon(GRADE_ICON[S.previous.grade] || "info"), document.createTextNode(
+      [S.previous.grade_pl || label("grades", S.previous.grade)].concat(S.previous.back || []).join(" · ")));
+    row.appendChild(last);
     row.appendChild(btn(t("previous"), { variant: "ghost", size: "sm", icon: "rotate", onClick: function () {
       var input = document.getElementById("answer");
       S.draft = input ? input.value : "";
@@ -777,7 +800,9 @@
       tile.type = "button";
       var disc = el("span", "disc");
       disc.appendChild(icon(GRADE_ICON[code]));
-      add(tile, disc, el("span", "name", label("grades", code)), kbd(KEYS[code]));
+      // "wiem" at the first question of a word says that it was known before the course
+      add(tile, disc, el("span", "name", label("grades", code === "known" ? "know" : code)),
+        code === "known" ? el("span", "sub", label("grades", code)) : null, kbd(KEYS[code]));
       tile.addEventListener("click", function () { if (!S.busy) grade(data.card, code, data.turn, S.ms); });
       box.appendChild(tile);
     });
@@ -789,6 +814,7 @@
     var card = el("article", "card study raised");
     card.appendChild(head(data.lang || String(data.card).slice(0, 2), data.phase));
     wordBlock(card, data.word, data.lang);
+    add(card, familyBox(data.family));
     add(card, noteBox(data.word));
     if (S.given) card.appendChild(givenLine(S.given, data.word, data.lang, false));
     card.appendChild(gradeTiles(data));
@@ -1028,7 +1054,7 @@
 
   // ---------------------------------------------------------------- steps of the session
 
-  function afterGraded(data, typed) {
+  function afterGraded(data, typed, seen) {
     var result = Array.isArray(data.results) ? data.results[0] : data;
     if (!result || result.error || (data.ok === false && !result.grade && !result.again)) {
       toast(errorText(result && result.error ? result : data), true);
@@ -1050,6 +1076,15 @@
     S.draft = "";
     S.answered += 1;
     S.previous = null;
+    if (seen && data.next && !result.level_hint && !result.hard && !(result.repeated && !S.resent)) {
+      // as in SuperMemo: the learner saw the word and graded it, so the next card follows;
+      // the way back to this one (its grade, a note, a report) stands under it
+      result.given = S.given;
+      S.previous = result;
+      onNext(data.next);
+      say([{ text: [result.grade_pl].concat(result.back || []).join(", ") }]);
+      return;
+    }
     if (data.next) S.data = data.next;
     S.phase = "result";
     render();
@@ -1062,7 +1097,7 @@
   }
   function grade(card, code, turn, ms) {
     S.resent = false;
-    send("grade", { card: card, grade: code, turn: turn, ms: ms }, function (data) { afterGraded(data, S.given); });
+    send("grade", { card: card, grade: code, turn: turn, ms: ms }, function (data) { afterGraded(data, S.given, true); });
   }
   function reveal(item) {
     var input = document.getElementById("answer");
@@ -1558,11 +1593,16 @@
         mark();
         return part;
       }
+      // the languages that stay in the plan; with `active` those not paused
+      function staying(active) {
+        return chosen.filter(function (state) { return !state.off && !(active && state.paused); }).map(function (state) { return state.code; });
+      }
       // the languages the plan can still take
       var adding = el("div", "row apart");
       function choices() {
         clear(adding);
-        var stay = chosen.filter(function (state) { return !state.off; }).length;
+        if (words) words.languages(staying(true), staying(false));
+        var stay = staying(false).length;
         var free = Object.keys(installed).filter(function (code) { return !chosen.some(function (state) { return state.code === code; }); });
         if (!free.length) return;
         if (stay >= plan.max_languages) { adding.appendChild(el("span", "hint", t("max_languages", { count: plan.max_languages }))); return; }
@@ -1578,8 +1618,13 @@
       form.appendChild(parts);
       form.appendChild(testBox);
       form.appendChild(adding);
-      var perDay = stepper(plan.new_per_day, 0, 100, "new-per-day");
-      var gapBox = field(t("new_per_day"), perDay);
+      var words = wordsChoice(plan, form, function () { return perDay.input.value; }, function (code) {
+        return chosen.filter(function (state) { return state.code === code; })[0].levels;
+      });
+      form.appendChild(words.box);
+      var perDay = stepper(plan.new_per_day, 0, 100, "new-per-day", words.count);
+      var gapBox = add(field(t("new_per_day"), perDay), words.line);
+      choices();
       gapBox.className += " apart";
       form.appendChild(gapBox);
       var off = dayChips(plan.days_off);
@@ -1602,10 +1647,10 @@
       // one choice for two settings: who may show the answer, and until when a word is typed
       var modeWas = plan.answer_mode === "type" ? "type" : plan.typed_until ? "young" : "self";
       var mode = segmented([
-        { value: "young", label: t("answer_mode_young") },
         { value: "self", label: t("answer_mode_self") },
+        { value: "young", label: t("answer_mode_young") },
         { value: "type", label: t("answer_mode_type") }
-      ], modeWas);
+      ], modeWas, null, "wide");
       form.appendChild(field(t("answer_mode"), mode, t("answer_mode_hint", { days: plan.typed_until || YOUNG_DAYS })));
       var waysWas = ["produce", "recognize"].filter(function (way) { return (plan.directions || []).indexOf(way) >= 0; }).join(",");
       var ways = segmented([
@@ -1616,13 +1661,7 @@
       form.appendChild(field(t("directions"), ways, t("directions_hint")));
       var translation = segmented([{ value: "hidden", label: t("translation_hidden") }, { value: "shown", label: t("translation_shown") }], plan.sentence_translation);
       form.appendChild(field(t("translation"), translation));
-      // the languages learned by families: at least two of the plan, or none
       var planCodes = (plan.languages || []).map(function (item) { return item.code; });
-      var together = null;
-      if (planCodes.length >= 2) {
-        together = chips(planCodes.map(function (code) { return { value: code, label: langName(code) }; }), plan.together || []);
-        form.appendChild(field(t("together"), together, t("together_hint")));
-      }
       var advanced = el("input", "input");
       advanced.id = "advanced";
       advanced.placeholder = "retention=0.85";
@@ -1638,6 +1677,7 @@
       form.addEventListener("submit", function (event) {
         event.preventDefault();
         if (S.busy) return;
+        if (!words.ready(staying(false))) { toast(t("words_hint_some"), true); return; }
         var settings = [];
         chosen.forEach(function (state) {
           var name = "lang." + state.code;
@@ -1662,10 +1702,8 @@
         }
         if (ways.value !== waysWas) settings.push("directions=" + ways.value);
         if (translation.value !== plan.sentence_translation) settings.push("sentence_translation=" + translation.value);
-        if (together) {
-          var family = together.selected();
-          if (family.join(",") !== (plan.together || []).join(",")) settings.push("together=" + (family.join(",") || "none"));
-        }
+        var shared = words.setting(staying(false));
+        if (shared) settings.push(shared);
         var written = advanced.value.split(/;+/).map(function (part) {
           var at = part.indexOf("=");
           return at < 0 ? part.trim() : part.slice(0, at).trim().toLowerCase() + "=" + part.slice(at + 1).trim();
@@ -1847,6 +1885,16 @@
     }
     select.value = levels;
   }
+  // "a1-b1" or "a1,b1" as a list of levels
+  function levelList(text) {
+    var all = ["a1", "a2", "b1", "b2"];
+    return all.filter(function (level) {
+      return String(text || "").split(",").some(function (part) {
+        var ends = part.split("-");
+        return all.indexOf(level) >= all.indexOf(ends[0]) && all.indexOf(level) <= all.indexOf(ends[ends.length - 1]);
+      });
+    });
+  }
   function dotOf(code) {
     var dot = el("span", "dot");
     dot.style.setProperty("--dot", LANG_DOTS[code] || "var(--subtle)");
@@ -1863,9 +1911,11 @@
     value.levels = level.value;
     level.addEventListener("change", function () { value.levels = level.value; });
     part.appendChild(field(t("level_label"), level));
-    part.appendChild(field(t("weight_label"), segmented([1, 2, 3].concat(value.weight > 3 ? [value.weight] : []).map(function (n) {
+    var weight = field(t("weight_label"), segmented([1, 2, 3].concat(value.weight > 3 ? [value.weight] : []).map(function (n) {
       return { value: n, label: "×" + n };
-    }), value.weight, function (n) { value.weight = n; })));
+    }), value.weight, function (n) { value.weight = n; }));
+    weight.className += " weight";  // languages with the same words get as many of them each
+    part.appendChild(weight);
     var test = el("button", "linkish");
     test.type = "button";
     add(test, icon("target"), document.createTextNode(t("test")));
@@ -1873,6 +1923,7 @@
       levelTest(code, levels, testBox, function (chosen) {
         chooseLevel(level, chosen);
         value.levels = chosen;
+        level.dispatchEvent(new Event("change", { bubbles: true }));
         toast(t(inPlan ? "level_set_plan" : "level_set", { levels: levelName(chosen) }));
         part.scrollIntoView({ block: "nearest" });
       });
@@ -1880,6 +1931,69 @@
     part.appendChild(test);
     part.test = function () { test.click(); };
     return part;
+  }
+  // the same words in every language of the plan, or other words in each (plan `together`);
+  // a plan of three languages or more may also share them between some of its languages
+  // (`number` gives the cards a day of the form, `levels` the levels chosen for a language)
+  function wordsChoice(plan, form, number, levels) {
+    var was = plan.together || [];
+    var wasCodes = (plan.languages || []).map(function (item) { return item.code; });
+    var fresh = wasCodes.length < 2;  // there was nothing to choose yet: the same words
+    var all = !fresh && wasCodes.every(function (code) { return was.indexOf(code) >= 0; });
+    var value = fresh || all ? "same" : was.length >= 2 ? "some" : "other";
+    var box = el("div", "words-choice");
+    var picked = null, codes = [], active = [];
+    var line = el("p", "hint count-line");
+    function draw() {
+      clear(box);
+      box.hidden = codes.length < 2;
+      form.classList.toggle("same-words", !box.hidden && value === "same");
+      if (value === "some" && codes.length < 3) value = "same";
+      var options = [{ value: "same", label: t("words_same") }, { value: "other", label: t("words_other") }];
+      if (codes.length >= 3 && !fresh) options.push({ value: "some", label: t("words_some") });
+      var choice = segmented(options, value, function (chosen) { value = chosen; draw(); }, "wide");
+      choice.setAttribute("aria-label", t("words"));
+      var content = add(el("div", "stack tight"), choice);
+      if (value === "some") {
+        var kept = (picked ? picked.selected() : was).filter(function (code) { return codes.indexOf(code) >= 0; });
+        picked = chips(codes.map(function (code) { return { value: code, label: langName(code) }; }), kept);
+        content.appendChild(picked);
+      }
+      var hints = { same: t("words_hint_same"), other: t("words_hint_other"), some: t("words_hint_some") };
+      box.appendChild(field(t("words"), content, hints[value]));
+      count();
+    }
+    // how many words a day the number of cards makes when every language gets each of them;
+    // languages with other levels share only a part of the words, or none
+    function count() {
+      var cards = parseInt(number(), 10) || 0;
+      var chosen = active.map(function (code) { return levelList(levels(code)); });
+      var alike = chosen.every(function (list) { return list.join() === chosen[0].join(); });
+      var common = chosen.some(function (list, at) {
+        return chosen.slice(at + 1).some(function (other) { return other.some(function (level) { return list.indexOf(level) >= 0; }); });
+      });
+      line.hidden = box.hidden || value !== "same" || active.length < 2 || !(alike ? cards > 0 : !common);
+      if (line.hidden) return;
+      line.textContent = alike
+        ? t("words_count", { words: Math.max(1, Math.floor(cards / active.length)), languages: active.length })
+        : t("words_apart");
+    }
+    form.addEventListener("change", count);
+    return {
+      box: box,
+      line: line,
+      count: count,
+      languages: function (learned, planned) { active = learned; codes = planned; draw(); },
+      ready: function (now) { return now.length < 2 || value !== "some" || picked.selected().length >= 2; },
+      setting: function (now) {
+        if (now.length < 2) return "";
+        var set = value === "same" ? now : value === "other" ? [] : now.filter(function (code) { return picked.selected().indexOf(code) >= 0; });
+        var joined = now.some(function (code) { return wasCodes.indexOf(code) < 0; });
+        var before = was.filter(function (code) { return now.indexOf(code) >= 0; });
+        if (!joined && set.join(",") === (before.length >= 2 ? before : []).join(",")) return "";
+        return "together=" + (set.length === now.length ? "all" : set.join(",") || "none");
+      }
+    };
   }
   function select(id, options, value) {
     var node = el("select", "input");
@@ -1919,6 +2033,7 @@
           parts[code] = parts[code] || languageSetting(code, info.name, Object.keys(info.levels || {}), settings[code], testBox);
           details.appendChild(parts[code]);
         });
+        words.languages(chosen, chosen);
       }
       Object.keys(installed).forEach(function (code) {
         var info = installed[code];
@@ -1949,8 +2064,13 @@
       form.appendChild(field(t("languages_label"), picks));
       form.appendChild(details);
       form.appendChild(testBox);
-      var perDay = stepper(15, 0, 100, "setup-new");
-      var count = field(t("new_per_day"), perDay);
+      var words = wordsChoice({}, form, function () { return perDay.input.value; }, function (code) { return settings[code].levels; });
+      words.box.className += " apart";
+      words.box.hidden = true;
+      form.appendChild(words.box);
+      var perDay = stepper(15, 0, 100, "setup-new", words.count);
+      var count = add(field(t("new_per_day"), perDay), words.line);
+      words.count();
       count.className += " apart";
       form.appendChild(count);
       var off = dayChips([]);
@@ -1961,13 +2081,15 @@
         event.preventDefault();
         if (S.busy) return;
         if (!chosen.length) { toast(t("choose_language"), true); return; }
-        var languages = chosen.map(function (code) { return code + ":" + settings[code].levels + ":" + settings[code].weight; });
+        var same = form.classList.contains("same-words");
+        var languages = chosen.map(function (code) { return code + ":" + settings[code].levels + ":" + (same ? 1 : settings[code].weight); });
         var days = off.selected();
+        var wanted = ["days_off=" + (days.join(",") || "none")].concat(words.setting(chosen) || []);
         clear(holder);
         api("POST", "setup", {
           languages: languages,
           new_per_day: Number(perDay.input.value || 15),
-          settings: ["days_off=" + (days.join(",") || "none")]
+          settings: wanted
         }).then(function (preview) {
           holder.appendChild(previewCard(preview, function () { showTab("session"); }));
         });
@@ -2108,8 +2230,9 @@
     var helper = el("p", "helper");
     if (S.phase === "question") {
       var typed = S.item.question && S.item.question.ask !== "meaning";
-      add(helper, kbd("↵"), document.createTextNode(t(typed ? "keys_check" : "keys_meaning") +
-        (typed && S.item.reveal ? " · " + t("keys_show") : "")));
+      var first = showsFirst(S.item);
+      add(helper, kbd("↵"), document.createTextNode(t(first ? "keys_answer" : typed ? "keys_check" : "keys_meaning") +
+        (typed && !first && S.item.reveal ? " · " + t("keys_show") : "")));
       root.appendChild(helper);
     } else if (S.phase === "reveal") {
       gradesOf(S.revealed).forEach(function (code) { helper.appendChild(kbd(KEYS[code])); });
@@ -2123,8 +2246,8 @@
       if (S.again) input.select(); else input.setSelectionRange(input.value.length, input.value.length);
       showInput();
     } else if (S.phase === "result" || S.phase === "intro" || S.phase === "question") {
-      var first = root.querySelector(".study .btn.primary");
-      if (first) first.focus({ preventScroll: true });
+      var main = root.querySelector(".study .btn.primary");
+      if (main) main.focus({ preventScroll: true });
     } else if (S.phase === "reveal") {
       root.querySelector(".grades").focus({ preventScroll: true });
     } else if (document.activeElement && document.activeElement.blur) {
@@ -2216,7 +2339,7 @@
       }
     } else if (event.key === "Enter" && !tooSoon() && !(event.target && event.target.tagName === "BUTTON")) {
       var next = { result: nextCard, intro: learnIt }[S.phase];
-      if (S.phase === "question" && S.item.question.ask === "meaning") next = function () { reveal(S.item); };
+      if (S.phase === "question" && (S.item.question.ask === "meaning" || showsFirst(S.item))) next = function () { reveal(S.item); };
       if (next) { event.preventDefault(); next(); }
     }
   });

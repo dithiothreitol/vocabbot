@@ -50,7 +50,9 @@ i wszedł po Etapie 20 do wersji `1.0.0-rc.20`, wydanej i wdrożonej tego
 samego dnia.
 Etap 20 (wpisywanie młodych słów, własne słowa i kierunek kart na stronie
 sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
-wydanej i wdrożonej tego samego dnia.
+wydanej i wdrożonej tego samego dnia. Etap 21 (te same słowa we wszystkich
+językach albo inne w każdym oraz własna ocena jako podstawowa odpowiedź)
+dodałeś 27.12.2026; zakres jest zrealizowany i czeka na Twoją zgodę na wydanie.
 Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
@@ -438,7 +440,9 @@ i wynosi co najmniej jeden dzień. Dzień nauki zaczyna się o godzinie
 2. Nowe słowa: limit `new_per_day` dzielony według wag metodą największych
    reszt, z rotacją języka otrzymującego resztę. Kandydaci idą w kolejności
    kursu. Silnik pomija dziś hasło, którego rodzina zawiera kartę
-   wprowadzoną w ciągu ostatnich `sibling_gap_days` dni.
+   wprowadzoną w ciągu ostatnich `sibling_gap_days` dni. Języki, które uczą
+   tych samych słów (`together`), mają wspólne miejsca i biorą całe rodziny:
+   nowe pojęcie wchodzi od razu do każdego z nich (Etap 21).
 3. Kolejność sesji: powtórki, potem nowe słowa, na końcu utrwalanie. Języki
    przeplatają się proporcjonalnie do liczby kart. Silnik zachowuje między
    kartami jednej rodziny odstęp co najmniej `sibling_distance` pozycji.
@@ -3113,6 +3117,87 @@ i `vocabbot 1.0.0rc19` w PyPI przez zaufane publikowanie, z sumami zgodnymi
 z GitHubem. CI jest zielone. Serwer `vocabbot-server:1.0.0rc19-7f0e5ab`
 działa pod `https://vocabbot.run`, wdrożony po kopii zapasowej danych i przed
 publikacją programu.
+
+### Etap 21. Te same słowa we wszystkich językach i własna ocena jako podstawa
+
+Etap dodałeś 27.12.2026 po użyciu wersji rc.20: każdy język podawał inne
+słowa, a nauka miała być jednoczesna. Uczący się ma wybierać, także przy
+zakładaniu konta i planu, czy wszystkie języki uczą tego samego słowa, czy każdy
+innego. Podstawową odpowiedzią ma być wybór „wiem”, „prawie” albo „nie wiem” jak
+w SuperMemo, a wpisanie słowa jedną z możliwości.
+
+Przyczyny stanu w rc.20:
+
+- ustawienie `together` istniało od Etapu 14b, ale było domyślnie wyłączone,
+  a formularz nowego planu o nie nie pytał;
+- także po włączeniu każdy język wypełniał własną część dnia, więc przy trzech
+  językach i 15 słowach dziennie tylko 3–5 z 6–10 pojęć dnia wchodziło do
+  wszystkich języków;
+- `typed_until=21` z Etapu 20 wymagało wpisywania każdego nowego i młodego słowa.
+
+Zakres:
+
+1. **Wybór.** Formularz planu i zakładka Plan pytają o słowa w językach planu:
+   „to samo w każdym języku” albo „inne w każdym języku”; przy trzech językach
+   istniejący plan przyjmuje też „wspólne dla wybranych”. O to samo pyta
+   konfiguracja w czacie, a program przyjmuje `--set together=none`. Podgląd podaje,
+   ile różnych słów dziennie daje wybrana liczba kart i czy poziomy mają
+   wspólne słowa.
+2. **Całe rodziny.** Języki zestawu mają wspólne miejsca dnia, a nowe
+   pojęcie wchodzi od razu do każdego języka, który ma je na swoich poziomach.
+   Liczba dnia zaokrągla się w dół do całych rodzin. Pojęcia poznane tylko w części
+   języków są uzupełniane na zmianę z nowymi. Własne słowa mają pierwszeństwo
+   w części swojego języka. Słowo zgłoszone w ciągu dnia zachowuje miejsce,
+   a zgłoszona powtórka nadal liczy się do czasu dnia, więc pozostałe nowe słowa dnia
+   się nie zmieniają.
+3. **Własna ocena.** `typed_until` ma domyślnie wartość 0, więc odpowiedź można
+   pokazać przy każdym słowie. Na stronie głównym przyciskiem jest „Pokaż
+   odpowiedź”, a po ocenie od razu przychodzi następna karta. „Wpisz słowo” otwiera
+   pole. Odpowiedź na ekranie pokazuje to samo słowo w językach, o które sesja już
+   zapytała.
+
+Decyzje:
+
+| Zagadnienie | Decyzja | Uzasadnienie |
+|---|---|---|
+| wartość domyślna nowego planu z kilkoma językami | te same słowa | tak opisałeś zamierzone działanie |
+| istniejące plany | wybór słów bez zmian do czasu wyboru w zakładce Plan; `typed_until` zmienia się samo tylko w planie, który nie ma tego ustawienia (zapisanym przed rc.19) | zmiana kolejności nauki należy do uczącego się i przechodzi przez podgląd; plan bez ustawienia przyjmuje wartość domyślną, teraz 0 |
+| co liczy `new_per_day` | karty, jak dotąd | czas dnia zależy od liczby kart; podgląd podaje obok liczbę różnych słów |
+| różne poziomy języków | wspólne tylko słowa z poziomów każdego języka | pojęcie ma ten sam poziom we wszystkich kursach |
+| pierwsze „wiem” przy nowym słowie | nadal „znane wcześniej” | słowo przypomniane bez nauki było znane przed kursem |
+
+Kryteria akceptacji:
+
+- Test: nowy plan z kilkoma językami uczy tych samych słów, a `together=none`
+  daje inne; język dołączany do planu dołącza też do wspólnych słów.
+- Test: w dniu z zestawem każde nowe pojęcie wchodzi do wszystkich języków zestawu,
+  także przy liczbie dziennej mniejszej niż zestaw.
+- Test: kolejne słowa, słowa znane i zgłoszenia nie usuwają z dnia żadnej innej
+  karty.
+- Test: odpowiedź na ekranie nie pokazuje słowa, o które sesja dziś jeszcze
+  zapyta.
+- Strona działa w przeglądarce w szerokości od 320 pikseli.
+
+Wyniki na kursach A1–A2 (10 dni, 15 nowych kart dziennie):
+
+| Plan | rc.20, `together=all` | Etap 21 |
+|---|---|---|
+| hiszpański, włoski, francuski | 3–5 pojęć dziennie we wszystkich językach | 5 z 5 każdego dnia; pierwszego dnia 4 z 5, bo pojęcie „nie (odpowiedź)” kurs hiszpański łączy z „nie” |
+| angielski, niemiecki | część pojęć w jednym języku | 7 z 7 albo 7 z 8 |
+
+Koszt: brak. Wydanie i wdrożenie wymagają Twojej osobnej zgody.
+
+Stan na 27.12.2026: zakres zrealizowany, bez wydania. Kontrole: pytest 539
+testów na Pythonie 3.15 oraz 501 na 3.10 (1 pominięty), `ruff`, `mypy`,
+`build.py skills --check`, `validate.py`, `session_test.py --check` 12 z 12
+sesji, `claude plugin validate ./plugin --profile directory --strict` oraz
+przejście strony w przeglądarce Chrome od formularza planu po ocenę kart,
+w szerokościach 320, 390 i 1100 pikseli, w jasnym i ciemnym motywie. Porównanie
+z rc.20 na losowych planach: plany bez wspólnych słów działają tak samo w każdym
+sprawdzonym stanie, a dane przechodzą z rc.20 do nowej wersji i z powrotem bez
+strat, także na działającym serwerze. To porównanie wykryło dwie usterki po
+zgłoszeniu słowa w planie ze wspólnymi słowami; obie są poprawione i mają testy.
+Sesje z modelem oraz karta w prawdziwym Claude i ChatGPT nie były sprawdzane.
 
 ---
 

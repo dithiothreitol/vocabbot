@@ -54,7 +54,10 @@ same day. I proposed Stage 19 (Portuguese) on 27.12.2026 at your request; you
 accepted it the same day, and it went after Stage 20 into version
 `1.0.0-rc.20`, released and deployed on the same day. You added Stage 20 (typing of young words, own
 words and the direction of the cards on the session page) on 27.12.2026; it was
-carried out, released as version `1.0.0-rc.19` and deployed on the same day. Version 1.0 still needs
+carried out, released as version `1.0.0-rc.19` and deployed on the same day. You
+added Stage 21 (the same words in all languages or other words in each, and the
+learner's own grade as the basic answer) on 27.12.2026; its scope is done and
+waits for your approval of a release. Version 1.0 still needs
 the pilot described in `docs/pilot.md`.
 
 ---
@@ -446,6 +449,8 @@ starts at the hour `day_starts_at`.
    remainder method, rotating the language that gets the remainder.
    Candidates come in course order. The engine skips today an entry whose
    family holds a card introduced within the last `sibling_gap_days` days.
+   Languages that learn the same words (`together`) share their places and take
+   whole families: a new concept enters each of them at once (Stage 21).
 3. Order of the session: reviews, then new words, at the end the drill. The
    languages are interleaved in proportion to their cards. The engine keeps
    at least `sibling_distance` positions between the cards of one family.
@@ -3176,6 +3181,86 @@ tag `v1.0.0-rc.19`, a prerelease on GitHub with all 9 packages and
 matching GitHub. CI is green. The server
 `vocabbot-server:1.0.0rc19-7f0e5ab` runs at `https://vocabbot.run`; it was
 deployed after a backup of the data and before publishing the program.
+
+### Stage 21. The same words in all languages, and the own grade as the basis
+
+You added the stage on 27.12.2026 after using version rc.20: every language
+gave other words, while the learning was meant to be simultaneous. The learner
+is to choose, also when an account and its plan are made, whether all languages
+learn the same word or each another one. The basic answer is to be the choice of
+"wiem", "prawie" or "nie wiem" as in SuperMemo, with typing as one of the
+options.
+
+The causes of the state in rc.20:
+
+- the setting `together` had been there since Stage 14b, but it was off by
+  default and the form of a new plan did not ask about it;
+- also when it was on, every language filled its own part of the day, so with
+  three languages and 15 words a day only 3–5 of the day's 6–10 concepts
+  entered all of them;
+- `typed_until=21` of Stage 20 asked to type every new and young word.
+
+Scope:
+
+1. **The choice.** The form of a plan and the tab Plan ask about the words in the
+   plan's languages: "to samo w każdym języku" or "inne w każdym języku"; with
+   three languages an existing plan also takes "wspólne dla wybranych". The setup
+   in a chat asks the same, and the program takes `--set together=none`. The
+   preview says how many different words a day the chosen number of cards makes and
+   whether the levels have words in common.
+2. **Whole families.** The languages of the set share the places of the day, and a
+   new concept enters at once every language that has it at its levels. The day's
+   number is rounded down to whole families. Concepts met in some of the languages
+   only are completed in turns with new ones. Own words come first within their
+   language's part. A word reported during the day keeps its place, and a reported
+   review still counts in the time of the day, so the other new words of the day do
+   not change.
+3. **The own grade.** `typed_until` is 0 by default, so the answer may be shown at
+   every word. On the page the main button is "Pokaż odpowiedź", and a grade brings
+   the next card at once. "Wpisz słowo" opens the field. The answer on the screen
+   shows the same word in the languages the session has asked already.
+
+Decisions:
+
+| Matter | Decision | Reason |
+|---|---|---|
+| the default of a new plan with several languages | the same words | this is how you described the intended behaviour |
+| existing plans | the choice of words stays unchanged until the choice in the tab Plan; `typed_until` changes by itself only in a plan without this setting (saved before rc.19) | a change of the order of learning belongs to the learner and goes through a preview; a plan without the setting takes the default, now 0 |
+| what `new_per_day` counts | cards, as before | the time of a day depends on the number of cards; the preview gives the number of different words beside it |
+| other levels in each language | only words of the levels of every language are common | a concept has the same level in all courses |
+| a first "wiem" at a new word | still "znane wcześniej" | a word recalled without learning was known before the course |
+
+Acceptance criteria:
+
+- A test: a new plan with several languages teaches the same words, and
+  `together=none` other ones; a language that joins the plan joins the common words.
+- A test: on a day with a set every new concept enters all languages of the set,
+  also when the day's number is smaller than the set.
+- A test: more words, known words and reports take no other card out of the day.
+- A test: an answer on the screen shows no word the session will still ask for
+  today.
+- The page works in a browser at widths from 320 pixels.
+
+Results on the A1–A2 courses (10 days, 15 new cards a day):
+
+| Plan | rc.20, `together=all` | Stage 21 |
+|---|---|---|
+| Spanish, Italian, French | 3–5 concepts a day in all languages | 5 of 5 every day; 4 of 5 on the first day, because the Spanish course joins the concept "no (an answer)" with "not" |
+| English, German | a part of the concepts in one language | 7 of 7 or 7 of 8 |
+
+Cost: none. The release and the deployment need your separate approval.
+
+Status on 27.12.2026: the scope is done and not released. Checks: pytest 539
+tests on Python 3.15 and 501 on 3.10 (1 skipped), `ruff`, `mypy`,
+`build.py skills --check`, `validate.py`, `session_test.py --check` 12 of 12
+sessions, `claude plugin validate ./plugin --profile directory --strict`, and a
+walk through the page in the Chrome browser from the form of the plan to the
+grades of cards, at widths of 320, 390 and 1100 pixels, in the light and the dark
+theme. A comparison with rc.20 on random plans: plans without common words work the
+same in every state checked, and the data goes from rc.20 to the new version and back
+without loss, also on a running server. The comparison found two faults after a report
+of a word in a plan with common words; both are corrected and have tests. The sessions
+with a model and the card in the real Claude and ChatGPT were not checked.
 
 ---
 

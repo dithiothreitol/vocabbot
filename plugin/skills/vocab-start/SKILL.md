@@ -44,8 +44,14 @@ Run `plan show --json`.
    angielski, niemiecki, hiszpański, francuski, włoski, portugalski w odmianie
    europejskiej); the level of each (A1–A2 for beginners, B1–B2 for the
    intermediate, or "nie wiem", which calls for the test); new words a day for
-   all languages together (the default is 15); days off, if any; whether one
-   language should get more new words than the others (weight 2 against 1).
+   all languages together (the default is 15); days off, if any. With two
+   languages or more also ask what they learn: **the same words in every
+   language** (the default: each new word comes in all of them on one day,
+   and is reviewed together), or **other words in each** (`together=none`; one
+   language may then get more new words than the others, weight 2 against 1).
+   The same words need the same levels, because the languages share only words
+   of the levels chosen for each; say so when the levels differ. The number a
+   day counts cards: 15 a day make 5 words in each of three languages.
 3. **Placement test.** Offer it for every language with an unsure level, and
    run it as `reference/placement-test.md` says. The learner may skip it.
 4. **Folder.** In Claude Code or a terminal the default is `~/VocabBot`; a
@@ -57,14 +63,17 @@ Run `plan show --json`.
 5. **Preview and yes.**
 
    ```
-   python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" init <folder> --lang de:a1-a2 --lang es:b1-b2:2 --new 15 --set days_off=sun --json
+   python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" init <folder> --lang de:a1-a2 --lang es:a1-a2 --new 15 --set days_off=sun --json
    ```
 
    `--lang` is `code:levels[:weight]`; `--set` takes any plan key from
-   `reference/plan-keys.md` and repeats. Show the `overview` lines as they
-   are (the languages, the new words a day, the time it takes) and ask
-   whether to save; „szczegóły” brings the full `preview`. After an explicit
-   yes:
+   `reference/plan-keys.md` and repeats (`--set together=none` for other words
+   in each language). Show the `overview` lines as they are (the languages,
+   the new words a day, whether the words are the same, the time it takes) and
+   ask whether to save; „szczegóły” brings the full `preview`. Mention in one
+   line that a card shows its answer for the learner's own grade (wiem,
+   prawie, nie wiem) or takes a typed word, and that the plan can require
+   typing (`answer_mode=type`). After an explicit yes:
    `commit --confirm <token> --learner <folder> --json`. `skipped` in its
    result means the host's sandbox kept the engine from saving the pointer
    in the home folder; later calls then work from the learner's folder as

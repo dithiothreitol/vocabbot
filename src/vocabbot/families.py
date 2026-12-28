@@ -1,8 +1,9 @@
 """Word families: one concept learned in several languages together.
 
-The plan's setting `together` names languages whose words a learner meets and
-reviews by families (Stage 14b of the plan). A concept enters every language of
-the set, and its cards stand side by side in the day's queue as one block
+The plan's setting `together` names languages in which a learner meets and
+reviews the same words, by families (Stages 14b and 21 of the plan). A concept
+enters every language of the set on one day, and its cards stand side by side in
+the day's queue as one block
 (queue.py). A card of the set due today brings the cards of its family in the
 other languages of the set, once half of their interval has passed: they join
 its block as reviews before their day. Without the setting, or with fewer than
@@ -49,6 +50,12 @@ def team(plan: Mapping[str, Any]) -> list[str]:
         if not item.get("paused") and item.get("code") in chosen
     ]
     return active if len(active) >= 2 else []
+
+
+def everywhere(plan: Mapping[str, Any]) -> bool:
+    """The same words in every language of a plan with at least two of them."""
+    codes = {str(item["code"]) for item in plan.get("languages", [])}
+    return len(codes) >= 2 and codes <= set(plan.get("together") or [])
 
 
 def key_of(card: str, entry: Mapping[str, Any] | None) -> Key | None:

@@ -23,8 +23,8 @@ drill per language) and `minutes`. Then start with the stage the learner
 named ("nowe słówka", "tylko powtórki"), or with the reviews, and say once in
 one line what the learner can write: „nowe” (the new words), „powtórki” (the
 reviews), „więcej słów” (more new words); with `view.answer_mode: self` also
-„pokaż” at a settled word (the answer, then the learner's own grade), and with
-`view.sentence_translation: hidden` also „tłumaczenie”.
+„pokaż” (the answer, then the learner's own grade: wiem, prawie or nie wiem),
+and with `view.sentence_translation: hidden` also „tłumaczenie”.
 
 **One language.** When the learner wants one language now ("dziś tylko
 niemiecki"), give `lang` with every call of the session: `vocab_today`,
@@ -53,14 +53,16 @@ of speech, the hint if any, and the sentence with its gap `___`.
 - `view.sentence_translation: hidden` (the default): the sentence comes
   without its translation; "tłumaczenie" brings it in the next message from
   the same result. With `shown` add `sentence_pl`.
-- `reveal: true` on the item: end the question with "Wpisz słowo albo napisz
-  „pokaż”.". Without it the word is new or young (its memory lasts fewer days
-  than the plan's `typed_until`), or the plan leaves typing only: end with
-  "Wpisz słowo. Jeśli go nie pamiętasz, wpisz „?”." and do not offer "pokaż".
+- `reveal: true` on the item (every card in the plan's defaults, also a new
+  word): seeing the answer and grading it comes first and typing is the other
+  way, so end the question with "Napisz „pokaż”, aby zobaczyć odpowiedź
+  i ją ocenić, albo wpisz słowo.". Without the field
+  the plan asks for typing (`answer_mode: type`, or a word younger than its
+  `typed_until`): end with "Wpisz słowo. Jeśli go nie pamiętasz, wpisz „?”."
+  and do not offer "pokaż".
 - `remark` on the item: show it under the question, as it is.
 - A new word (`phase: new`) stands under the label "Nowe słowo" and is asked
-  at once, as any card (`new_words: ask`, the default). A learner who does not
-  know it writes "?".
+  at once, as any card (`new_words: ask`, the default).
 - With `new_words: show` the item holds `word`: show the word in full and end
   the message there. Its question comes in the next message, after the
   learner's "dalej", so the answer is not on the screen.
@@ -71,14 +73,17 @@ of speech, the hint if any, and the sentence with its gap `___`.
   and `then_next: true`, so the result also holds the next cards (`next`). An
   unknown word goes as an empty string.
 - **"pokaż" or "sprawdź"** (`reveal: true` on the item). `vocab_reveal` with the
-  card; show its `word` in full, then ask for the grade with the names in
-  `grades`: wiem, prawie or nie wiem, in the drill wiem or nie wiem, and for a
-  new word also "znane wcześniej". The learner's reply goes to `vocab_grade`
-  with `turn` and `then_next: true`, exactly as given. Never propose a grade.
-  At a card without `reveal` say in one line that a new or young word is
-  typed and that "?" shows the answer, and ask the same question again.
-- **"nie wiem"** without the answer on screen: `vocab_answer` with an empty
-  string.
+  card; show its `word` in full, then ask for the grade: wiem, prawie or nie
+  wiem, in the drill wiem or nie wiem. The learner's reply goes to
+  `vocab_grade` with `turn` and `then_next: true`, exactly as given. When
+  `grades` holds `known` instead of `know` (a new word), "wiem" is `known`:
+  the learner knew the word before the course. Never propose a grade.
+  "wiem" or "prawie" written before the answer is on screen counts as "pokaż":
+  show the word and ask for the grade.
+  At a card without `reveal` say in one line that the plan asks to type this
+  word and that "?" shows the answer, and ask the same question again.
+- **"nie wiem" or "?"** without the answer on screen: `vocab_answer` with an
+  empty string.
 - **"znałem to", "znam to słowo"** at a new word, before an answer:
   `vocab_grade` with `known`.
 
@@ -90,7 +95,9 @@ the end `back` when the result holds it ("wróci za 4 dni"). For "prawie" and
 "nie wiem", and for every first answer to a new word, show the word in full:
 its gender, forms and IPA, a Markdown link "🔊 wymowa" to `word.audio` when it
 is there, the Polish meaning, and the example with its translation. A
-learner's note (`word.note`) follows as "Notatka: …".
+learner's note (`word.note`) follows as "Notatka: …". After `vocab_reveal` the word
+was on screen a moment ago, so its grade needs only the first line, and the
+next card follows.
 
 - `errors` may stand beside "wiem": a remark (a capital letter, a hyphen, an
   accent under `diacritics: lenient`) that did not lower the grade.
@@ -111,6 +118,8 @@ learner's note (`word.note`) follows as "Notatka: …".
   with the parts marked false in `parts` emphasised, a row with `waiting` as
   "czeka dziś w kolejce", a row with `hidden` as "ukryte do dzisiejszego
   pytania", and `rule` as the endings that correspond. Show only these words.
+  `vocab_reveal` holds `family` too, once another word of it was asked: show it with
+  the answer and leave it out after the grade.
 - `error`: the call was refused. Show its message and go on.
 
 **The counter.** Start every message of the session with the latest `counter`
@@ -166,8 +175,8 @@ went wrong.
 The examples use invented cards and the plan's defaults; the real ones come
 from `vocab_next`.
 
-A new word (a card without `reveal` ends with "Wpisz słowo" and never offers
-"pokaż"):
+A new word (a card without `reveal` ends with "Wpisz słowo. Jeśli go nie
+pamiętasz, wpisz „?”." and never offers "pokaż"):
 
 ```
 Postęp: 6/25 · nowe 3/15 · powtórki 3/10
@@ -175,7 +184,7 @@ Postęp: 6/25 · nowe 3/15 · powtórki 3/10
 Nowe słowo · DE · pies (rzeczownik, z rodzajnikiem)
 ___ ist das treueste aller Tiere.
 
-Wpisz słowo. Jeśli jeszcze go nie znasz, wpisz „?”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 Its result, the first contact with the word, and the next card:
@@ -189,7 +198,7 @@ Der Hund ist das treueste aller Tiere. · Pies jest najwierniejszy z wszystkich 
 ES · dom (rzeczownik, forma podstawowa z rodzajnikiem)
 Vivimos en una ___ grande.
 
-Wpisz słowo albo napisz „pokaż”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 "pokaż" instead of an answer, at a card with `reveal: true`:
@@ -213,7 +222,7 @@ Nowe słowa na dziś są zrobione. Czekają powtórki: 12.
 DE · pies (rzeczownik, z rodzajnikiem)
 ___ ist das treueste aller Tiere.
 
-Wpisz słowo albo napisz „pokaż”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 The end of the day:
@@ -271,13 +280,13 @@ met take turns with new words.
   twice skips nothing. After a lost result repeat the same call with the same
   `turn`: the engine saves an answer once.
 - `reveal_first`: "wiem" and "prawie" need the answer on screen. Call
-  `vocab_reveal`, show the word and ask for the grade again.
+  `vocab_reveal`, show the word and ask for the grade.
 - `not_in_today` and `not_due`: the card is not in today's session. More cards
   join only through `vocab_add_today`.
 - `known_only_first`: "znane wcześniej" works only at a word's first question.
 - `drill_two_grades`: a drill answer is graded `know` or `dont_know`.
-- `type_young`: the word is new or young, so it is typed; an empty answer
-  shows it. `reveal_production`: the plan's `answer_mode` is `type`, so every
+- `type_young`: the plan's `typed_until` asks to type a word this young; an
+  empty answer shows it. `reveal_production`: the plan's `answer_mode` is `type`, so every
   production card is typed.
 - The words "nie wiem" typed as an answer would be graded as a wrong word, so
   send an empty string.

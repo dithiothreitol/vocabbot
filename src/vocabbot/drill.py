@@ -298,7 +298,8 @@ class Drill:
         for note in summary["notes"]:
             for line in term.wrap(note["text"], style.width() - 2, ""):
                 self.screen.write(style(line, "dim"))
-        self.screen.write(style(assets.text("drill.help"), "dim"))
+        shows = session.self_assessed(self.learner.plan())
+        self.screen.write(style(assets.text("drill.help_self" if shows else "drill.help"), "dim"))
 
     # ------------------------------------------------------------ stages and more cards
 
@@ -681,7 +682,9 @@ class Drill:
     def skip(self, item: Item, q: dict[str, Any]) -> None:
         """/pomin: the word leaves the queue without a report; `flag --clear` brings it back."""
         try:
-            session.flag(self.learner, self.catalog, item.card, self.clock(), skip=True)
+            session.flag(
+                self.learner, self.catalog, item.card, self.clock(), skip=True, day=self.day
+            )
         except VocabError as exc:
             self.screen.show(f"  {exc}", "red")
             return

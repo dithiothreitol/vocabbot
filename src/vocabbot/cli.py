@@ -870,6 +870,7 @@ def render_reveal(data: dict[str, Any]) -> list[str]:
     lines = [describe_word(data["word"])]
     if data["word"].get("note"):
         lines.append(assets.text("cli.note_line", note=data["word"]["note"]))
+    lines += render_family(data.get("family"))
     return lines
 
 
@@ -1012,6 +1013,7 @@ def cmd_flag(ctx: Context) -> dict[str, Any]:
         skip=ctx.args.skip,
         clear=ctx.args.clear,
         send=ctx.args.send,
+        day=ctx.day(),
     )
     # a word out of the queue or back in it changes the day: the result holds the counter after it
     out.update(session.day_progress(learner, catalog, ctx.day()))

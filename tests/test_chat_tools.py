@@ -35,9 +35,7 @@ def server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MCPServer:
     """The tools of the server in this process, for one account with a plan of two languages."""
     settings = Settings(url="http://127.0.0.1:9", data=tmp_path / "server", timezone="UTC")
     service = Service(settings)
-    # the answer of every card may be shown; test_a_young_word_is_typed_in_the_chat keeps the
-    # default of a plan
-    preview = service.setup(ACCOUNT, ["de:a1", "es:a1"], 6, ["typed_until=0"])
+    preview = service.setup(ACCOUNT, ["de:a1", "es:a1"], 6, [])
     assert service.call(ACCOUNT, ["commit", "--confirm", preview["token"]])["ok"]
     monkeypatch.setattr(tools, "_account", lambda: ACCOUNT)
     made = tools.tools_of(tools.Tools(service, Registry(settings.database)))
@@ -147,7 +145,7 @@ def test_a_young_word_is_typed_in_the_chat(server: MCPServer) -> None:
         for tool, more in (("vocab_reveal", {}), ("vocab_grade", {"grade": "know"})):
             refused = await call(client, tool, card=item["card"], **more)
             assert refused["error"]["code"] == "type_young"
-            assert "Wpisywanie nowych i młodych słów" in refused["error"]["message"]
+            assert "Obowiązkowe wpisywanie nowych i młodych słów" in refused["error"]["message"]
             assert "typed_until" not in refused["error"]["message"]
         # "nie wiem" and "znam to słowo" need no answer on the screen
         saved = await call(client, "vocab_grade", card=item["card"], grade="dont_know")

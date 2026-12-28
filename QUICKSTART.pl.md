@@ -44,11 +44,14 @@ Konfigurację uruchamia prośba „skonfiguruj VocabBota” albo polecenie
   średniozaawansowanych albo krótki test poziomujący w razie wątpliwości;
 - liczbę nowych słów dziennie dla wszystkich języków razem (domyślnie 15)
   oraz dni wolne;
+- przy dwóch językach lub większej ich liczbie: czy każde nowe słowo ma
+  pojawiać się od razu we wszystkich (tak jest domyślnie; warto wtedy wybrać ten
+  sam poziom każdego języka), czy każdy język ma mieć własne słowa;
 - folder nauki (domyślnie `~/VocabBot`; folder synchronizowany, na przykład
   w OneDrive, pozwala uczyć się na dwóch komputerach).
 
 VocabBot pokazuje plan w kilku wierszach: języki i poziomy, liczbę nowych słów,
-przewidywane minuty dziennie w pierwszych tygodniach oraz daty wprowadzenia
+informację, czy są wspólne dla języków, przewidywane minuty dziennie w pierwszych tygodniach oraz daty wprowadzenia
 całych poziomów. Zapis następuje po potwierdzeniu, a każde ustawienie można
 później zmienić.
 
@@ -56,8 +59,11 @@ W terminalu ta sama konfiguracja mieści się w dwóch poleceniach:
 
 ```
 vocabbot quiz --lang de
-vocabbot init --lang de:a1-a2 --lang es:b1-b2:2 --new 15 --set days_off=sun
+vocabbot init --lang de:a1-a2 --lang es:a1-a2 --new 15 --set days_off=sun
 ```
+
+Opcja `--set together=none` daje każdemu językowi własne słowa, a w istniejącym
+planie polecenie `vocabbot plan set together=all` ustawia wspólne.
 
 ## 3. Codzienna sesja
 
@@ -66,17 +72,16 @@ Sesję w czacie rozpoczyna „sesja” albo „uczymy się”, a w terminalu pol
 kolejności, więc sesja rozpoczęta w jednym miejscu może skończyć się
 w drugim.
 
-- Nowe słowo pojawia się od razu jako pytanie, tak jak w SuperMemo. Słowo,
-  które znasz, wpisujesz: poprawna pierwsza odpowiedź oznacza słowo znane
-  przed kursem i takie słowo zostawia dzienny limit bez zmian. Przy słowie
-  jeszcze nieznanym wpisujesz „?”: wynik pokazuje słowo z formami, wymową
-  i przykładem, a słowo wraca tego samego dnia w utrwalaniu. Ustawienie
-  planu `new_words=show` pokazuje każde nowe słowo przed pytaniem.
-- Pytanie pokazuje polskie znaczenie i zdanie z luką. Rzeczowniki
-  we wszystkich językach poza angielskim wymagają rodzajnika. Znak „?”
-  oznacza „nie wiem”. Przy słowie, które pamiętasz co najmniej 21 dni, możesz
-  napisać „pokaż” (w terminalu sam Enter), zobaczyć odpowiedź i ocenić się:
-  wiem, prawie albo nie wiem.
+- Pytanie pokazuje polskie znaczenie i zdanie z luką. Przypominasz sobie
+  słowo, piszesz „pokaż” (na stronie sesji jest przycisk, w terminalu sam
+  Enter), oglądasz odpowiedź i oceniasz się tak jak w SuperMemo: wiem, prawie
+  albo nie wiem.
+- Słowo możesz też wpisać, a wtedy ocenia je silnik. Rzeczowniki we wszystkich
+  językach poza angielskim wymagają rodzajnika. Znak „?” oznacza „nie wiem”.
+- Nowe słowo pojawia się od razu jako takie pytanie. „Wiem” oznacza słowo znane
+  przed kursem i takie słowo zostawia dzienny limit bez zmian. Po „nie wiem”
+  słowo wraca tego samego dnia w utrwalaniu. Ustawienie planu `new_words=show`
+  pokazuje każde nowe słowo przed pytaniem.
 - Wpisane słowo silnik ocenia od razu: wiem, prawie albo nie wiem, z podanym
   powodem. Brak rodzajnika przy rzeczowniku daje „nie wiem”, a wielka litera
   w językach innych niż niemiecki jest tylko uwagą. Gdy
@@ -99,10 +104,10 @@ w drugim.
   powtórek) i Enter (koniec). Powtórki odłożone na później zachowują termin
   i otwierają następny dzień.
 - Karta ma więcej możliwości, tak jak w SuperMemo. Tłumaczenie zdania podaje
-  hasło „tłumaczenie” (w terminalu `/t`, na karcie przycisk). Ustawienie
-  planu `typed_until=0` dopuszcza „pokaż” przy każdym słowie,
-  `answer_mode=type` zostawia samo wpisywanie, a `sentence_translation=shown` pokazuje każde tłumaczenie od razu. Hasło
-  „nie chcę tego słowa” (w terminalu `/pomin`) odkłada słowo, a „przywróć
+  hasło „tłumaczenie” (w terminalu `/t`, na karcie przycisk), a ustawienie
+  `sentence_translation=shown` pokazuje je od razu. Plan może wymagać
+  wpisywania: `typed_until=21` nowych i młodych słów, a `answer_mode=type`
+  wszystkich. Hasło „nie chcę tego słowa” (w terminalu `/pomin`) odkłada słowo, a „przywróć
   słowo …” je przywraca. Hasło „zapisz notatkę: …” (w terminalu `/notatka …` po odpowiedzi) zapisuje Twoją
   notatkę, którą odtąd widać przy odpowiedzi na to słowo.
 - Sesję w jednym języku daje w czacie prośba „dziś tylko niemiecki”,

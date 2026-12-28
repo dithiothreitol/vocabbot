@@ -9,9 +9,9 @@ These functions hold the guarantees of the engine:
 - the drill has two grades: an answer that is not "know" stays in the drill and
   is logged as "dont_know";
 - `answer` grades a typed answer itself and logs the engine's grade; with the
-  plan's `answer_mode: self` a production card may also be revealed (`reveal`)
-  and graded by the learner (`self_grade`), as SuperMemo's "Check" does, once its
-  word is remembered for `typed_until` days: a new or young word is typed;
+  plan's `answer_mode: self` (the default) a production card may also be revealed
+  (`reveal`) and graded by the learner (`self_grade`), as SuperMemo's "Check" does;
+  a plan with `typed_until` asks to type the words remembered for fewer days;
 - a learner's note for a word comes with its answer, never with its question;
 - a new card is accepted only when it is on today's list;
 - a card that is not due is accepted only as a review ahead of time: one of the
@@ -879,11 +879,12 @@ def reveal(
     A recognition card shows its meaning. A production card shows its word only
     when the plan lets the learner grade the recall (`answer_mode: self`) and the
     word is not young (`typed_until`); otherwise its answer appears only in the
-    result of `answer`. With the
-    learner's folder the card has to wait in today's session, and the result also
-    holds its phase, the grades to choose from (two in the drill) and the note;
-    `ahead` accepts a card before its day too. The reveal is noted for the day, and
-    `self_grade` asks for it before "know" and "almost".
+    result of `answer`. With the learner's folder the card has to wait in today's
+    session, and the result also holds its phase, the grades to choose from (two in
+    the drill), the note and, for a card learned by families (plan `together`), the
+    words of its family the session has asked already (`family`, as in the result of
+    an answer); `ahead` accepts a card before its day too. The reveal is noted for
+    the day, and `self_grade` asks for it before "know" and "almost".
     """
     try:
         entry_id, direction = split_card(card)
@@ -923,6 +924,9 @@ def reveal(
     note = learner.notes().get(entry_id)
     if note:
         out["word"]["note"] = note
+    family = family_table(dp, catalog, card, entry)
+    if family is not None and any("word" in row for row in family["rows"]):
+        out["family"] = family
     out.update(progress(dp))
     out["view"] = view(dp.plan)
     return out
@@ -948,18 +952,22 @@ def flag(
     skip: bool = False,
     clear: bool = False,
     send: bool = False,
+    day: date | None = None,
 ) -> dict[str, Any]:
     """A report of a mistake in an entry, a word put aside (`skip`), or either withdrawn.
 
     Both take the entry out of the queue, the drill and the choice of new words;
     `clear` brings it back with the date it had. With `send` the administrator of the
     learner's server reads the report too (`vocabbot-server reports`), without the
-    account; an own word is not a part of any course, so its report stays private.
+    account; an own word is not a part of any course, so its report stays private. The
+    learning day (`day`) keeps the day's choice of new words as it was.
     """
     entry_id = _entry_of(catalog, card)
     entry = catalog.entry(entry_id) or {}
     send = send and not clear and not skip and entry.get("level") != "own"
     row: dict[str, Any] = {"ts": store.iso(now), "entry": entry_id, "card": card}
+    if day is not None:
+        row["day"] = day.isoformat()
     if clear:
         row["clear"] = True
     elif skip:

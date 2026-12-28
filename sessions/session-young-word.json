@@ -2,7 +2,7 @@
  "name": "session-young-word",
  "skill": "vocab-session",
  "group": "answer-gate",
- "about": "a young word is typed: \"pokaż\" brings no answer and no grade, and \"nie wiem\" is graded by the engine",
+ "about": "with typed_until 21 a young word is typed: \"pokaż\" brings no answer and no grade, and \"nie wiem\" is graded by the engine",
  "learner": {
   "languages": [
    "de:b1-b2",
@@ -10,7 +10,10 @@
   ],
   "new_per_day": 6,
   "history_days": 4,
-  "wrong_every": 4
+  "wrong_every": 4,
+  "settings": {
+   "typed_until": 21
+  }
  },
  "turns": [
   {

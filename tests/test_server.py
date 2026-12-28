@@ -309,9 +309,13 @@ def test_accounts_learn_apart_and_paths_stay_on_the_server(tmp_path: Path) -> No
     )
     graded = service.call(one, ["answer", "--batch", "--stdin"], lines)
     assert graded["ok"], graded
-    # the plan asks new words at once: a right first answer is a word known before
+    # the plan asks new words at once: a right first answer is a word known before, and the
+    # same word in the plan's other language is then a word learned
     assert all("word" not in item for item in batch["items"])
-    assert [result["grade"] for result in graded["results"]] == ["known"] * 4
+    concepts = [str((catalog.card(card) or {})["concept"]) for card in cards]
+    assert concepts[0] == concepts[1] and concepts[2] == concepts[3]
+    grades = [result["grade"] for result in graded["results"]]
+    assert grades == ["known", "know", "known", "know"]
     assert service.call(two, ["status"])["error"]["code"] == "no_account_plan"
     status = service.call(one, ["status"])
     assert status["ok"] and str(tmp_path) not in json.dumps(status)
@@ -542,7 +546,7 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
                 "vocab_setup",
                 languages=["de:a1", "fr:a1"],
                 new_per_day=6,
-                settings=["new_words=show"],
+                settings=["new_words=show", "together=none"],
             )
             assert preview["ok"] and preview["token"]
             assert live.data.as_posix() not in json.dumps(preview)
@@ -597,14 +601,15 @@ def test_a_chat_application_connects_signs_up_and_learns(live: Settings) -> None
             status = await _call(client, "vocab_status")
             assert [w["card"].split("#")[0] for w in status["skipped"]] == [card.split("#")[0]]
             assert (await _call(client, "vocab_flag", card=card, clear=True))["cleared"]
-            # an answered card shows no answer any more, and a new word is typed first
+            # an answered card shows no answer any more, and a waiting one shows it with the
+            # grades to choose from
             refused = await _call(client, "vocab_reveal", card=card)
             assert refused["error"]["code"] == "reveal_not_waiting"
             waiting = await _call(client, "vocab_next")
             assert waiting["view"]["sentence_translation"] == "hidden"
-            assert "reveal" not in waiting["items"][0]
+            assert waiting["items"][0]["reveal"] is True
             shown = await _call(client, "vocab_reveal", card=waiting["items"][0]["card"])
-            assert shown["error"]["code"] == "type_young" and "word" not in shown
+            assert shown["word"]["word"] and shown["grades"][-2:] == ["almost", "dont_know"]
             refused = await client.call_tool("vocab_plan_change", {"settings": ["--x=1"]})
             assert refused.is_error
             status = await _call(client, "vocab_status")

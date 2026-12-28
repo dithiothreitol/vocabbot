@@ -345,9 +345,12 @@ def test_a_new_plan_comes_with_its_time_in_a_few_lines(tmp_path: Path, catalog: 
     lines = overview("days_off=sun")
     assert lines[0] == "Języki: niemiecki A1–A2, francuski A1"
     assert "15" in lines[1] and "niedziela" in lines[1]
-    assert "w pierwszym tygodniu około" in lines[2]
+    # whether the languages learn the same words is the learner's choice, so it stands here
+    assert lines[2].startswith("Te same słowa we wszystkich językach")
+    assert overview("together=none")[2] == "Inne słowa w każdym języku"
+    assert "w pierwszym tygodniu około" in lines[3]
     # without new words there is no time and no end to promise
-    assert len(overview(new=0)) == 2
+    assert len(overview(new=0)) == 3
 
 
 def test_numbers_in_polish_texts_have_a_comma() -> None:

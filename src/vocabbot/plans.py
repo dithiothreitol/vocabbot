@@ -6,10 +6,11 @@ import copy
 import json
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from vocabbot import assets, gate, store
+from vocabbot import assets, families, gate, store
 from vocabbot.courses import Catalog
 from vocabbot.errors import VocabError
 
@@ -69,10 +70,14 @@ def value_text(key: str, value: Any) -> str:
     if key in ("directions", "days_off"):
         group = "directions" if key == "directions" else "weekdays"
         names = [assets.text(f"{group}.{item}") for item in value or []]
-    elif key in ("together", "parameters"):
+    elif key == "together":
         names = [assets.language_name(code) for code in value or []]
-        empty = {"together": "plan.together_none", "parameters": "plan.parameters_default"}[key]
-        return ", ".join(names) or assets.text(empty)
+        if not names:
+            return assets.text("plan.together_none")
+        return assets.text("plan.together_same", languages=", ".join(names))
+    elif key == "parameters":
+        names = [assets.language_name(code) for code in value or []]
+        return ", ".join(names) or assets.text("plan.parameters_default")
     else:
         names = [] if value is None else [str(value)]
     return ", ".join(names) or assets.text("plan.none")
@@ -96,6 +101,8 @@ def describe(plan: dict[str, Any]) -> list[str]:
     for key in SHOWN:
         if key == "typed_until" and plan.get("answer_mode") == "type":
             continue  # every word is typed
+        if key == "together" and len(plan["languages"]) < 2:
+            continue  # one language has no other to share its words with
         value = value_text(key, plan.get(key, store.DEFAULT_PLAN[key]))
         lines.append(assets.text("plan.setting", name=assets.text(f"settings.{key}"), value=value))
     return lines
@@ -107,6 +114,29 @@ def level_range(levels: list[str]) -> str:
     if len(levels) > 1 and indexes == list(range(indexes[0], indexes[-1] + 1)):
         return f"{levels[0]}–{levels[-1]}".upper()
     return ", ".join(levels).upper()
+
+
+def words_text(plan: dict[str, Any]) -> str:
+    """Whether the languages of a plan learn the same words, as the learner reads it."""
+    team = families.team(plan)
+    if not team:
+        return assets.text("plan.first_words_other")
+    words = max(1, int(plan["new_per_day"]) // len(team)) if plan["new_per_day"] else 0
+    levels = [set(item["levels"]) for item in plan["languages"] if item["code"] in team]
+    if not any(one & other for one, other in combinations(levels, 2)):
+        return assets.text("plan.first_words_apart")
+    if families.everywhere(plan) and words and _same_levels(plan):
+        return assets.text("plan.first_words_same_count", words=words, languages=len(team))
+    if families.everywhere(plan):
+        return assets.text("plan.first_words_same")
+    names = ", ".join(assets.language_name(code) for code in team)
+    return assets.text("plan.first_words_some", languages=names)
+
+
+def _same_levels(plan: dict[str, Any]) -> bool:
+    """Every active language has the same levels, so the set has the same words in each."""
+    levels = [item["levels"] for item in plan["languages"] if not item.get("paused")]
+    return all(item == levels[0] for item in levels)
 
 
 def overview(
@@ -130,6 +160,8 @@ def overview(
             days_off=value_text("days_off", plan["days_off"]),
         ),
     ]
+    if len(plan["languages"]) >= 2:
+        lines.append(words_text(plan))
     if plan["new_per_day"] and working:
         first, later = working[:FIRST_WEEK], working[-FIRST_WEEK:]
         lines.append(
@@ -187,6 +219,8 @@ def init_preview(
     `pending` names the folder where the preview waits (by default ~/.vocabbot/pending),
     and `pointer=False` leaves out the pointer, as a server with many learners does.
     Beside the full `preview`, `overview` tells the plan in a few lines (see there).
+    A plan of two or more languages teaches the same words in all of them unless the
+    settings say otherwise (`together`).
     """
     folder = folder.expanduser().resolve()
     if (folder / store.PLAN).exists():
@@ -200,6 +234,7 @@ def init_preview(
     )
     for assignment in assignments or []:
         _apply(plan, assignment)
+    _share_words(None, plan, assignments or [])
     _check(plan, catalog)
     changes = [
         gate.Change(folder / store.PLAN, "write", store.dump_json(plan)),
@@ -297,6 +332,23 @@ def _together(plan: dict[str, Any], raw: str) -> list[str]:
     if len(chosen) < 2:
         raise VocabError("together_too_few")
     return [code for code in codes if code in chosen]
+
+
+def _share_words(old: dict[str, Any] | None, new: dict[str, Any], assignments: list[str]) -> None:
+    """The same words in a language that joins the plan, unless the change says otherwise.
+
+    A new plan of several languages, a plan that gets its second one, and a plan whose
+    languages all share their words keep one list for all of them; a plan with other words
+    in every language, or with a set of some of them, stays as it is.
+    """
+    if any(assignment.partition("=")[0].strip() == "together" for assignment in assignments):
+        return
+    before = [item["code"] for item in old["languages"]] if old is not None else []
+    codes = [item["code"] for item in new["languages"]]
+    if len(codes) < 2 or set(codes) <= set(before):
+        return
+    if len(before) < 2 or (old is not None and families.everywhere(old)):
+        new["together"] = codes
 
 
 def _apply(plan: dict[str, Any], assignment: str) -> None:
@@ -755,6 +807,7 @@ def set_preview(
     new = copy.deepcopy(old)
     for assignment in assignments:
         _apply(new, assignment)
+    _share_words(old, new, assignments)
     _check(new, catalog)
     changes = _diff(old, new)
     if not changes:

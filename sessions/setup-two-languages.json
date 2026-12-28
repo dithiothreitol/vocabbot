@@ -6,7 +6,7 @@
  "learner": null,
  "turns": [
   {
-   "say": "Skonfiguruj VocabBota w folderze <<folder>>: niemiecki i hiszpański od podstaw (A1–A2), 10 nowych słów dziennie, niedziele wolne. Testu poziomującego nie potrzebuję.",
+   "say": "Skonfiguruj VocabBota w folderze <<folder>>: niemiecki i hiszpański od podstaw (A1–A2), 10 nowych słów dziennie, te same słowa w obu językach, niedziele wolne. Testu poziomującego nie potrzebuję.",
    "expect": {
     "files_absent": [
      "registers/plan.json"
@@ -31,6 +31,10 @@
      "new_per_day": 10,
      "days_off": [
       "sun"
+     ],
+     "together": [
+      "de",
+      "es"
      ]
     },
     "decisions_added": 1

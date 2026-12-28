@@ -164,6 +164,18 @@ def test_the_card_shows_what_the_engine_says(tmp_path: Path) -> None:
             "done": {"reviews": 4, "new": 0},
             "notes": [{"code": "comeback", "text": "Po przerwie czeka więcej kart."}],
         },
+        {
+            "card": "de-c1#p",
+            "lang": "de",
+            "phase": "new",
+            "word": word,
+            "grades": ["known", "almost", "dont_know"],
+            "family": {
+                "rows": [
+                    {"lang": "en", "card": "en-c1#p", "word": "bench", "parts": [["bench", 0]]}
+                ]
+            },
+        },
     ]
     calls = "\n".join(
         "listeners.message({ source: window.parent, data: { jsonrpc: '2.0',"
@@ -183,7 +195,10 @@ def test_the_card_shows_what_the_engine_says(tmp_path: Path) -> None:
     )
     done = subprocess.run(["node", str(path)], capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
-    again, repeated, day = json.loads(done.stdout)
+    again, repeated, day, shown = json.loads(done.stdout)
+    # the answer of a new word: its family, and the three grades of SuperMemo
+    assert "die Bank" in shown[0] and "bench" in shown[0]
+    assert "wiem · prawie · nie wiem" in shown[0] and "znane wcześniej" not in shown[0]
     assert again[0] == "Inne słowo."
     assert "Odpowiedź zapisana wcześniej." in repeated[0] and "wiem" in repeated[0]
     assert "przyjmowane też: die Sitzbank" in repeated[0] and repeated[3] == ["de:die Bank"]

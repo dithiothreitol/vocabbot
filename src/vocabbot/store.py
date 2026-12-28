@@ -67,8 +67,10 @@ DEFAULT_PLAN: dict[str, Any] = {
     "sibling_gap_days": 3,
     "sibling_distance": 5,
     "mix": "interleaved",
-    # languages learned by families: a concept enters them together and their cards stand
-    # side by side (families.py); empty: every language on its own, the gaps above hold
+    # languages that learn the same words: a concept enters them on one day and its cards stand
+    # side by side (families.py); empty: other words in every language, the gaps above hold.
+    # A new plan of two or more languages gets all of them (plans.init_preview); a plan
+    # without the setting was made before it and keeps its languages apart
     "together": [],
     "review_limit": None,
     # the minutes of a day: due reviews over them wait, new words fill what is left; empty: no limit
@@ -87,14 +89,14 @@ DEFAULT_PLAN: dict[str, Any] = {
     # (the planner of the Nucifraga plan), most overdue first, course order, shortest
     # interval first, or random
     "review_order": "risk",
-    # a production card: the learner types the word (the engine grades it) or shows the
-    # answer and grades the recall, as SuperMemo's "Check" does; "type" allows typing only
+    # a production card: the learner shows the answer and grades the recall, as SuperMemo's
+    # "Check" does, or types the word and the engine grades it; "type" allows typing only
     "answer_mode": "self",
-    # with "self": a word whose memory lasts fewer days than this is typed, so the engine sees
-    # what goes wrong with it; from then on the learner may show it. 0 lets every card be
-    # shown. A setting of its own, because an older version leaves out a setting it does not
-    # know, while an unknown value of `answer_mode` would keep it from taking the plan.
-    "typed_until": 21,
+    # with "self": a word whose memory lasts fewer days than this has to be typed, so the engine
+    # sees what goes wrong with it. 0 (the default) lets every card be shown. A setting of its
+    # own, because an older version leaves out a setting it does not know, while an unknown
+    # value of `answer_mode` would keep it from taking the plan.
+    "typed_until": 0,
     # the Polish translation of a sentence: on request, as in SuperMemo, or shown with it
     "sentence_translation": "hidden",
     # the day a card comes back, with the result of an answer
@@ -694,19 +696,23 @@ class Learner:
     def flags(self) -> list[dict[str, Any]]:
         return _by_time(read_joined(self.path(FLAGS), copies_of(self.root, FLAGS))[0])
 
-    def flag_states(self) -> dict[str, str]:
+    def flag_states(self, before: date | None = None) -> dict[str, str]:
         """Entries out of the queue: "report" (a mistake reported) or "skip" (put aside).
 
-        The last row of an entry holds; a row with `clear` brings the entry back.
+        The last row of an entry holds; a row with `clear` brings the entry back. With
+        `before` the entries put aside on that learning day do not count, so they are the
+        ones out of the queue all day (a row without a day, which programs before
+        1.0.0-rc.21 wrote, is taken as an earlier one).
         """
         state: dict[str, str] = {}
+        limit = before.isoformat() if before is not None else None
         for row in self.flags():
             entry = row.get("entry")
             if not isinstance(entry, str):
                 continue
             if row.get("clear", False):
                 state.pop(entry, None)
-            else:
+            elif limit is None or str(row.get("day") or "") < limit:
                 state[entry] = "skip" if row.get("skip") else "report"
         return state
 

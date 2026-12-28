@@ -57,8 +57,8 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
 - A recognition card (`question.ask: meaning`) shows the foreign word; its
   meaning comes from `reveal` after the learner has tried to recall it.
   A production card's word comes from `reveal` only when its item holds
-  `reveal: true` and the learner asked to see it ("pokaż"). New and young
-  words come without that field: the learner types them or says "nie wiem".
+  `reveal: true` and the learner asked to see it ("pokaż"). A card without
+  that field is typed, or the learner says "nie wiem".
 - A learner's note (`word.note`) belongs to the answer: never show it with a
   question.
 - Results of `lookup` and `status` mark cards still waiting in today's

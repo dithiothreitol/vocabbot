@@ -6,7 +6,8 @@ from `next`.
 ## One card at a time (`batch` 1)
 
 A new word, asked at once under the counter (a card without `reveal` ends
-with "Wpisz słowo" and never offers "pokaż"):
+with "Wpisz słowo. Jeśli go nie pamiętasz, wpisz „?”." and never offers
+"pokaż"):
 
 ```
 Postęp: 6/25 · nowe 3/15 · powtórki 3/10
@@ -14,7 +15,7 @@ Postęp: 6/25 · nowe 3/15 · powtórki 3/10
 Nowe słowo · DE · pies (rzeczownik, z rodzajnikiem)
 ___ ist das treueste aller Tiere.
 
-Wpisz słowo. Jeśli jeszcze go nie znasz, wpisz „?”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 Its result, the first contact with the word, and the next card:
@@ -28,7 +29,7 @@ Der Hund ist das treueste aller Tiere. · Pies jest najwierniejszy z wszystkich 
 ES · dom (rzeczownik, forma podstawowa z rodzajnikiem)
 Vivimos en una ___ grande.
 
-Wpisz słowo albo napisz „pokaż”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 "pokaż" instead of an answer, at a card with `reveal: true`:
@@ -50,7 +51,7 @@ La mesa es de madera. · Stół jest z drewna.
 FR · czytać (czasownik)
 J'aime ___ le soir.
 
-Wpisz słowo albo napisz „pokaż”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 A new word the learner knew before the course:
@@ -71,7 +72,7 @@ Nowe słowa na dziś są zrobione. Czekają powtórki: 12.
 DE · pies (rzeczownik, z rodzajnikiem)
 ___ ist das treueste aller Tiere.
 
-Wpisz słowo albo napisz „pokaż”.
+Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.
 ```
 
 The end of the day's list, after the summary:

@@ -691,7 +691,8 @@ def test_the_session_page_adds_corrects_and_puts_aside_own_words(
     assert fixed["ok"] and "piła, pilarka" in str(fixed["preview"])
     assert "Säge" not in json.dumps(fixed, ensure_ascii=False)
     item = api(web, token, "next")["items"][0]
-    assert item["card"] == word["card"] and "reveal" not in item
+    # the page offers to show the answer first, and to type it
+    assert item["card"] == word["card"] and item["reveal"] is True
     answer = {"card": word["card"], "answer": "die Säge", "turn": item["turn"]}
     assert api(web, token, "answer", answer)["results"][0]["grade"] == "known"
     fixed = api(web, token, "words", {**typed, "meaning": "piła", "replaces": word["card"]})
@@ -707,6 +708,47 @@ def test_the_session_page_adds_corrects_and_puts_aside_own_words(
         assert refused["error"]["code"] == "bad_input", wrong
     refused = api(web, token, "words", {**typed, "word": ""})
     assert refused["error"]["code"] == "words_invalid" and "wpisz słowo" in str(refused["error"])
+
+
+def test_a_new_plan_on_the_page_shows_answers_and_teaches_the_same_words(
+    serve: Callable[..., Served],
+) -> None:
+    served = serve()
+    web = browser(served, "ola")
+    token = csrf(web)
+    languages = ["es:a1", "fr:a1"]
+    made = api(web, token, "setup", {"languages": languages, "new_per_day": 4, "settings": []})
+    assert (
+        "Te same słowa we wszystkich językach: nowych znaczeń dziennie 2, każde w 2 językach"
+        in (made["overview"])
+    )
+    assert api(web, token, "commit", {"token": made["token"]})["ok"]
+    plan = api(web, token, "plan")["plan"]
+    assert plan["together"] == ["es", "fr"]
+    assert plan["answer_mode"] == "self" and plan["typed_until"] == 0
+    concepts = []
+    item = api(web, token, "next")["items"][0]
+    for grade in ("known", "know", "almost", "dont_know"):
+        assert item["phase"] == "new" and item["reveal"] is True and "word" not in item
+        # a grade of the recall needs the answer on screen
+        body = {"card": item["card"], "turn": item["turn"], "grade": "almost"}
+        assert api(web, token, "grade", body)["error"]["code"] == "reveal_first"
+        shown = api(web, token, "reveal", {"card": item["card"]})
+        assert shown["word"]["word"] and shown["grades"][1:] == ["almost", "dont_know"]
+        concepts.append(item["card"][3:].split("#")[0])
+        # the second language shows the word of the first beside its answer, unless that
+        # word still waits today: "almost" keeps it in the drill
+        assert ("family" in shown) == (grade == "know")
+        saved = api(web, token, "grade", {**body, "grade": grade})
+        assert saved["grade"] == grade
+        item = saved["next"]["items"][0]
+    assert concepts[0] == concepts[1] and concepts[2] == concepts[3] != concepts[0]
+    # the other way: other words in every language, and typing
+    change = api(web, token, "plan", {"settings": ["together=none", "answer_mode=type"]})
+    assert "Słowa w kilku językach" in change["summary"]
+    assert api(web, token, "commit", {"token": change["token"]})["ok"]
+    assert api(web, token, "plan")["plan"]["together"] == []
+    assert "reveal" not in api(web, token, "next")["items"][0]
 
 
 def test_the_session_page_learns_by_families_as_the_program_does(

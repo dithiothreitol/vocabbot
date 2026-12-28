@@ -26,9 +26,10 @@ so the list stays a function of the log before the day and of that file.
 Languages are interleaved (or kept in blocks), and cards of one concept stay
 at least `sibling_distance` positions apart.
 
-With the plan's `together` (Stage 14b, families.py) the languages of the set
-learn and review by families: a concept met in one language of the set comes
-first in the others, the gap of `sibling_gap_days` does not hold between them,
+With the plan's `together` (Stages 14b and 21, families.py) the languages of the
+set learn the same words: a new concept enters every language of the set on one
+day, concepts met in some of them only are completed in the others in turns with
+new ones, the gap of `sibling_gap_days` does not hold between them,
 the cards of one family stand side by side as a block, and a due card brings
 the cards of its family in the other languages of the set once half of their
 interval has passed (`companions`, reviews before their day). Languages outside
@@ -57,6 +58,9 @@ DIRECTION_CODES = store.DIRECTIONS
 # a word known before the course does not use the daily limit, so another one joins the day,
 # up to this many times the limit: a learner who knows most words still gets a day with an end
 KNOWN_ROOM = 2
+
+# the cards a concept brings to a day, one for each language of a set (plan `together`)
+Family = list[tuple[str, dict[str, Any]]]
 
 
 @dataclass
@@ -99,6 +103,7 @@ class DayPlan:
     planned_new: int = 0  # the plan's new words for the day, before pacing
     paced_new: int | None = None  # fewer new words than the plan's number ...
     paced_reason: str | None = None  # ... because of "minutes", "budget", "limit" or "comeback"
+    base_new: int = 0  # the new words of the day after pacing, without those the learner added
     planned_reviews: int = 0  # the due reviews the day takes, without those the learner added
     held: str | None = None  # what holds the other due reviews back: "limit", "budget", "comeback"
     catch_up: int = 0  # after a break: about how many days the reviews left behind take
@@ -326,8 +331,10 @@ def select_new(
     suspended: set[str],
     base: int | None = None,
     own: dict[str, int] | None = None,
-) -> tuple[list[str], dict[str, int]]:
-    """Today's new cards, chosen from the state before the day.
+    reported: set[str] | None = None,
+) -> tuple[list[str], dict[str, int], int]:
+    """Today's new cards, chosen from the state before the day; the last value is how many
+    of them are the plan's own, without the words that joined the day.
 
     Answers given during the day do not change the choice. The words of the
     plan (`base`, the daily limit) are chosen first and never change during the
@@ -342,10 +349,18 @@ def select_new(
     planned words keep their concept from another language, so the choice of a word
     never depends on how many words joined the other languages meanwhile.
 
-    With families (plan `together`) a language of the set first takes the
-    concepts met in another language of the set and not yet in its own, the
-    oldest first (then by the concept's id), and only then its own course order;
-    the gap of `sibling_gap_days` does not hold between two languages of the set.
+    The languages of a set (plan `together`) share their places and take whole
+    families: a new concept brings its card in every language of the set that has it at
+    its levels. The families of the plan stay within its number (a day of fewer places
+    than one family needs still takes one), and an added place begins a family when the
+    ones before it have not covered it. Families met before in some languages only take
+    turns with new ones, the oldest first, so neither waits for the other to end. A
+    language's own words and the words moved forward lead before both, up to that
+    language's share of the places. The gap of `sibling_gap_days` does not hold between two
+    languages of the set, and the weights divide the places between the set and the other
+    languages only. In a plan with a set a word put aside during the day (`reported`) keeps
+    its place until the next day, in every language: another word there would change the
+    families after it, and so the cards of the day.
     """
     active = [item for item in plan["languages"] if not item.get("paused")]
     weights = {item["code"]: int(item.get("weight", 1)) for item in active}
@@ -408,104 +423,192 @@ def select_new(
                 return True
         return False
 
-    # the concepts of the set waiting in a language: met in another language of the set
-    # before today (oldest first), and those met today (by their id)
-    levels_of = {item["code"]: set(item["levels"]) for item in active}
-    backlog: dict[str, list[str]] = {}
-    fresh: dict[str, set[str]] = {code: set() for code in codes_together}
-    done_fresh: dict[str, set[str]] = {code: set() for code in codes_together}
-    at: dict[str, int] = dict.fromkeys(codes_together, 0)
-    for code in codes_together:
-        waiting_since: list[tuple[date, str]] = []
-        for concept, items in introduced.items():
-            langs = {lang for lang, _, _ in items}
-            if code in langs or not langs & (codes_together - {code}):
-                continue
-            met = min(first for lang, _, first in items if lang in codes_together)
-            waiting_since.append((met, concept))
-        backlog[code] = [concept for _, concept in sorted(waiting_since)]
-
-    def family_cards(code: str, concept: str) -> Iterator[tuple[str, dict[str, Any]]]:
-        for entry in catalog.family(concept):
-            if entry.get("lang") == code and entry.get("level") in levels_of.get(code, ()):
-                for direction in directions:
-                    yield card_id(str(entry["id"]), direction), entry
+    aside = suspended - (reported or set())
 
     def usable(card: str, entry: dict[str, Any]) -> bool:
-        return not (card in taken or split_card(card)[0] in suspended or blocked(card, entry))
+        return not (card in taken or split_card(card)[0] in aside or blocked(card, entry))
+
+    picks: dict[str, list[str]] = defaultdict(list)
 
     def accept(code: str, card: str, entry: dict[str, Any]) -> None:
         taken.add(card)
         picks[code].append(card)
-        concept = str(entry["concept"])
-        introduced[concept].append((code, card, day))
-        if code in codes_together:
-            langs = {lang for lang, _, _ in introduced[concept]}
-            for other in codes_together - langs:
-                fresh[other].add(concept)
-
-    def complete(code: str) -> bool:
-        """The next card of a family the language of the set has not met yet."""
-        while at[code] < len(backlog[code]):
-            for card, entry in family_cards(code, backlog[code][at[code]]):
-                if usable(card, entry):
-                    accept(code, card, entry)
-                    return True
-            at[code] += 1
-        while True:
-            waiting = sorted(fresh[code] - done_fresh[code])
-            if not waiting:
-                return False
-            for card, entry in family_cards(code, waiting[0]):
-                if usable(card, entry):
-                    accept(code, card, entry)
-                    done_fresh[code].add(waiting[0])
-                    return True
-            done_fresh[code].add(waiting[0])
+        introduced[str(entry["concept"])].append((code, card, day))
 
     streams = {
         item["code"]: _candidates(catalog, item["code"], item["levels"], directions, before)
         for item in active
     }
-    picks: dict[str, list[str]] = defaultdict(list)
-    exhausted: set[str] = set()
+    heads: dict[str, tuple[str, dict[str, Any]]] = {}
+    exhausted: set[str] = set()  # languages, and the set as a whole, without words left
+
+    # the set: `placed` counts its cards of the day, `late` those that completed a family
+    team = [code for code in order if code in codes_together]
+    levels_of = {item["code"]: set(item["levels"]) for item in active}
+    met = {split_card(card)[0] for card in before.cards}
+    placed = dict.fromkeys(team, 0)
+    late = 0
+    backlog = _unfinished(introduced, codes_together) if team else []
+    missing_in = dict(backlog)
+    forward = {str(entry["id"]) for code in team for entry in catalog.first(code)}
+    at = 0
+
+    def completes_later(code: str, entry: dict[str, Any]) -> bool:
+        """The word waits among the unfinished families, so it is no new concept; a word
+        the learner moved forward keeps its place."""
+        return (
+            code in missing_in.get(str(entry["concept"]), ())
+            and entry.get("level") in levels_of[code]
+            and str(entry["id"]) not in forward
+        )
+
+    def head(code: str) -> tuple[str, dict[str, Any]] | None:
+        """The next card of a language's own order, left in its place."""
+        while code not in heads or not usable(*heads[code]):
+            found = next(streams[code], None)
+            if found is None:
+                return None
+            if not completes_later(code, found[1]):
+                heads[code] = found
+        return heads[code]
+
+    def at_front(code: str) -> bool:
+        """An own word or a word moved forward waits in the language's share of the day."""
+        if placed[code] >= max(1, first[code]):
+            return False
+        found = head(code)
+        return found is not None and str(found[1]["id"]) in forward
+
+    def members(
+        concept: str, direction: str, lead: tuple[str, dict[str, Any]] | None = None
+    ) -> Family:
+        """The cards a concept brings today, one for each language of the set: a word not
+        met yet starts with the first direction of the plan."""
+        found: Family = [lead] if lead is not None else []
+        for code in team:
+            if lead is not None and code == lead[1]["lang"]:
+                continue
+            for entry in catalog.family(concept):
+                if entry.get("lang") != code or entry.get("level") not in levels_of[code]:
+                    continue
+                card = card_id(str(entry["id"]), direction)
+                fits = direction == directions[0] or str(entry["id"]) in met
+                if fits and usable(card, entry):
+                    found.append((card, entry))
+                    break
+        return found
+
+    def unfinished() -> Family:
+        """The oldest family met in some languages of the set only: its missing cards."""
+        nonlocal at
+        while at < len(backlog):
+            concept, missing = backlog[at]
+            found = [
+                (card, entry)
+                for card, entry in members(concept, directions[0])
+                if entry["lang"] in missing
+            ]
+            if found:
+                return found
+            at += 1
+        return []
+
+    def fresh() -> Family:
+        """The next concept: the language of the set with the fewest cards so far leads,
+        after a language whose own word waits."""
+        rank = {code: index for index, code in enumerate(team)}
+        for code in sorted(
+            team,
+            key=lambda c: (not at_front(c), Fraction(placed[c] + 1, max(1, weights[c])), rank[c]),
+        ):
+            lead = head(code)
+            if lead is not None:
+                return members(str(lead[1]["concept"]), split_card(lead[0])[1], lead)
+        return []
+
+    def take_family(places: int | None = None) -> int:
+        """One more family of the set, within `places` cards when they are given; the
+        number of its cards, 0 when none is left or none fits."""
+        nonlocal late
+        front = any(at_front(code) for code in team)
+        waiting, coming = unfinished(), fresh()
+        turns = [(waiting, True), (coming, False)]
+        if front or late > sum(placed.values()) - late:
+            turns.reverse()
+        for family, completes in turns:
+            if not family or (places is not None and len(family) > places):
+                continue
+            for card, entry in family:
+                accept(str(entry["lang"]), card, entry)
+                placed[str(entry["lang"])] += 1
+            late += len(family) if completes else 0
+            return len(family)
+        if not waiting and not coming:
+            exhausted.add(team[0])  # the set fills its places under its first language
+        return 0
 
     def take(code: str) -> bool:
-        if code in codes_together and complete(code):
-            return True
-        for card, entry in streams[code]:
-            if not usable(card, entry):
-                continue
-            accept(code, card, entry)
-            return True
-        exhausted.add(code)
-        return False
+        found = head(code)
+        if found is None:
+            exhausted.add(code)
+            return False
+        accept(code, *found)
+        return True
+
+    # a set shares its places, so it fills them as one; every other language on its own
+    units = [code for code in order if code not in codes_together or code == team[0]]
+    share = {code: first[code] for code in units}
+    if team:
+        share[team[0]] = sum(first[code] for code in team)
 
     def fill(remaining: dict[str, int]) -> None:
-        """Take each language's share; a language without words left passes it on."""
-        for code in order:
+        """Take each unit's share; one without words left passes its places on."""
+        for code in units:
+            if code in codes_together:
+                # the first family comes whole, also over a number smaller than the set
+                while remaining[code] > 0:
+                    count = take_family(remaining[code] if any(placed.values()) else None)
+                    if not count:
+                        break
+                    remaining[code] = max(0, remaining[code] - count)
+                continue
             while remaining[code] > 0 and take(code):
                 remaining[code] -= 1
-        leftover = sum(remaining[code] for code in exhausted)
+        leftover = sum(remaining[code] for code in units if code in exhausted)
         while leftover > 0:
             progressed = False
-            for code in order:
-                if leftover > 0 and code not in exhausted and take(code):
-                    leftover -= 1
-                    progressed = True
+            for code in units:
+                if leftover <= 0 or code in exhausted:
+                    continue
+                count = take_family(leftover) if code in codes_together else int(take(code))
+                leftover -= count
+                progressed = progressed or count > 0
             if not progressed:
                 break
 
-    fill(first)
+    in_set = share[team[0]] if team else 0
+    fill(share)
+    chosen = sum(len(cards) for cards in picks.values())
     settled = {concept: list(items) for concept, items in introduced.items()}
+    # an added place of the set is covered when its families already hold that many cards
+    covered = max(sum(placed.values()), in_set)
     for code in added:
+        if code in codes_together:
+            covered += 1
+            if sum(placed.values()) >= covered or take_family():
+                continue
+        elif code not in exhausted and take(code):
+            continue
         # a language without words left passes its place on
-        if code in exhausted or not take(code):
-            for other in order:
-                if other not in exhausted and take(other):
-                    break
+        for other in units:
+            if other in exhausted or other == code:
+                continue
+            if take_family() if other in codes_together else take(other):
+                break
     introduced.clear()
     introduced.update(settled)
+    for code in team:
+        quota[code] = placed[code]
     for item in active:
         code = item["code"]
         wanted = (own or {}).get(code, 0)
@@ -517,12 +620,28 @@ def select_new(
                 picks[code].append(card)
                 wanted -= 1
         quota[code] += (own or {}).get(code, 0) - wanted
-    planned = [card for code in order for card in picks[code]]
-    chosen = set(planned)
+    planned = [
+        card for code in order for card in picks[code] if split_card(card)[0] not in suspended
+    ]
+    listed = set(planned)
     # words learned today outside today's choice: the plan changed during the day, or the
     # learner reported a word after learning it
-    planned += [card for card in today.learned if card not in chosen]
-    return planned, quota
+    planned += [card for card in today.learned if card not in listed]
+    return planned, quota, chosen
+
+
+def _unfinished(
+    introduced: dict[str, list[tuple[str, str, date]]], team: set[str]
+) -> list[tuple[str, set[str]]]:
+    """The concepts met in some languages of the set but not in all of them, the oldest
+    first, with the languages that miss them."""
+    found: list[tuple[date, str, set[str]]] = []
+    for concept, items in introduced.items():
+        since = [first for lang, _, first in items if lang in team]
+        missing = team - {lang for lang, _, _ in items}
+        if since and missing:
+            found.append((min(since), concept, missing))
+    return [(concept, missing) for _, concept, missing in sorted(found, key=lambda f: f[:2])]
 
 
 def _outside_plan(
@@ -611,8 +730,10 @@ def compute(
     *,
     ahead: int = 0,
     plan: dict[str, Any] | None = None,
+    aside: set[str] | None = None,
 ) -> DayPlan:
-    """The day of a learner; `plan` replaces the folder's plan (a preview's forecast)."""
+    """The day of a learner; `plan` replaces the folder's plan (a preview's forecast) and
+    `aside` the entries out of the queue (the day as it was before its reports)."""
     plan = learner.plan() if plan is None else plan
     before, book = books(learner, day, plan)
     today = activity(book, day)
@@ -626,7 +747,7 @@ def compute(
         for code in codes
     }
     directions = {DIRECTION_CODES[d] for d in plan["directions"]}
-    suspended = learner.suspended()
+    suspended = learner.suspended() if aside is None else aside
     off = store.WEEKDAYS[day.weekday()] in plan["days_off"]
     added = learner.added(day)
     extra = added.get("extra_new", 0)
@@ -733,10 +854,27 @@ def compute(
     if held == "comeback":
         coming = Counter((due - day).days for due, _ in later)
         catch_up = attendance.days_to_catch_up(len(due_cards), planned_reviews, coming)
+    reported = suspended - set(learner.flag_states(before=day)) if team and suspended else set()
+    if planned and reported and any(split_card(card)[0] in reported for card in before.cards):
+        # a review put aside today still counts in the day's work: with fewer reviews more new
+        # words fit, and another number of them would choose other families
+        start = compute(learner, catalog, day, plan=plan, aside=suspended - reported)
+        base, paced_new, paced_reason = start.base_new, start.paced_new, start.paced_reason
     total = base + extra
-    new, quota = select_new(
-        plan, catalog, before, today, day, total, suspended, base=base, own=own_new
+    new, quota, chosen = select_new(
+        plan,
+        catalog,
+        before,
+        today,
+        day,
+        total,
+        suspended,
+        base=base,
+        own=own_new,
+        reported=reported,
     )
+    if paced_new is not None and abs(paced_new - chosen) < len(team):
+        paced_new = chosen if chosen < planned else None  # whole families of the set
 
     done = set(today.seen)
     # a card the learner reported leaves the drill too, until the report is withdrawn
@@ -858,6 +996,7 @@ def compute(
         planned_new=planned,
         paced_new=paced_new,
         paced_reason=paced_reason,
+        base_new=base,
         planned_reviews=planned_reviews,
         held=held,
         catch_up=catch_up,

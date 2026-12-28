@@ -208,6 +208,7 @@ select.input { appearance: none; padding-right: 32px; background-image:
   font-weight: 500; line-height: 1.25; text-align: center; cursor: pointer; min-width: 0;
   transition: background-color .15s, color .15s, box-shadow .15s; }
 .segmented.stages button { white-space: nowrap; }
+.segmented.wide button { padding: 6px 10px; }
 .segmented button:hover { color: var(--fg); }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--border); }
 .segmented button:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -313,6 +314,7 @@ select.input { appearance: none; padding-right: 32px; background-image:
   background: var(--tone-bg); color: var(--tone); border: 1px solid var(--tone-line); }
 .grade-tile .disc svg.icon { width: 18px; height: 18px; stroke-width: 2.2; }
 .grade-tile .name { font-size: 14px; font-weight: 500; }
+.grade-tile .sub { font-size: 12px; color: var(--muted); margin-top: -6px; }
 .grade-tile kbd { position: absolute; top: 8px; right: 8px; }
 
 .verdict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md);
@@ -336,6 +338,9 @@ select.input { appearance: none; padding-right: 32px; background-image:
 .family .rule { margin-top: 6px; color: var(--muted); }
 .note-line { margin-top: 14px; }
 .toolrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; justify-content: center; }
+.toolrow.previous { align-items: center; gap: 4px 8px; }
+.last { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.last svg.icon { color: var(--tone, var(--muted)); }
 .menu { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; padding: 8px;
   border: 1px dashed var(--border-strong); border-radius: var(--r-md); }
 .menu { scroll-margin-bottom: 84px; }
@@ -427,6 +432,10 @@ dl.dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .lang-setting .head .name { font-weight: 600; }
 .lang-setting .head .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--dot); }
 .lang-setting .field { margin-bottom: 0; }
+.same-words .lang-setting .weight { display: none; }
+.words-choice .field { margin-top: 18px; }
+.stack.tight { gap: 8px; }
+.field .count-line { color: var(--fg-2); }
 .lang-setting.leaving > :not(.head):not(.hint) { display: none; }
 .lang-setting.leaving .name { text-decoration: line-through; color: var(--muted); }
 .row .label { font-size: 13px; font-weight: 500; color: var(--fg-2); }
@@ -476,6 +485,11 @@ dl.dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
   .heat i { width: 16px; height: 16px; }
 }
 @media (hover: none) { .grade-tile:hover { border-color: var(--border); background: var(--surface); } }
+/* choices named with whole phrases stand one under another on a phone */
+@media (max-width: 560px) {
+  .segmented.wide { grid-auto-flow: row; grid-auto-columns: auto; }
+  .segmented.wide button { min-height: 40px; }
+}
 @media (max-width: 400px) {
   .brand .name { display: none; }
   nav.tabs button, nav.tabs a { padding: 8px 8px 12px; gap: 6px; }

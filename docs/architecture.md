@@ -21,7 +21,7 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `fsrs.py` | FSRS-6 with the published default parameters; the target recall sets the interval; the fuzz of py-fsrs with a day taken from a hash of the card and the day of the answer; the fit of the initial stabilities to the learner's second answers |
 | `store.py` | the learner's folder, the plan and its checks, JSON-lines files written with LF |
 | `book.py` | the state of every card replayed from the log, with the initial stabilities fitted once the log holds 40 second answers |
-| `queue.py` | the day: reviews, new words split by weight, interleaving, the drill; the three stages in the order the learner chooses, and the new words and reviews added to a day |
+| `queue.py` | the day: reviews, new words split by weight or taken as whole families in the languages that learn the same words (`together`), interleaving, the drill; the three stages in the order the learner chooses, and the new words and reviews added to a day |
 | `answers.py` | normalising and grading a typed answer by the rules of its language |
 | `courses.py` | the catalog of courses and own words, questions and presentations, `course check` |
 | `session.py` | the next cards, answers, own grades, regrades, `lookup`, `reveal` |
@@ -32,7 +32,7 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `optimize.py` | the full fit of the 21 FSRS-6 parameters on the standard library (reverse-mode derivatives, Adam as in py-fsrs) |
 | `replay.py` | `replay`: predictions of every review before its outcome, log loss, RMSE(bins) and AUC of each variant against FSRS-6 on the later part of the log |
 | `presence.py` | the presence profile from the log (the chance of a session on each weekday, the usual minutes), pacing of new words |
-| `families.py` | learning by families (the plan's `together`): the set of a plan, the reviews that join a due card of their family, the order of a block, the shape and the differing parts of two forms, the correspondences of endings (`data/correspondences.json`) and the family table of a result |
+| `families.py` | learning by families (the plan's `together`): the set of a plan, the reviews that join a due card of their family, the order of a block, the shape and the differing parts of two forms, the correspondences of endings (`data/correspondences.json`) and the family table of a result and of a shown answer |
 | `server/` | the remote MCP server with accounts (`vocabbot-server`, the `server` extra): OAuth 2.1 with the MCP SDK, accounts and tokens in SQLite, the sign-in page, one learner folder per account, the guides for the model, and the card of MCP Apps (`static/card.html`, its labels from `pl.json`) that shows the session's results with the recordings; `tools.py` holds the 24 tools, `web.py` the session and account pages, `guard.py` the limits in front of the addresses open without an account, `reports.py` the mistakes in entries that learners sent to the author; outside `vocabbot.pyz` and the only part that needs packages beyond the standard library |
 | `cli.py`, `drill.py`, `term.py` | the program, its terminal session and the terminal layer (colour by `NO_COLOR`, `FORCE_COLOR` and `TERM=dumb`, ASCII symbols for consoles without Unicode fonts, widths of wide and combining characters) |
 
@@ -64,7 +64,7 @@ row that names the row it replaces.
 
 | Guarantee | Kept by |
 |---|---|
-| A card under review shows no answer before the learner's attempt | `next` leaves the answer out; `reveal` shows it only at the learner's "pokaż", and refuses production cards of new and young words (`typed_until`) and all of them under `answer_mode=type`; rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
+| A card under review shows no answer before the learner's attempt | `next` leaves the answer out; `reveal` shows it only at the learner's "pokaż", and refuses the production cards the plan asks to type (words younger than `typed_until`, all of them under `answer_mode=type`); rule 2 of the skills; the session tests check every reply against the answers of waiting cards |
 | The model sets no grade | `answer` grades the typed text by the rules of the language; `grade` takes the learner's own grade, for a production card "wiem" and "prawie" only after `reveal`, so none of them for a word that is typed; `regrade` marks its row; rule 3; the session tests compare each row with the engine's grade |
 | Numbers come from the engine | every count, date and forecast is a field of a result; rule 4 |
 | No change without a yes | `init`, `plan set`, `words add` and `doctor` repairs return a preview; only `commit --confirm <token>` writes, within 30 minutes and only if the files did not change; in Claude Code and Cowork the plugin's hook (`plugin/hooks/`) sends every `commit`, also the connector's `vocab_commit`, and every direct write into a learner's folder to the host's permission prompt; rule 7; `validate.py` refuses a skill that writes the learner's files directly or commits without a yes |

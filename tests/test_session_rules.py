@@ -202,14 +202,15 @@ def test_the_plans_other_ways_of_answering_ignore_the_age_of_a_word(
     assert session.reveal(catalog, card, free, MONDAY)["grades"]
 
 
-def test_a_plan_without_the_setting_types_young_words(tmp_path: Path, catalog: Catalog) -> None:
+def test_a_plan_without_the_setting_shows_every_answer(tmp_path: Path, catalog: Catalog) -> None:
     learner = make_learner(tmp_path, ["de:a1-a2"], new_per_day=1)
     plan = json.loads(learner.path(store.PLAN).read_text(encoding="utf-8"))
     del plan["typed_until"]  # a plan saved by an earlier version
     store.write_text(learner.path(store.PLAN), store.dump_json(plan))
     older = store.Learner(learner.root)
-    assert older.plan()["typed_until"] == 21
-    assert "reveal" not in session.next_items(older, catalog, MONDAY)["items"][0]
+    # the learner chooses "wiem", "prawie" or "nie wiem"; typing is an option
+    assert older.plan()["typed_until"] == 0 and older.plan()["answer_mode"] == "self"
+    assert session.next_items(older, catalog, MONDAY)["items"][0]["reveal"] is True
 
 
 # ---------------------------------------------------------------- a word in both directions

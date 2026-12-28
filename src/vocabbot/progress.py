@@ -191,42 +191,88 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
     }
 
 
-def _take_with_families(
-    code: str,
-    count: int,
+def _take_families(
+    shares: dict[str, int],
+    weights: dict[str, int],
+    forward: set[str],
     queues: dict[str, list[str]],
     queued: dict[str, set[str]],
     by_concept: dict[str, dict[str, list[str]]],
+    concept_of: dict[str, str],
     met: dict[str, dict[str, date]],
-    together: set[str],
-    current: date,
 ) -> list[str]:
-    """A day's new words of one language in the forecast, as `queue.select_new` takes them:
-    the families met in another language of the set first, the oldest first, then the
-    course order."""
+    """A day's new words of the set in the forecast, as `queue.select_new` takes them:
+    whole families within the places of the set, those met in some languages only in turns
+    with new ones, and the cards of `forward` (own words, words moved forward) before both.
+    `shares` holds each language's part of the places, in the day's order of the set."""
+    team, places = list(shares), sum(shares.values())
+    members = set(team)
+    missing = {
+        concept: members - set(langs) for concept, langs in met.items() if members - set(langs)
+    }
+    backlog = sorted(missing, key=lambda concept: (min(met[concept].values()), concept))
+    placed = dict.fromkeys(team, 0)
+    at = dict.fromkeys(team, 0)
     taken: list[str] = []
-    if code in together:
-        waiting = sorted(
-            (min(day for lang, day in langs.items() if lang in together), concept)
-            for concept, langs in met.items()
-            if code not in langs and set(langs) & (together - {code})
-        )
-        for _, concept in waiting:
-            for card in by_concept[code].get(concept, []):
-                if len(taken) >= count:
-                    break
-                if card in queued.get(code, set()):
-                    taken.append(card)
-                    queued[code].discard(card)
-                    met[concept].setdefault(code, current)
-    rest = [card for card in queues[code] if card not in taken]
-    if code in queued:
-        rest = [card for card in rest if card in queued[code]]
-    more, rest = rest[: count - len(taken)], rest[count - len(taken) :]
-    for card in more:
-        queued.get(code, set()).discard(card)
-    queues[code] = rest
-    return taken + more
+    late = done = 0
+
+    def family(concept: str, direction: str, codes: set[str], lead: str = "") -> list[str]:
+        cards = [lead] if lead else []
+        for code in team:
+            if code in codes and code != lead[:2]:
+                same = (c for c in by_concept[code].get(concept, []) if c[-1] == direction)
+                cards += [card for card in same if card in queued[code]][:1]
+        return cards
+
+    def head(code: str) -> str:
+        queue = queues[code]
+        while at[code] < len(queue):
+            card = queue[at[code]]
+            if card in queued[code] and (
+                card in forward or code not in missing.get(concept_of.get(card, ""), ())
+            ):
+                return card
+            at[code] += 1
+        return ""
+
+    def at_front(code: str) -> bool:
+        return placed[code] < max(1, shares[code]) and head(code) in forward
+
+    def fresh() -> list[str]:
+        for code in sorted(
+            team,
+            key=lambda c: (not at_front(c), (placed[c] + 1) / max(1, weights[c]), team.index(c)),
+        ):
+            card = head(code)
+            if card:
+                return family(concept_of.get(card, ""), card[-1], members, card)
+        return []
+
+    while len(taken) < places:
+        waiting: list[str] = []
+        while done < len(backlog) and not waiting:
+            concept = backlog[done]
+            codes = missing[concept]
+            first = next((by_concept[c][concept][0] for c in codes if concept in by_concept[c]), "")
+            waiting = family(concept, first[-1:], codes)
+            done += not waiting
+        front = any(at_front(code) for code in team)
+        turns = [(waiting, True), (fresh(), False)]
+        if front or late > len(taken) - late:
+            turns.reverse()
+        room = places - len(taken) if taken else len(team)
+        fitting = next(((cards, old) for cards, old in turns if cards and len(cards) <= room), None)
+        if fitting is None:
+            break
+        cards, old = fitting
+        for card in cards:
+            queued[card[:2]].discard(card)
+            placed[card[:2]] += 1
+        taken += cards
+        late += len(cards) if old else 0
+    for code in team:
+        queues[code] = [card for card in queues[code] if card in queued[code]]
+    return taken
 
 
 def family_report(book: Book, catalog: Catalog, team: list[str], since: date) -> dict[str, Any]:
@@ -454,8 +500,8 @@ def simulate(
     reviewed = late = 0
     overdue = 0
     recall = 0.0
-    # families (plan `together`): new words complete the families of the set first, and a
-    # due card brings its family in the other languages of the set, as the day's queue does
+    # families (plan `together`): new words come as whole families of the set, and a due
+    # card brings its family in the other languages of the set, as the day's queue does
     team = families.team(plan)
     together = set(team)
     keys: dict[str, families.Key] = {}
@@ -463,6 +509,8 @@ def simulate(
     met: dict[str, dict[str, date]] = defaultdict(dict)  # concept: language -> first day
     by_concept: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     queued: dict[str, set[str]] = {}
+    concept_of: dict[str, str] = {}
+    forward: set[str] = set()  # own words and words moved forward, by card
     joined_total = 0
 
     def recall_of(card: str, current: date) -> float:
@@ -482,11 +530,14 @@ def simulate(
             if card[:2] in together:
                 note(card, book.cards[card].first_day if card in book.cards else day)
         for code in together:
+            moved = {str(entry["id"]) for entry in catalog.first(code)}
+            forward |= {card for card in queues.get(code, []) if split_card(card)[0] in moved}
             queued[code] = set(queues.get(code, []))
             for card in queues.get(code, []):
                 queued_entry = catalog.card(card)
                 if queued_entry is not None and queued_entry.get("concept"):
-                    by_concept[code][str(queued_entry["concept"])].append(card)
+                    concept_of[card] = str(queued_entry["concept"])
+                    by_concept[code][concept_of[card]].append(card)
     for offset in range(days):
         current = day + timedelta(days=offset)
         off = store.WEEKDAYS[current.weekday()] in plan["days_off"]
@@ -572,15 +623,22 @@ def simulate(
             )
             quota = split_quota(planned, weights, current.toordinal())
             new_cards = []
-            if together:
-                for code in rotate(list(quota), current.toordinal()):
-                    new_cards += _take_with_families(
-                        code, quota[code], queues, queued, by_concept, met, together, current
-                    )
-            else:
-                for code, count in quota.items():
+            for code, count in quota.items():
+                if code not in together:
                     take, queues[code] = queues[code][:count], queues[code][count:]
                     new_cards += take
+            if together:
+                turn = rotate(list(quota), current.toordinal())
+                new_cards += _take_families(
+                    {code: quota[code] for code in turn if code in together},
+                    weights,
+                    forward,
+                    queues,
+                    queued,
+                    by_concept,
+                    concept_of,
+                    met,
+                )
         if together:
             for card in new_cards:
                 if card[:2] in together:

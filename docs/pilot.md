@@ -37,7 +37,7 @@ on version 1.0.0-rc.4.
 | 14 | The account on a computer | `vocabbot login` with an existing folder, then `vocabbot login --code` on a second computer | the preview counts the answers on both sides; nothing changes before the yes; the second computer downloads the account; `status` shows the last synchronisation and 0 rows waiting |
 | 15 | The phone in a browser | the server's `/app/` on your phone, added to the home screen | the day's cards, "Pokaż" with the grade tiles, recordings, notes, progress and the plan; the session goes on in the terminal at the same card |
 | 16 | Without a network | answers in the terminal with the network off, then on | the answers wait in the folder; the next command sends them; the account page lists the computer with its last use |
-| 17 | Word families | at least 14 days with the languages apart, then `together=…` for two or three languages for at least 14 days, with the same languages and the same number of new words | the preview shows the forecast before and after the change; a concept enters the set's languages on the same day; the cards of a family stand side by side; a result shows the family table without the words of cards still waiting today; `status` gives `families` and `mixups_30` |
+| 17 | Word families | at least 14 days with other words in each language (`together=none`), then `together=all` for two or three languages for at least 14 days, with the same languages and the same number of new words | the preview shows the forecast before and after the change; a concept enters the set's languages on the same day; the cards of a family stand side by side; a result shows the family table without the words of cards still waiting today; `status` gives `families` and `mixups_30` |
 
 ## Measures
 

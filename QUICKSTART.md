@@ -43,11 +43,14 @@ for:
   short placement test when you are not sure;
 - the number of new words a day for all languages together (15 by default)
   and days off, if you want any;
+- with two languages or more, whether every new word comes in all of them at
+  once (the default; choose the same level for each language) or each language
+  has words of its own;
 - the folder for your learning (`~/VocabBot` by default; a synced folder such
   as OneDrive lets two computers share it).
 
 It shows the plan in a few lines: the languages and levels, the number of new
-words, the expected minutes a day in the first weeks and when each level will
+words, whether the languages share them, the expected minutes a day in the first weeks and when each level will
 have been introduced. It saves the plan after your yes, and every setting can be
 changed later.
 
@@ -55,8 +58,11 @@ In a terminal the same setup is one command:
 
 ```
 vocabbot quiz --lang de
-vocabbot init --lang de:a1-a2 --lang es:b1-b2:2 --new 15 --set days_off=sun
+vocabbot init --lang de:a1-a2 --lang es:a1-a2 --new 15 --set days_off=sun
 ```
+
+`--set together=none` gives every language words of its own, and in an existing
+plan `vocabbot plan set together=all` makes them the same.
 
 ## 3. The daily session
 
@@ -64,17 +70,16 @@ Say "sesja" or "uczymy się" in the chat, or run `vocabbot drill` in a
 terminal. Both use the same folder and the same order, so a session can start
 in one and end in the other.
 
-- A new word comes at once as a question, as in SuperMemo. Type it when you
-  know it: a right first answer marks the word as known before the course,
-  and it will not take your daily limit. Type "?" when you do not know it
-  yet: the result shows the word with its forms, pronunciation and example,
-  and the word comes back the same day in the drill. `new_words=show` in the
-  plan shows every new word before its question.
-- Questions show the Polish meaning and a sentence with a gap. Type the word
-  with its article for nouns of every language but English. "?"
-  means you do not know. At a word you remember for 21 days or longer you may
-  say "pokaż" (in the terminal an empty Enter) to see the answer and grade
-  yourself: wiem, prawie or nie wiem.
+- A question shows the Polish meaning and a sentence with a gap. Recall the
+  word, say "pokaż" (on the page the button, in the terminal an empty Enter)
+  to see the answer, and grade yourself, as in SuperMemo: wiem, prawie or nie
+  wiem.
+- You can also type the word, with its article for nouns of every language but
+  English; the engine then grades it. "?" means you do not know.
+- A new word comes at once as such a question. "Wiem" marks it as known before
+  the course, and it will not take your daily limit. With "nie wiem" the word
+  comes back the same day in the drill. `new_words=show` in the plan shows
+  every new word before its question.
 - The engine grades a typed word at once: wiem, prawie or nie wiem, with the
   reason. A noun without its article gets "nie wiem", and a capital letter in
   any language but German is only a remark. When you type another right word
@@ -97,9 +102,9 @@ in one and end in the other.
   Reviews you leave for later stay due and come first on the next day.
 - More controls of a card, as in SuperMemo. A sentence's translation comes
   when you ask for "tłumaczenie" (in the terminal `/t`, in the card a
-  button). `typed_until=0` in the plan allows "pokaż" at every word,
-  `answer_mode=type` leaves typing only, and `sentence_translation=shown` shows every translation at once. "Nie chcę
-  tego słowa" (in the terminal `/pomin`) puts a word aside; "przywróć słowo
+  button), or always at once with `sentence_translation=shown`. The plan can
+  ask for typing: `typed_until=21` for new and young words, `answer_mode=type`
+  for every word. "Nie chcę tego słowa" (in the terminal `/pomin`) puts a word aside; "przywróć słowo
   …" brings it back.
   "Zapisz notatkę: …" (in the terminal `/notatka …` after the answer) keeps
   your note, shown with the word's answer from then on.

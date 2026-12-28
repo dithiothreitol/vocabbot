@@ -36,10 +36,11 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   zaległe powtórki wracają w częściach, a nowe słowa czekają, aż zaległości
   znikną.
 - **Karty.** Karta pokazuje polskie znaczenie, część mowy i zdanie
-  przykładowe z luką, a uczący się wpisuje słowo. Nowe słowo pojawia się
-  od razu jako takie pytanie, tak jak w SuperMemo, a wynik pierwszej
-  odpowiedzi pokazuje je w całości: rodzaj, formy, wymowę IPA, odnośnik do
-  nagrania i przykład. Poprawna pierwsza odpowiedź oznacza słowo znane przed
+  przykładowe z luką. Uczący się przypomina sobie słowo, ogląda odpowiedź
+  i wybiera „wiem”, „prawie” albo „nie wiem”; może też słowo wpisać. Nowe
+  słowo pojawia się od razu jako takie pytanie, tak jak w SuperMemo, a wynik
+  pierwszej odpowiedzi pokazuje je w całości: rodzaj, formy, wymowę IPA,
+  odnośnik do nagrania i przykład. „Wiem” przy pierwszej odpowiedzi oznacza słowo znane przed
   kursem i dodaje do dnia kolejne nowe słowo. Ustawienie planu
   `new_words=show` pokazuje nowe słowo przed pytaniem. Licznik dnia otwiera
   każdą wiadomość sesji w czacie.
@@ -62,13 +63,12 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   najbardziej zagrożone. Ustawienie planu `review_order` zmienia kolejność
   na najpierw najbardziej zaległe, kolejność kursu, rosnące odstępy albo
   kolejność losową.
-- **Obsługa karty.** Słowa nowe i młode uczący się wpisuje, a ocenia je
-  silnik, ponieważ wpisana odpowiedź pokazuje, na czym polega błąd. Gdy
-  pamięć słowa sięga 21 dni, można zamiast wpisywania napisać „pokaż”,
-  zobaczyć odpowiedź i samemu ocenić przypomnienie, tak jak przyciskiem
-  „Check” w SuperMemo. Ustawienie planu `typed_until` zmienia liczbę dni
-  (0 dopuszcza „pokaż” przy każdym słowie), a `answer_mode=type` zostawia
-  samo wpisywanie. Tłumaczenie zdania
+- **Obsługa karty.** Podstawą jest sposób znany z przycisku „Check”
+  w SuperMemo: uczący się prosi o odpowiedź (hasłem „pokaż”, przyciskiem albo
+  klawiszem Enter w terminalu) i sam ocenia przypomnienie. Każde słowo można
+  też wpisać, a wtedy ocenia je silnik i pokazuje, na czym polega błąd. Plan
+  może wymagać wpisywania: słów pamiętanych krócej niż `typed_until` dni (na
+  przykład 21) albo wszystkich przy `answer_mode=type`. Tłumaczenie zdania
   pojawia się na prośbę uczącego się albo od razu przy ustawieniu
   `sentence_translation=shown`. Każdy wynik podaje termin powrotu karty
   („wróci za 4 dni”), chyba że plan ma `next_review=hidden`. Słowo, którego
@@ -83,21 +83,27 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
 - **Harmonogram.** FSRS-6 wyznacza kolejną powtórkę dla trwałości 90%, czyli
   dla wartości stosowanej w kursach SuperMemo. Wyniki zgadzają się
   z biblioteką py-fsrs 6.3.3.
-- **Kilka języków.** Silnik dzieli dzienny limit nowych słów między języki
-  według wag, przeplata języki w jednej sesji, wprowadza jedno pojęcie
-  w dwóch językach w odstępie co najmniej trzech dni i rozpoznaje odpowiedź
-  udzieloną w innym z uczonych języków, także gdy jest jego pisownią różną
-  o jedną literę albo jeden znak diakrytyczny („sempre” zamiast hiszpańskiego
-  „siempre” zachowuje ocenę „prawie”, a `status` liczy ją jako pomyłkę
-  języków).
-- **Rodziny słów.** Ustawienie planu `together` (na przykład
-  `together=es,it,fr`) uczy tych samych słów w wybranych językach razem:
-  pojęcie wchodzi do nich tego samego dnia, jego karty stoją obok siebie,
-  karta z terminem przyprowadza swoją rodzinę w pozostałych językach, gdy
-  minęła połowa ich odstępu, a wynik odpowiedzi pokazuje rodzinę
-  z wyróżnionymi różnicami i regularną odpowiedniością końcówek („-ción”,
-  „-zione”, „-tion”). Bez tego ustawienia każdy język ma własną kolejność
-  i odstępy opisane wyżej; `status` mierzy oba sposoby.
+- **Kilka języków: te same słowa albo inne.** Uczący się wybiera przy
+  zakładaniu planu i w dowolnej chwili później (`together`):
+  - *te same słowa we wszystkich językach* (`together=all`, domyślnie w nowym
+    planie): nowe słowo wchodzi tego samego dnia do wszystkich języków, jego
+    karty stoją obok siebie, a karta z terminem przyprowadza swoją rodzinę
+    w pozostałych językach, gdy minęła połowa ich odstępu. Wynik odpowiedzi
+    pokazuje rodzinę z wyróżnionymi różnicami i regularną odpowiedniością
+    końcówek („-ción”, „-zione”, „-tion”). Dzienna liczba nowych słów liczy
+    karty, więc 15 dziennie to 5 słów w każdym z trzech języków. Wspólne są
+    słowa z poziomów wybranych dla każdego języka, dlatego poziomy powinny być
+    takie same;
+  - *inne słowa w każdym języku* (`together=none`): każdy język ma własną
+    kolejność, wagi dzielą między języki nowe słowa, a jedno pojęcie wchodzi
+    do dwóch języków w odstępie co najmniej trzech dni.
+
+  Lista (`together=es,it`) łączy tylko część języków planu, a `status` mierzy
+  oba sposoby. W obu przypadkach języki spotykają się w jednej sesji, a silnik
+  rozpoznaje odpowiedź udzieloną w innym z uczonych języków, także gdy jest
+  jego pisownią różną o jedną literę albo jeden znak diakrytyczny („sempre”
+  zamiast hiszpańskiego „siempre” zachowuje ocenę „prawie”, a `status` liczy ją
+  jako pomyłkę języków).
 - **Plan.** Języki, poziomy, wagi, liczba nowych słów, dni wolne, docelowa
   trwałość i kolejność języków są ustawieniami planu. Każda zmiana planu
   i własnych słów powstaje najpierw jako podgląd i trafia do folderu nauki

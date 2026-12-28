@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from conftest import card_of, correct, make_learner, moment
 
 import vocabbot
 from vocabbot import assets, families, gate, plans, progress, session, store
+from vocabbot import words as own_words
 from vocabbot.answers import normalize
 from vocabbot.courses import Catalog, split_card
 from vocabbot.errors import VocabError
@@ -130,10 +132,14 @@ def test_the_set_of_a_plan() -> None:
 def test_the_setting_goes_through_a_preview(tmp_path: Path, catalog: Catalog) -> None:
     learner = make_learner(tmp_path, [*SET, "en:a1-a2"], new_per_day=6)
     preview = change(learner, catalog, MONDAY, "together=fr,es")
-    assert preview["summary"].endswith("Nauka rodzinami: wyłączona → hiszpański, francuski")
+    assert preview["summary"].endswith(
+        "Słowa w kilku językach: inne w każdym języku → te same (hiszpański, francuski)"
+    )
     assert any(line.startswith("Prognoza na 28 dni") for line in preview["preview"])
     assert learner.plan()["together"] == ["es", "fr"]
-    assert "Nauka rodzinami: hiszpański, francuski" in plans.describe(learner.plan())
+    assert "Słowa w kilku językach: te same (hiszpański, francuski)" in plans.describe(
+        learner.plan()
+    )
     change(learner, catalog, MONDAY, "together=all")
     assert learner.plan()["together"] == ["es", "fr", "en"]
     # a language that leaves the plan leaves its families
@@ -182,7 +188,7 @@ def test_new_words_come_as_whole_families(tmp_path: Path, catalog: Catalog) -> N
         learn_day(learner, catalog, day)
 
 
-def test_a_language_first_completes_the_families_it_has_not_met(
+def test_families_met_in_one_language_take_turns_with_new_ones(
     tmp_path: Path, catalog: Catalog
 ) -> None:
     learner = make_learner(tmp_path, SET, new_per_day=6)
@@ -194,32 +200,51 @@ def test_a_language_first_completes_the_families_it_has_not_met(
     first: dict[str, dict[str, date]] = defaultdict(dict)
     for card, state in dp.before.cards.items():
         first[concept(catalog, card)][card[:2]] = state.first_day
-    for code, other in (("es", "fr"), ("fr", "es")):
-        waiting = sorted(
-            (days[other], name)
-            for name, days in first.items()
-            if other in days and code not in days
-        )
-        picked = [concept(catalog, card) for card in dp.new if card[:2] == code]
-        # the oldest families of the other language come first, in the order they were met
-        assert picked == [name for _, name in waiting][: len(picked)], code
-        assert picked
+    waiting = sorted((min(days.values()), name) for name, days in first.items() if len(days) == 1)
+    assert waiting
+    chosen: dict[str, set[str]] = defaultdict(set)
+    for card in dp.new:
+        chosen[concept(catalog, card)].add(card[:2])
+    completed = [name for name in chosen if name in first]
+    fresh = [name for name in chosen if name not in first]
+    # the oldest unfinished families come first, each with the language it misses
+    assert set(completed) == {name for _, name in waiting[: len(completed)]}
+    assert all(chosen[name] | set(first[name]) == {"es", "fr"} for name in completed)
+    # and new words do not wait for the end of them: each comes in both languages
+    assert completed and fresh and all(chosen[name] == {"es", "fr"} for name in fresh)
+    # after enough days every word is met in both languages
+    for offset in range(5, 14):
+        learn_day(learner, catalog, MONDAY + timedelta(days=offset))
+    book = compute(learner, catalog, MONDAY + timedelta(days=14)).before
+    met: dict[str, set[str]] = defaultdict(set)
+    for card in book.cards:
+        met[concept(catalog, card)].add(card[:2])
+    assert all(langs == {"es", "fr"} for langs in met.values())
 
 
 def test_weights_levels_and_words_put_aside_lose_no_place(tmp_path: Path, catalog: Catalog) -> None:
-    learner = make_learner(tmp_path, ["es:a1-a2:2", "fr:a1"], new_per_day=9, together=["es", "fr"])
+    learner = make_learner(tmp_path, ["es:a1-a2:2", "fr:a1"], new_per_day=8, together=["es", "fr"])
     # a French word put aside: its family waits for it no longer
     session.flag(learner, catalog, card_of("fr", 2), moment(MONDAY), skip=True)
+    shared = alone = 0
     for offset in range(6):
         day = MONDAY + timedelta(days=offset)
         dp = compute(learner, catalog, day)
         counts = Counter(card[:2] for card in dp.new)
-        assert counts == {"es": 6, "fr": 3}, (day, counts)
+        # the weights do not divide words the languages share; the day keeps its places,
+        # except one that a whole family does not fit
+        assert 7 <= counts.total() <= 8, (day, counts)
+        by_concept: dict[str, set[str]] = defaultdict(set)
         for card in dp.new:
+            by_concept[concept(catalog, card)].add(card[:2])
             if card[:2] == "fr":
                 entry = catalog.card(card)
                 assert entry is not None and entry["level"] == "a1"
+        shared += sum(langs == {"es", "fr"} for langs in by_concept.values())
+        alone += sum(langs == {"es"} for langs in by_concept.values())
         learn_day(learner, catalog, day)
+    # a word of a level only Spanish has, and the one put aside in French, come alone
+    assert shared > 10 and alone > 0
     # French completes Spanish families of its own level only, the oldest first
     book = compute(learner, catalog, MONDAY + timedelta(days=6)).before
     french = {concept(catalog, card) for card in book.cards if card[:2] == "fr"}
@@ -244,12 +269,169 @@ def test_more_words_and_known_words_only_append(tmp_path: Path, catalog: Catalog
     before = compute(learner, catalog, MONDAY).new
     session.add_extra(learner, catalog, MONDAY, count=5)
     after = compute(learner, catalog, MONDAY).new
-    # a card once on the list never leaves it
-    assert set(before) <= set(after) and len(after) == len(before) + 5
-    # a word known before the course brings one more word
+    # a card once on the list never leaves it; an added place brings a whole family
+    assert set(before) <= set(after) and len(before) + 5 <= len(after) <= len(before) + 6
+    langs: dict[str, set[str]] = defaultdict(set)
+    for card in after:
+        if card[:2] != "en":
+            langs[concept(catalog, card)].add(card[:2])
+    assert all(found == {"es", "fr"} for found in langs.values())
+    # a word known before the course brings one more word: its family when the set has it
     learn_day(learner, catalog, MONDAY, stop_after=1)
     final = compute(learner, catalog, MONDAY).new
-    assert set(after) <= set(final) and len(final) == len(after) + 1
+    assert set(after) <= set(final) and len(after) <= len(final) <= len(after) + 2
+    # places the learner adds one at a time never take a card back
+    for _ in range(6):
+        session.add_extra(learner, catalog, MONDAY, count=1)
+        more = compute(learner, catalog, MONDAY).new
+        assert set(final) <= set(more)
+        final = more
+    assert len(final) >= len(after) + 6
+
+
+def test_a_word_put_aside_changes_no_other_card_of_the_day(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(tmp_path, [*SET, "en:a1-a2"], new_per_day=9, together=["es", "fr"])
+    learner_plan = learner.plan()
+    assert families.team(learner_plan) == ["es", "fr"]
+    before = [item.card for item in compute(learner, catalog, MONDAY).sequence]
+    left = list(before)
+    assert {card[:2] for card in left} == {"es", "fr", "en"}
+    # one after another, every card is put aside, also in the language outside the set: the
+    # rest stay as they were
+    for turn, card in enumerate(left):
+        session.flag(learner, catalog, card, moment(MONDAY, turn), skip=True, day=MONDAY)
+        now = [item.card for item in compute(learner, catalog, MONDAY).sequence]
+        assert sorted(now) == sorted(set(before) - set(left[: turn + 1]))
+        # every family still stands together
+        rest = [concept(catalog, c) for c in now if c[:2] != "en"]
+        assert len([k for k, _ in groupby(rest)]) == len(set(rest))
+    # the next day takes other words, and the ones brought back return
+    tomorrow = compute(learner, catalog, MONDAY + timedelta(days=1)).new
+    assert len(tomorrow) == 9 and not set(tomorrow) & set(left)
+    for turn, card in enumerate(left):
+        session.flag(learner, catalog, card, moment(MONDAY, 50 + turn), clear=True, day=MONDAY)
+    assert [item.card for item in compute(learner, catalog, MONDAY).sequence] == before
+    # a word put aside on Monday, brought back on Tuesday and put aside again keeps its place
+    tuesday = MONDAY + timedelta(days=1)
+    start = compute(learner, catalog, tuesday).new
+    again, out = start[0], start[-1]
+    session.flag(learner, catalog, again, moment(MONDAY, 90), skip=True, day=MONDAY)
+    assert again not in compute(learner, catalog, tuesday).new
+    session.flag(learner, catalog, again, moment(tuesday, 1), clear=True, day=tuesday)
+    assert compute(learner, catalog, tuesday).new == start
+    session.flag(learner, catalog, again, moment(tuesday, 2), skip=True, day=tuesday)
+    assert compute(learner, catalog, tuesday).new == [card for card in start if card != again]
+    # a word out of the queue since Monday takes no place when it is reported on Tuesday
+    session.flag(learner, catalog, out, moment(MONDAY, 91), skip=True, day=MONDAY)
+    without = compute(learner, catalog, tuesday).new
+    assert out not in without
+    session.flag(learner, catalog, out, moment(tuesday, 3), note="błąd", day=tuesday)
+    assert compute(learner, catalog, tuesday).new == without
+
+
+def test_a_review_put_aside_changes_no_new_word_of_the_day(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    # other words for two days, then the same ones: families wait to be completed, and the
+    # minutes of the day leave room for a part of the new words
+    learner = make_learner(tmp_path, SET, new_per_day=9, day_minutes=5)
+    for offset in range(5):
+        day = MONDAY + timedelta(days=offset)
+        if offset == 2:
+            change(learner, catalog, day, "together=all")
+        learn_day(learner, catalog, day, wrong_every=3)
+    day = MONDAY + timedelta(days=5)
+    start = compute(learner, catalog, day)
+    assert start.paced_reason == "budget" and 0 < len(start.new) < 9
+    aside = start.reviews[:4]
+    assert len(aside) == 4
+    for turn, card in enumerate(aside):
+        session.flag(learner, catalog, card, moment(day, turn), skip=True, day=day)
+        now = compute(learner, catalog, day)
+        # with fewer reviews more new words would fit, and other families would come
+        assert (now.new, now.paced_new, now.paced_reason) == (start.new, start.paced_new, "budget")
+        assert not set(aside[: turn + 1]) & set(now.reviews)
+
+
+def test_own_words_come_first_within_their_language(tmp_path: Path, catalog: Catalog) -> None:
+    for lead in ("es", "fr"):
+        learner = make_learner(tmp_path / lead, SET, new_per_day=6, together=["es", "fr"])
+        lines = "\n".join(f"motzz{chr(97 + n)} = własne {n}" for n in range(8))
+        preview = own_words.add_preview(
+            learner, Catalog(learner=learner.root), lead, lines, moment(MONDAY)
+        )
+        gate.commit(preview["token"], [learner.path(store.PENDING)], moment(MONDAY), via="token")
+        known = Catalog(learner=learner.root)
+        own = {str(entry["id"]) for entry in known.own(lead)}
+        assert len(own) == 8
+        dp = compute(learner, known, MONDAY)
+        mine = [card for card in dp.new if split_card(card)[0] in own]
+        others = {card[:2] for card in dp.new if split_card(card)[0] not in own}
+        # the language's own part of the day goes to them, the rest to the common words
+        assert len(mine) == 3 and others == {"es", "fr"}, lead
+
+
+def test_a_plan_smaller_than_the_set_still_takes_whole_families(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(
+        tmp_path, [*SET, "en:a1-a2", "de:a1-a2"], new_per_day=3, together=["es", "fr", "en", "de"]
+    )
+    seen: set[str] = set()
+    for offset in range(4):
+        day = MONDAY + timedelta(days=offset)
+        dp = compute(learner, catalog, day)
+        assert len(dp.new) == 4 and len({concept(catalog, card) for card in dp.new}) == 1
+        assert not seen & set(dp.new)
+        seen |= set(dp.new)
+        learn_day(learner, catalog, day)
+
+
+# ---------------------------------------------------------------- the same words from the start
+
+
+def test_a_new_plan_of_several_languages_learns_the_same_words(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    def started(name: str, languages: list[str], *settings: str) -> tuple[store.Learner, Any]:
+        root = tmp_path / name
+        now = moment(MONDAY)
+        place = root / store.PENDING
+        made = plans.init_preview(
+            root, languages, 6, catalog, now, assignments=list(settings), pending=place
+        )
+        gate.commit(made["token"], [place], now, via="token")
+        return store.Learner(root), made
+
+    same, preview = started("same", SET)
+    assert same.plan()["together"] == ["es", "fr"]
+    assert "Te same słowa we wszystkich językach" in preview["overview"][2]
+    assert "dziennie 3" in preview["overview"][2]
+    other, preview = started("other", SET, "together=none")
+    assert other.plan()["together"] == []
+    assert preview["overview"][2] == "Inne słowa w każdym języku"
+    # languages without a common level have no common words, and the preview says so
+    apart, preview = started("apart", ["es:a1", "fr:a2"])
+    assert apart.plan()["together"] == ["es", "fr"]
+    assert "nie mają wspólnych słów" in preview["overview"][2]
+    dp = compute(apart, catalog, MONDAY)
+    assert Counter(card[:2] for card in dp.new) == {"es": 3, "fr": 3}
+    one, preview = started("one", ["es:a1"])
+    assert one.plan()["together"] == []
+    assert not any("we wszystkich językach" in line for line in preview["overview"])
+
+    # a language that joins one language, or a plan of common words, learns them too
+    change(one, catalog, MONDAY, "lang.fr=a1")
+    assert one.plan()["together"] == ["es", "fr"]
+    change(one, catalog, MONDAY, "lang.en=a1")
+    assert one.plan()["together"] == ["es", "fr", "en"]
+    # the learner's own choice wins
+    change(other, catalog, MONDAY, "lang.en=a1")
+    assert other.plan()["together"] == []
+    change(same, catalog, MONDAY, "lang.en=a1", "together=es,fr")
+    assert same.plan()["together"] == ["es", "fr"]
 
 
 # ---------------------------------------------------------------- the order of the day
@@ -378,8 +560,8 @@ def test_the_second_card_of_a_family_is_learned_not_known(tmp_path: Path, catalo
         learner, catalog, MONDAY, moment(MONDAY, 2), second.card, correct(catalog, second.card)
     )
     assert two["grade"] == "know"
-    # "known" adds a word to the day; the neighbour's word adds none
-    assert len(compute(learner, catalog, MONDAY).new) == len(dp.new) + 1
+    # "known" adds a word to the day, so its whole family; the neighbour's word adds none
+    assert len(compute(learner, catalog, MONDAY).new) == len(dp.new) + 2
 
 
 # ---------------------------------------------------------------- answers stay back
@@ -428,6 +610,47 @@ def test_no_question_and_no_table_answers_a_waiting_card(tmp_path: Path, catalog
                     assert normalize(str(other["display"])).casefold() in hidden, (row, item)
     assert tables > 20
     assert kinds["word"] and kinds["waiting"], kinds
+
+
+def test_the_answer_on_screen_brings_the_words_asked_before(
+    tmp_path: Path, catalog: Catalog
+) -> None:
+    learner = make_learner(tmp_path, [*SET, "en:a1-a2"], new_per_day=9, together=["es", "fr", "en"])
+    shown = 0
+    for offset in range(4):
+        day = MONDAY + timedelta(days=offset)
+        second = 0
+        while True:
+            dp = compute(learner, catalog, day)
+            if not dp.sequence:
+                break
+            item = dp.sequence[0]
+            second += 1
+            answer = session.reveal(catalog, item.card, learner, day)
+            waiting = {i.card for i in dp.sequence} - {item.card}
+            hidden = families.hidden_forms(waiting, catalog)
+            family = answer.get("family")
+            for row in (family or {}).get("rows", []):
+                # only words of this concept the session does not ask any more
+                assert concept(catalog, row["card"]) == concept(catalog, item.card)
+                if "word" in row:
+                    shown += 1
+                    assert row["card"] not in waiting
+                    assert normalize(row["word"]).casefold() not in hidden
+            # a table without a word tells nothing, so it does not come at all
+            assert family is None or any("word" in row for row in family["rows"])
+            if item.phase == "new" and day == MONDAY:
+                asked = {
+                    c for c in dp.today.seen if concept(catalog, c) == concept(catalog, item.card)
+                }
+                assert bool(family) == bool(asked - waiting)
+            grade = (
+                "dont_know" if second % 4 == 0 and item.phase != "drill" else answer["grades"][0]
+            )
+            session.self_grade(
+                learner, catalog, day, moment(day, second), item.card, grade, seen=True
+            )
+    assert shown > 20
 
 
 def test_the_table_names_the_rule_of_endings(tmp_path: Path, catalog: Catalog) -> None:

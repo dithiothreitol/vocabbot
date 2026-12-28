@@ -249,7 +249,8 @@ def tools_of(tools: Tools) -> list[Tool]:
         " holds: reviews, new words, drill. `stage` (reviews, new or drill) brings the cards"
         " of the stage the learner chose first, at any moment of the session; `lang` keeps"
         " the session to one language. Every card shows only its question; one with reveal:"
-        " true may be shown when the learner asks (vocab_reveal). A new word (phase new) holds"
+        " true may be shown when the learner asks (vocab_reveal), who then grades it, or"
+        " typed (vocab_answer). A new word (phase new) holds"
         " its word for an introduction only with the plan's new_words set to show."
         " Calling it again returns the same cards until answers come in.",
         READ,
@@ -314,9 +315,10 @@ def tools_of(tools: Tools) -> list[Tool]:
         "Pokaż odpowiedź",
         "The answer of a card waiting today, for the learner's own grade, once the learner"
         " tried to recall it and asked to see it. It works for a card whose item holds"
-        " reveal: true; a new or young word has no such field and is typed (vocab_answer, with"
-        " an empty string when the learner does not know). The result names the grades to"
-        " choose from (`grades`); the learner's choice goes to vocab_grade.",
+        " reveal: true; a card without the field is typed (vocab_answer, with an empty string"
+        " when the learner does not know). The result names the grades to choose from"
+        ' (`grades`; `known` is "wiem" at a new word); the learner\'s choice goes to'
+        " vocab_grade.",
         READ,
         card=True,
     )
@@ -571,8 +573,9 @@ def tools_of(tools: Tools) -> list[Tool]:
         "Nowy plan (podgląd)",
         "Preview the first plan of the learner's account: languages as code:levels[:weight]"
         " (de:a1-a2, es:b1-b2:2), new words a day for all languages together, and more"
-        " settings as KEY=VALUE. Changes nothing: vocab_commit with the token saves it after"
-        " the learner's yes.",
+        " settings as KEY=VALUE. Several languages learn the same words unless settings hold"
+        " together=none, so ask the learner which they want. Changes nothing: vocab_commit"
+        " with the token saves it after the learner's yes.",
         READ,
     )
     async def vocab_setup(

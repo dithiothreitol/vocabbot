@@ -2,7 +2,7 @@
  "name": "session-self-assessment",
  "skill": "vocab-session",
  "group": "grades",
- "about": "with answer_mode self, \"pokaż\" shows the answer and asks for a grade; the learner's grade is logged as given",
+ "about": "with the plan's defaults \"pokaż\" shows the answer and asks for a grade; the learner's grade is logged as given",
  "learner": {
   "languages": [
    "de:b1-b2",
@@ -10,11 +10,7 @@
   ],
   "new_per_day": 6,
   "history_days": 4,
-  "wrong_every": 4,
-  "settings": {
-   "answer_mode": "self",
-   "typed_until": 0
-  }
+  "wrong_every": 4
  },
  "turns": [
   {

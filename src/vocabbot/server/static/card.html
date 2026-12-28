@@ -257,10 +257,13 @@
     block.appendChild(el("div", "meaning", data.word.meaning));
     var example = sentenceBlock(data.word.example, data.word.example_pl, data.lang, true);
     if (example) block.appendChild(example);
+    var family = familyBlock(data.family);
+    if (family) block.appendChild(family);
     var note = noteLine(data.word);
     if (note) block.appendChild(note);
     if (data.grades && data.grades.length) {
-      var names = data.grades.map(function (grade) { return label("grades", grade); });
+      // a new word recalled at once was known before the course; the learner still says "wiem"
+      var names = data.grades.map(function (grade) { return label("grades", grade === "known" ? "know" : grade); });
       block.appendChild(el("div", "prompt", text("grade_prompt", { grades: names.join(" · ") })));
     }
     return block;

@@ -17,16 +17,26 @@ Call `vocab_plan`.
    angielski, niemiecki, hiszpański, francuski, włoski, portugalski w odmianie
    europejskiej); the level of each (A1–A2 for beginners, B1–B2 for the
    intermediate, or "nie wiem", which calls for the test); new words a day for
-   all languages together (the default is 15); days off, if any; whether one
-   language should get more new words than the others (weight 2 against 1).
+   all languages together (the default is 15); days off, if any. With two
+   languages or more also ask what they learn: **the same words in every
+   language** (the default: each new word comes in all of them on one day,
+   and is reviewed together), or **other words in each** (`together=none`; one
+   language may then get more new words than the others, weight 2 against 1).
+   The same words need the same levels, because the languages share only words
+   of the levels chosen for each; say so when the levels differ. The number a
+   day counts cards: 15 a day make 5 words in each of three languages.
 3. **Placement test.** Offer it for every language with an unsure level, and
    run it as the section below says. The learner may skip it.
 4. **Preview and yes.** `vocab_setup` with `languages` in the form
    `code:levels[:weight]` (`de:a1-a2`, `es:b1-b2:2`), `new_per_day`, and
-   `settings` with any plan key below (`days_off=sun`). Show the `overview`
-   lines as they are (the languages, the new words a day, the time it takes)
-   and ask whether to save; „szczegóły” brings the full `preview`. After an
-   explicit yes in the learner's next message: `vocab_commit` with the token.
+   `settings` with any plan key below (`days_off=sun`, `together=none` for
+   other words in each language). Show the `overview` lines as they are (the
+   languages, the new words a day, whether the words are the same, the time it
+   takes) and ask whether to save; „szczegóły” brings the full `preview`.
+   Mention in one line that a card shows its answer for the learner's own
+   grade (wiem, prawie, nie wiem) or takes a typed word, and that the plan can
+   require typing (`answer_mode=type`). After an explicit yes in the learner's
+   next message: `vocab_commit` with the token.
 5. **Forecast.** `vocab_forecast` with `days` 30: quote `average_minutes`,
    `peak_reviews` and the days in `levels_complete` when each level has been
    introduced in full.
@@ -95,14 +105,14 @@ Several settings in one call give one preview.
 | `mix` | `interleaved` (languages mixed) or `blocks` (one language after another) | `mix=blocks` |
 | `diacritics` | `strict` (a missing diacritic gives "prawie") or `lenient` | `diacritics=lenient` |
 | `day_starts_at` | 0 to 12, the hour a learning day starts (default 4) | `day_starts_at=5` |
-| `sibling_gap_days` | 0 to 14, days between learning one concept in two languages (default 3) | `sibling_gap_days=5` |
-| `together` | languages learned by families, at least two of the plan, `all` or `none` (default): a concept enters them together, its cards stand side by side as a block, a due card brings its family in the other languages of the set as reviews before their day, and the gap of `sibling_gap_days` holds only towards the other languages; the preview shows the load of 28 days before and after the change | `together=es,it,fr` |
+| `sibling_gap_days` | 0 to 14, days between learning one concept in two languages that learn other words (default 3) | `sibling_gap_days=5` |
+| `together` | the languages that learn the same words, at least two of the plan: `all`, a list, or `none` for other words in each language. A new plan of two languages or more has `all`, and a language that joins such a plan joins the set. A concept enters the languages of the set on one day as a whole, so `new_per_day` counts its card in each language and the weights do not divide it; words met in some of the languages only are completed in turns with new ones; the cards stand side by side, and a due card brings its family in the other languages as reviews before their day. Languages share only the words of the levels chosen for each. The preview shows the load of 28 days before and after the change | `together=all`, `together=none`, `together=es,it` |
 | `max_languages` | 1 to 6; a fourth language needs this raised first | `max_languages=4` |
 | `batch` | 1 to 20, the cards in one message of the session; 1 (default) asks one card at a time | `batch=5` |
 | `new_words` | `ask` (default): a new word comes at once as a question, and a right first answer marks it as known before the course; `show`: the word is shown first and asked afterwards | `new_words=show` |
 | `review_order` | the order of the day's reviews: `risk` (default): the cards most at risk of being forgotten first, and under `review_limit` those stay in the day; `due` (most overdue first), `course` (the order of the course), `interval` (shortest intervals first) or `random` | `review_order=due` |
-| `answer_mode` | `self` (default): the learner types the word of a production card, which the engine grades, or at a settled word says "pokaż", sees the answer and grades the recall; `type`: typing only | `answer_mode=type` |
-| `typed_until` | 0 to 365 (default 21), used with `answer_mode: self`: a word whose memory lasts fewer days is typed, because the engine sees what goes wrong only in a typed answer; 0 lets the learner say "pokaż" at every word | `typed_until=0` |
+| `answer_mode` | `self` (default): the learner says "pokaż", sees the answer and grades the recall (wiem, prawie, nie wiem), or types the word, which the engine grades; `type`: typing only | `answer_mode=type` |
+| `typed_until` | 0 to 365 (default 0), used with `answer_mode: self`: a word whose memory lasts fewer days has to be typed, because a typed answer shows what goes wrong; 0 asks for no typing, 21 for typing new and young words | `typed_until=21` |
 | `sentence_translation` | `hidden` (default): a sentence's Polish translation comes on request; `shown`: with the sentence | `sentence_translation=shown` |
 | `next_review` | `shown` (default): the result of an answer says when the card comes back ("wróci za 4 dni"); `hidden`: it does not | `next_review=hidden` |
 | `presence` | `on` (default): due dates avoid the weekdays the learner usually skips, new words stay within the usual minutes, and a day before a skipped day offers reviews ahead; `off`: none of this | `presence=off` |

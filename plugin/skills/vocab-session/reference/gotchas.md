@@ -4,7 +4,7 @@
   skips nothing. After a lost result repeat the same call with the same
   `turn`: the engine saves an answer once.
 - `reveal_first`: "wiem" and "prawie" need the answer on screen. Run `reveal`,
-  show the word and ask for the grade again.
+  show the word and ask for the grade.
 - `not_in_today`: the card is not on today's list (a new word beyond the
   day's number). More new words come only through `today --extra <n>`.
 - `not_due`: a review before its day. It joins the day only through
@@ -18,8 +18,8 @@
 - `known_only_first`: "znane wcześniej" works only at a word's first question.
 - `drill_two_grades`: a drill answer is graded `know` or `dont_know`; the
   day's first grade is changed with `regrade --first`.
-- `type_young`: the word is new or young (`typed_until` in the plan), so it
-  is typed; an empty answer shows it. `reveal_production`: the plan's
+- `type_young`: the plan's `typed_until` asks to type a word this young; an
+  empty answer shows it. `reveal_production`: the plan's
   `answer_mode` is `type`, so every production card is typed.
   `reveal_not_waiting`: the card is not in today's session.
 - A learner's note (`word.note`) comes in results, `reveal` and `lookup`,

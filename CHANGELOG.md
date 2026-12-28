@@ -3,6 +3,46 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 21 of the plan: the same words in every language, and the learner's own
+grade as the basic answer.
+
+### Added
+
+- **The same words or other words**: the setup on the session page, in the chat
+  and in the program asks what several languages learn. With the same words
+  every new word comes in all of them on one day; with other words each
+  language keeps its own order. The tab Plan changes it at any time, also for
+  some of the languages only. The plan says how many different words a day that
+  makes, and when the chosen levels have no words in common.
+- The answer on the screen shows the same word in the languages asked before it
+  (`family` in the result of `reveal`), on the page, in the card of a chat and
+  in the program.
+
+### Changed
+
+- **A new plan of several languages teaches the same words**
+  (`together=all`), and a language that joins such a plan joins them.
+  `together=none` gives every language words of its own. A plan that has several
+  languages already stays as it is until it is changed.
+- **Whole families only.** With the same words a day takes every new word in all
+  the languages that have it at their levels. Before, each language filled its
+  own part of the day, so most words of a day were in one language only. The
+  number of new words a day counts cards and is rounded down to whole words;
+  words met in some of the languages are completed in turns with new ones, and
+  the weights do not divide common words.
+- **"Wiem", "prawie" or "nie wiem" is the basic answer, as in SuperMemo.** Every
+  card may show its answer, also of a new word, and typing the word is the other
+  way. The default of `typed_until` is 0 again; `typed_until=21` asks for typing
+  new and young words as before, and `answer_mode=type` for typing every word.
+  A plan saved before rc.19 has no `typed_until` and takes the new default at
+  once; a plan that holds 21 keeps it until it is changed.
+  On the session page "Pokaż odpowiedź" is the main button, and a grade brings
+  the next card at once; the previous one stays within reach.
+- A report made during the day keeps the choice of the other new words of that
+  day (`log/flags.jsonl` notes the learning day).
+
 ## 1.0.0-rc.20 - 2026-12-27
 
 Stage 19 of the plan: Portuguese.
