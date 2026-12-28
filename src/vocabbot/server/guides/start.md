@@ -13,9 +13,14 @@ Call `vocab_plan`.
 
 1. **Courses.** `vocab_courses` gives the languages and the number of words
    per level. Quote these numbers when the learner asks about a course.
+   The base language, the language of meanings, translations and texts, is
+   Polish or English. The account keeps the one chosen at the sign-up, and the
+   courses are listed in it; when the learner writes in the other, ask which
+   one to use and give `base=pl` or `base=en` among the `settings`. A learner
+   whose base language is English cannot choose the English course.
 2. **Questions, in one message.** Which languages (one to three of
    angielski, niemiecki, hiszpański, francuski, włoski, portugalski w odmianie
-   europejskiej); the level of each (A1–A2 for beginners, B1–B2 for the
+   europejskiej, norweski bokmål, grecki, ukraiński); the level of each (A1–A2 for beginners, B1–B2 for the
    intermediate, or "nie wiem", which calls for the test); new words a day for
    all languages together (the default is 15); days off, if any. With two
    languages or more also ask what they learn: **the same words in every
@@ -47,7 +52,9 @@ Call `vocab_plan`.
 `vocab_plan` shows the plan in `lines`. A change is `vocab_plan_change` with
 one or more `KEY=VALUE` settings, a preview, the learner's yes and
 `vocab_commit`. After a change of the new words a day, the levels or the
-languages, call `vocab_forecast` again and quote it.
+languages, call `vocab_forecast` again and quote it. A change of the base
+language ("zmień język znaczeń na angielski") is `base=en`: meanings,
+translations and texts change, the due dates and the grades stay.
 
 ## C. A schedule fitted to the learner
 
@@ -67,7 +74,7 @@ or asks more words of the level, up to 24.
 
 1. `vocab_quiz` with `lang` and `levels`: `a1`, or the level the learner
    named. The questions hold no answers.
-2. Ask them as a numbered list: the Polish meaning, the part of speech, "z
+2. Ask them as a numbered list: the meaning, the part of speech, "z
    rodzajnikiem" when `with_article` is true, "forma podstawowa" when
    `base_form` is true, and the sentence with its gap. No hints.
 3. Send every answer given so far in this test, of this level and of the
@@ -91,6 +98,7 @@ Several settings in one call give one preview.
 
 | Key | Values | Example |
 |---|---|---|
+| `base` | the learner's base language: `pl` or `en`; meanings, translations of sentences and every text come in it, and the due dates stay. The English course cannot stand in a plan with `base=en` | `base=en` |
 | `new_per_day` | 0 to 100, new words a day for all languages together | `new_per_day=10` |
 | `lang.<code>` | `<levels>[:<weight>]` adds a language or changes it | `lang.fr=a1-a2`, `lang.en=b1-b2:2` |
 | `lang.<code>` | `paused` stops new words and keeps the reviews; `active` resumes | `lang.es=paused` |
@@ -101,7 +109,7 @@ Several settings in one call give one preview.
 | `retention` | 0.7 to 0.97, or a percentage; the recall the scheduler aims at (default 0.9) | `retention=0.85` |
 | `day_minutes` | 5 to 240, the most minutes a day, or `none` (default); new words give way first, and reviews over the limit move to the next days | `day_minutes=20` |
 | `review_limit` | the most reviews a day, or `none`; the rest moves to the next day, and new words wait while reviews do | `review_limit=100` |
-| `directions` | `produce` (from Polish: type the word, the default), `recognize` (into Polish: recall the meaning and grade it yourself), or both; with both a word has two cards and each counts as a new word, so a course takes about twice as long, and the second cards of words already met take turns with new words | `directions=produce,recognize` |
+| `directions` | `produce` (from the base language: give the word, the default), `recognize` (into the base language: recall the meaning and grade it yourself), or both; with both a word has two cards and each counts as a new word, so a course takes about twice as long, and the second cards of words already met take turns with new words | `directions=produce,recognize` |
 | `mix` | `interleaved` (languages mixed) or `blocks` (one language after another) | `mix=blocks` |
 | `diacritics` | `strict` (a missing diacritic gives "prawie") or `lenient` | `diacritics=lenient` |
 | `day_starts_at` | 0 to 12, the hour a learning day starts (default 4) | `day_starts_at=5` |
@@ -113,7 +121,7 @@ Several settings in one call give one preview.
 | `review_order` | the order of the day's reviews: `risk` (default): the cards most at risk of being forgotten first, and under `review_limit` those stay in the day; `due` (most overdue first), `course` (the order of the course), `interval` (shortest intervals first) or `random` | `review_order=due` |
 | `answer_mode` | `self` (default): the learner says "pokaż", sees the answer and grades the recall (wiem, prawie, nie wiem), or types the word, which the engine grades; `type`: typing only | `answer_mode=type` |
 | `typed_until` | 0 to 365 (default 0), used with `answer_mode: self`: a word whose memory lasts fewer days has to be typed, because a typed answer shows what goes wrong; 0 asks for no typing, 21 for typing new and young words | `typed_until=21` |
-| `sentence_translation` | `hidden` (default): a sentence's Polish translation comes on request; `shown`: with the sentence | `sentence_translation=shown` |
+| `sentence_translation` | `hidden` (default): a sentence's translation comes on request; `shown`: with the sentence | `sentence_translation=shown` |
 | `next_review` | `shown` (default): the result of an answer says when the card comes back ("wróci za 4 dni"); `hidden`: it does not | `next_review=hidden` |
 | `presence` | `on` (default): due dates avoid the weekdays the learner usually skips, new words stay within the usual minutes, and a day before a skipped day offers reviews ahead; `off`: none of this | `presence=off` |
 | `parameters` | `default` removes the FSRS-6 parameters fitted by `vocab_plan_fit` | `parameters=default` |

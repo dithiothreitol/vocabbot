@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS resets (
 COLUMNS = (
     ("accounts", "email", "TEXT"),
     ("accounts", "timezone", "TEXT"),
+    ("accounts", "base", "TEXT"),
     ("accounts", "research_id", "TEXT"),
     ("accounts", "research_at", "REAL"),
     ("accounts", "research_terms", "TEXT"),
@@ -397,6 +398,17 @@ class Registry:
             query += " AND (timezone IS NULL OR timezone = '')"
         with self._db() as db:
             db.execute(query, (zone, account_id))
+
+    def set_base(self, account_id: str, code: str) -> None:
+        """Keep the learner's base language, which an account without a plan speaks."""
+        with self._db() as db:
+            db.execute("UPDATE accounts SET base = ? WHERE id = ?", (code, account_id))
+
+    def base(self, account_id: str) -> str:
+        """The base language chosen for the account; empty for one made before the choice."""
+        with self._db() as db:
+            row = db.execute("SELECT base FROM accounts WHERE id = ?", (account_id,)).fetchone()
+        return str(row[0]) if row and row[0] else ""
 
     def timezone(self, account_id: str) -> str:
         with self._db() as db:

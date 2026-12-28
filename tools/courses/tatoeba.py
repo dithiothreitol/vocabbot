@@ -20,7 +20,10 @@ TOKEN = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", re.UNICODE)
 MIN_TOKENS, MAX_TOKENS = 3, 20
 PIVOTS = ("en", "de", "fr", "es", *EXTRA_PIVOTS)
 # course languages that no translation goes through; their own links are read all the same
-NOT_PIVOTS = ("pt",)
+NOT_PIVOTS = ("pt", "nb", "el")
+# A pivot that became a course language brought its own links with it. A translation of another
+# course still goes from it only where it went before, so the reviewed examples stay as they are.
+ONWARD = {"uk": ("en",)}
 
 
 def course_links() -> dict[tuple[str, str], dict[int, list[int]]]:
@@ -104,6 +107,8 @@ class Corpus:
                 continue
             self.sentences[sid] = sentence
             self.polish[sid] = found
+        self._english = {} if code == "en" else read_links(code, "en")
+        self._pivot_en = to_polish.get("en", {})
         self.index: dict[str, list[int]] = defaultdict(list)
         for sid, sentence in self.sentences.items():
             for token in {t.casefold() for t in tokens(sentence.text)}:
@@ -137,7 +142,7 @@ class Corpus:
             if first == self.code:
                 continue
             for one in sorted(self.between.get((self.code, first), {}).get(sid, [])):
-                for second in PIVOTS:
+                for second in ONWARD.get(first, PIVOTS):
                     if second in (self.code, first):
                         continue
                     for two in sorted(self.between.get((first, second), {}).get(one, [])):
@@ -145,6 +150,16 @@ class Corpus:
                             if pid in polish:
                                 return polish[pid], f"{first}+{second}"
         return None
+
+    def english(self, sid: int, english: dict[int, Sentence]) -> Sentence | None:
+        """The English translation linked to a sentence: the one its Polish translation comes
+        through when it does, otherwise the oldest."""
+        linked = [i for i in sorted(self._english.get(sid, ())) if i in english]
+        if not linked:
+            return None
+        polish = self.polish[sid][0].id if sid in self.polish else None
+        through = [i for i in linked if polish in self._pivot_en.get(i, ())]
+        return english[(through or linked)[0]]
 
     def candidates(self, phrase: str) -> list[int]:
         words = [t.casefold() for t in tokens(phrase)]

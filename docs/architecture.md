@@ -23,7 +23,7 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `book.py` | the state of every card replayed from the log, with the initial stabilities fitted once the log holds 40 second answers |
 | `queue.py` | the day: reviews, new words split by weight or taken as whole families in the languages that learn the same words (`together`), interleaving, the drill; the three stages in the order the learner chooses, and the new words and reviews added to a day |
 | `answers.py` | normalising and grading a typed answer by the rules of its language |
-| `courses.py` | the catalog of courses and own words, questions and presentations, `course check` |
+| `courses.py` | the catalog of courses and own words (a course is read when its language is first asked for), questions and presentations, `course check` |
 | `session.py` | the next cards, answers, own grades, regrades, `lookup`, `reveal` |
 | `quiz.py` | the placement test: words of a level in steps until the share of known ones is decided, graded without the log |
 | `gate.py` | previews with a token, `commit`, the decisions log |
@@ -33,17 +33,26 @@ learner ── chat ── skill ── bin/vocabbot.pyz --json ┘     │     
 | `replay.py` | `replay`: predictions of every review before its outcome, log loss, RMSE(bins) and AUC of each variant against FSRS-6 on the later part of the log |
 | `presence.py` | the presence profile from the log (the chance of a session on each weekday, the usual minutes), pacing of new words |
 | `families.py` | learning by families (the plan's `together`): the set of a plan, the reviews that join a due card of their family, the order of a block, the shape and the differing parts of two forms, the correspondences of endings (`data/correspondences.json`) and the family table of a result and of a shown answer |
-| `server/` | the remote MCP server with accounts (`vocabbot-server`, the `server` extra): OAuth 2.1 with the MCP SDK, accounts and tokens in SQLite, the sign-in page, one learner folder per account, the guides for the model, and the card of MCP Apps (`static/card.html`, its labels from `pl.json`) that shows the session's results with the recordings; `tools.py` holds the 24 tools, `web.py` the session and account pages, `guard.py` the limits in front of the addresses open without an account, `reports.py` the mistakes in entries that learners sent to the author; outside `vocabbot.pyz` and the only part that needs packages beyond the standard library |
+| `server/` | the remote MCP server with accounts (`vocabbot-server`, the `server` extra): OAuth 2.1 with the MCP SDK, accounts and tokens in SQLite, the sign-in page, one learner folder per account, the guides for the model, and the card of MCP Apps (`static/card.html`, its labels from `pl.json` and `en.json`) that shows the session's results with the recordings; `tools.py` holds the 24 tools, `web.py` the session and account pages, `guard.py` the limits in front of the addresses open without an account, `reports.py` the mistakes in entries that learners sent to the author; outside `vocabbot.pyz` and the only part that needs packages beyond the standard library |
 | `cli.py`, `drill.py`, `term.py` | the program, its terminal session and the terminal layer (colour by `NO_COLOR`, `FORCE_COLOR` and `TERM=dumb`, ASCII symbols for consoles without Unicode fonts, widths of wide and combining characters) |
 
-Texts the learner reads live in `data/i18n/pl.json`; the answer rules of a
-language in `data/lang/<code>.json`; the courses in
-`data/courses/<code>/<level>.jsonl` with `meta.json` and `sentences.tsv`.
+Texts the learner reads live in `data/i18n/<base>.json`, one complete file for
+each base language (`pl.json`, `en.json`); the answer rules of a language in
+`data/lang/<code>.json`; the courses in `data/courses/<code>/<level>.jsonl` with
+`meta.json` and `sentences.tsv`. An entry holds its meaning and the translation
+of its example in every base language (`gloss.pl`, `gloss.en`), so one course
+serves them all. `assets.speaking(base)` sets the base language of a call, the
+program from the plan (`base`) and the server from the account; a result names
+it in `base` when it is not Polish, and the fields ending in `_pl` keep their
+names and hold the text of the base language. A further base language needs its
+i18n file, the meanings and translations in the entries (`english.py` shows the
+way) and its code in `assets.BASES`.
 
 ## The learner's folder
 
 ```
-registers/plan.json        languages, levels, weights, new words a day, settings
+registers/plan.json        base language, languages, levels, weights, new words a day,
+                           settings
 registers/day.json         extra new words of the day
 registers/.pending/        previews waiting for a yes (30 minutes)
 log/reviews.jsonl          one row per graded answer; never rewritten
@@ -82,7 +91,7 @@ A skill can be installed alone (claude.ai takes single skills) and a host's
 sandbox may not install packages, so every skill carries the engine and the
 courses in `bin/vocabbot.pyz`, which runs with the interpreter alone
 (`python -I -S`). The four copies are the same bytes, so git stores the file
-once. The plugin is about 9 MB.
+once. The plugin is about 31 MB.
 
 Python on the hosts, checked on 2026-11-14:
 
@@ -109,14 +118,21 @@ from c09001). An example sentence comes from up to three Tatoeba
 candidates judged by the example review (`examples.jsonl`); a filter of
 vulgar words guards the entries without a decision. An entry without a
 Tatoeba sentence gets one written by the model and judged by the same review
-(`generate.py`, `generated.jsonl`). A recording is the Wikimedia Commons file
+(`generate.py`, `generated.jsonl`). The English meanings of the concepts and the
+English translations of the sentences come from the model as well
+(`english.py`, `english-glosses.jsonl`, `english-sentences.jsonl`). A recording is the Wikimedia Commons file
 name of the word: from the Wiktionary extract, or for Spanish, Italian and
 Portuguese from the Lingua Libre listings that `fetch` stores (`audio.py`);
 the engine turns the name into an address on Commons. The Portuguese course
 teaches the European variety: IPA and recordings come from Portugal, plainly
 Brazilian sentences never become candidates, and the Brazilian word of an entry
 is a right answer (in the entry's `accept`, or in the `spellings` of
-`data/lang/pt.json`, which the build writes). Within a level, any ten entries
+`data/lang/pt.json`, which the build writes). The Norwegian course teaches
+Bokmål with the indefinite article, "ei" for a feminine noun and "en" beside it;
+the Greek course uses the monotonic spelling; a Ukrainian entry has no article
+and carries its stressed spelling (`stressed`). `alphabet.py` reads Greek and
+Ukrainian words in Latin letters by the `romanization` of `data/lang/<code>.json`,
+so an answer typed in them is recognised. Within a level, any ten entries
 in a row hold at most three function words. These files and
 `overrides.json` are committed, so a build repeats without the API and gives
 the same files.

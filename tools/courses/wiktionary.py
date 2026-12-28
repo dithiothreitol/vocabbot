@@ -4,15 +4,20 @@ English entries are kept for the CEFR-J headwords, with their translations
 into the other course languages and Polish. The entries of those languages
 are kept for every lemma (not for inflected forms), with gender, plural and
 other forms, and pronunciation: the IPA and the Wikimedia Commons file name of
-a recording. The records go to .cache/work/*.jsonl.
+a recording. Greek and Ukrainian records also keep the romanization, Ukrainian
+ones the stressed spelling and the partner of a verb in the other aspect. The
+records go to .cache/work/*.jsonl.
 """
 
 from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
+from collections import deque
 from collections.abc import Iterator
+from concurrent.futures import Future, ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +25,11 @@ from vocabbot.courses import AUDIO_FILE
 
 from sources import WIKTIONARY, WORK
 
-TARGETS = ("de", "es", "fr", "it", "pt", "pl")  # Polish entries serve to check the Polish meanings
-TRANSLATION_LANGS = ("de", "es", "fr", "it", "pt", "pl")
+# Polish entries serve to check the Polish meanings
+TARGETS = ("de", "es", "fr", "it", "pt", "nb", "el", "uk", "pl")
+TRANSLATION_LANGS = TARGETS
+# a few translation tables say Norwegian without naming Bokmål
+SAME_LANGUAGE = {"no": "nb"}
 POS = {
     "noun",
     "verb",
@@ -36,15 +44,9 @@ POS = {
     "phrase",
     "det",
 }
-LANG_NAMES = {
-    b'"lang": "English"': "en",
-    b'"lang": "German"': "de",
-    b'"lang": "Spanish"': "es",
-    b'"lang": "French"': "fr",
-    b'"lang": "Italian"': "it",
-    b'"lang": "Portuguese"': "pt",
-    b'"lang": "Polish"': "pl",
-}
+# languages whose months and nationalities Wiktionary files as proper names
+NAMES = ("en", "nb", "el", "uk")
+WANTED = re.compile(rb'"lang_code": "(?:' + "|".join(("en", *TARGETS)).encode("ascii") + rb')"')
 SKIP_TAGS = {
     "archaic",
     "obsolete",
@@ -67,6 +69,23 @@ GENDERS = {"masculine": "m", "feminine": "f", "neuter": "n"}
 
 def gender_tags(tags: list[str]) -> list[str]:
     return [GENDERS[t] for t in tags if t in GENDERS]
+
+
+STRESS = "\N{COMBINING ACUTE ACCENT}"
+# "кни́га • (knýha) f inan (genitive ...)", "δρόμος • (drómos) m (plural δρόμοι)"
+ROMANIZED_HEAD = re.compile(r"^.*?•\s*\([^)]*\)\s*")
+
+
+def unstressed(word: str) -> str:
+    """A Ukrainian word as it is written: the stress mark belongs to dictionaries only."""
+    return word.replace(STRESS, "")
+
+
+def plain_head(expansion: str, word: str) -> str:
+    """The head line of a word in another alphabet without its romanization, so its gender
+    stands right after the word as in the other languages: "книга f inan (genitive ...)"."""
+    found = ROMANIZED_HEAD.match(expansion)
+    return f"{word} {expansion[found.end() :]}" if found else expansion
 
 
 def head_genders(expansion: str, word: str) -> list[str]:
@@ -191,8 +210,10 @@ def compact_target(entry: dict[str, Any]) -> dict[str, Any]:
     head = next(
         (h.get("expansion") for h in entry.get("head_templates") or [] if h.get("expansion")), ""
     )
+    if lang in ("el", "uk"):
+        head = plain_head(head or "", word)
     genders: list[str] = []
-    if entry.get("pos") == "noun":
+    if entry.get("pos") in ("noun", "name"):
         genders = head_genders(head or "", word)
         if not genders:
             for sense in entry.get("senses") or []:
@@ -236,7 +257,49 @@ def compact_target(entry: dict[str, Any]) -> dict[str, Any]:
         record["auxiliary"] = forms_with(forms, "auxiliary")[:2]
     if entry.get("pos") == "adj":
         record["comparative"] = forms_with(forms, "comparative")[:1]
+    if lang in ("nb", "el", "uk"):
+        record.update(own_forms(lang, str(entry.get("pos")), forms))
     return {k: v for k, v in record.items() if v not in (None, [], "")}
+
+
+CASES = ("genitive", "dative", "accusative", "instrumental", "locative", "vocative")
+
+
+def own_forms(lang: str, pos: str, forms: list[dict[str, Any]]) -> dict[str, Any]:
+    """Forms only Norwegian, Greek or Ukrainian has, or gives in several variants.
+
+    The builder chooses among the variants by frequency ("vasket" before "vaska"),
+    so all of them stay here.
+    """
+    out: dict[str, Any] = {}
+    if pos in ("noun", "name"):
+        plural = forms_with(forms, "nominative", "plural") or forms_with(
+            forms, "plural", exclude=(*CASES, "definite", "diminutive")
+        )
+        out["plural"] = plural[:3]
+        if lang == "nb":
+            out["definite"] = forms_with(forms, "definite", "singular", exclude=("plural",))[:3]
+    if pos == "adj":
+        out["feminine"] = forms_with(forms, "feminine", exclude=("plural", *CASES))[:1]
+        out["neuter"] = forms_with(forms, "neuter", exclude=("plural", *CASES))[:2]
+    if pos == "verb" and lang == "nb":
+        out["present"] = forms_with(forms, "present", exclude=("participle", "passive"))[:2]
+        out["past"] = forms_with(forms, "past", exclude=("participle", "passive"))[:4]
+        out["participle"] = forms_with(forms, "participle", "past")[:4]
+    if pos == "verb" and lang == "uk":
+        # the partner of the pair stands in the head line, the conjugation has a source
+        head = [f for f in forms if not f.get("source")]
+        lemma = next((f for f in head if "canonical" in (f.get("tags") or [])), {})
+        aspects = [a for a in ("imperfective", "perfective") if a in (lemma.get("tags") or [])]
+        out["aspect"] = aspects
+        for aspect in ("imperfective", "perfective"):
+            if aspect not in aspects:
+                out[aspect] = forms_with(head, aspect, exclude=("canonical",))[:2]
+    if lang in ("el", "uk"):
+        out["roman"] = forms_with(forms, "romanization")[:1]
+    if lang == "uk":
+        out["stressed"] = [f for f in forms_with(forms, "canonical") if STRESS in f][:2]
+    return out
 
 
 def compact_english(entry: dict[str, Any]) -> dict[str, Any]:
@@ -244,6 +307,7 @@ def compact_english(entry: dict[str, Any]) -> dict[str, Any]:
     translations = []
     for item in entry.get("translations") or []:
         code = item.get("lang_code") or item.get("code")
+        code = SAME_LANGUAGE.get(str(code), code)
         word = item.get("word")
         if code not in TRANSLATION_LANGS or not isinstance(word, str) or not word.strip():
             continue
@@ -253,7 +317,7 @@ def compact_english(entry: dict[str, Any]) -> dict[str, Any]:
         translations.append(
             {
                 "lang": code,
-                "word": word.strip(),
+                "word": unstressed(word.strip()) if code == "uk" else word.strip(),
                 "sense": item.get("sense") or "",
                 "tags": tags,
             }
@@ -273,39 +337,80 @@ def compact_english(entry: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in record.items() if v not in (None, [], "")}
 
 
-def lines(path: Path) -> Iterator[bytes]:
+CHUNK = 4_000  # lines of the extract handled in one task
+WORKERS = min(8, max(1, (os.cpu_count() or 2) // 2))
+
+_english_words: set[str] = set()
+
+
+def _start(english_words: set[str]) -> None:
+    global _english_words
+    _english_words = english_words
+
+
+def wanted_lines(path: Path) -> Iterator[list[bytes]]:
+    """The lines of the extract that name one of the languages, in chunks and in order."""
+    chunk: list[bytes] = []
     with gzip.open(path, "rb") as fh:
-        yield from fh
+        for raw in fh:
+            if WANTED.search(raw):
+                chunk.append(raw)
+                if len(chunk) == CHUNK:
+                    yield chunk
+                    chunk = []
+    if chunk:
+        yield chunk
+
+
+def records(chunk: list[bytes]) -> list[tuple[str, bytes]]:
+    """The records of a chunk with the language of each."""
+    out: list[tuple[str, bytes]] = []
+    for raw in chunk:
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        code = entry.get("lang_code")
+        if (code != "en" and code not in TARGETS) or not is_lemma(entry):
+            continue
+        # English months and the like are proper names in Wiktionary
+        if entry.get("pos") not in POS and not (code in NAMES and entry.get("pos") == "name"):
+            continue
+        if code == "en":
+            if entry.get("word") not in _english_words:
+                continue
+            record = compact_english(entry)
+        else:
+            record = compact_target(entry)
+        out.append((code, (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")))
+    return out
 
 
 def extract(english_words: set[str]) -> dict[str, int]:
-    """Write work/english.jsonl and work/lexicon-<lang>.jsonl; return counts."""
+    """Write work/english.jsonl and work/lexicon-<lang>.jsonl; return counts.
+
+    One process reads the extract and several read its entries; the records keep
+    the order of the extract, so the files are the same whatever the number of them.
+    """
     WORK.mkdir(parents=True, exist_ok=True)
     out = {code: (WORK / f"lexicon-{code}.jsonl").open("wb") for code in TARGETS}
     out["en"] = (WORK / "english.jsonl").open("wb")
     counts = dict.fromkeys(out, 0)
-    try:
-        for raw in lines(WIKTIONARY):
-            if not any(name in raw for name in LANG_NAMES):
-                continue
-            try:
-                entry = json.loads(raw)
-            except ValueError:
-                continue
-            code = entry.get("lang_code")
-            if code not in out or not is_lemma(entry):
-                continue
-            # English months and the like are proper names in Wiktionary
-            if entry.get("pos") not in POS and not (code == "en" and entry.get("pos") == "name"):
-                continue
-            if code == "en":
-                if entry.get("word") not in english_words:
-                    continue
-                record = compact_english(entry)
-            else:
-                record = compact_target(entry)
-            out[code].write((json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8"))
+    waiting: deque[Future[list[tuple[str, bytes]]]] = deque()
+
+    def write(found: list[tuple[str, bytes]]) -> None:
+        for code, line in found:
+            out[code].write(line)
             counts[code] += 1
+
+    try:
+        with ProcessPoolExecutor(WORKERS, initializer=_start, initargs=(english_words,)) as pool:
+            for chunk in wanted_lines(WIKTIONARY):
+                waiting.append(pool.submit(records, chunk))
+                if len(waiting) >= 4 * WORKERS:  # the reader never runs far ahead
+                    write(waiting.popleft().result())
+            while waiting:
+                write(waiting.popleft().result())
     finally:
         for fh in out.values():
             fh.close()

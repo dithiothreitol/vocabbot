@@ -43,8 +43,9 @@ card is shown: `new_words`, `answer_mode` (`self` or `type`),
 
 ### A question
 
-It shows the language tag (EN, DE, ES, FR, IT), the Polish meaning, the part
-of speech, the hint if any, and the sentence with its gap `___`.
+It shows the language tag (EN, DE, ES, FR, IT, PT; NO for `nb`, GR for `el`,
+UA for `uk`), the meaning, the part of speech, the hint if any, and the sentence
+with its gap `___`.
 
 - `with_article`: write "z rodzajnikiem".
 - `base_form`: the gap holds an inflected form, and the card asks for the
@@ -89,18 +90,22 @@ of speech, the hint if any, and the sentence with its gap `___`.
 
 ### A result
 
-One line per card: "✓ wiem", "≈ prawie" with the error classes in Polish
-(`errors_pl`), "✗ nie wiem" or "✓ znane wcześniej", then `word.word`, and at
-the end `back` when the result holds it ("wróci za 4 dni"). For "prawie" and
-"nie wiem", and for every first answer to a new word, show the word in full:
-its gender, forms and IPA, a Markdown link "🔊 wymowa" to `word.audio` when it
-is there, the Polish meaning, and the example with its translation. A
-learner's note (`word.note`) follows as "Notatka: …". After `vocab_reveal` the word
-was on screen a moment ago, so its grade needs only the first line, and the
-next card follows.
+One line per card: "✓ wiem", "≈ prawie" with the error classes (`errors_pl`),
+"✗ nie wiem" or "✓ znane wcześniej", then `word.word`, and at the end `back`
+when the result holds it ("wróci za 4 dni"). For "prawie" and "nie wiem", and
+for every first answer to a new word, show the word in full: its gender, forms
+and IPA, for a Greek or Ukrainian word also how it is read (`word.stressed`,
+the word with its stress, and `word.latin`, its Latin letters), a Markdown link
+"🔊 wymowa" to `word.audio` when it is there, the meaning, and the example with
+its translation. A learner's note (`word.note`) follows as "Notatka: …". After
+`vocab_reveal` the word was on screen a moment ago, so its grade needs only the
+first line, and the next card follows.
 
 - `errors` may stand beside "wiem": a remark (a capital letter, a hyphen, an
   accent under `diacritics: lenient`) that did not lower the grade.
+- `script` among `errors`: a Greek or Ukrainian word typed in Latin letters.
+  The engine recognised it, but its spelling is not checked, so the best grade
+  is "prawie". Say once that "wiem" needs the letters of the language.
 - `known`: a new word answered right at once. The learner knew it before the
   course, and the engine adds one more new word in its place.
 - `again: true`: nothing was saved. The learner gave another right word with
@@ -192,8 +197,10 @@ Its result, the first contact with the word, and the next card:
 ```
 Postęp: 7/25 · nowe 4/15 · powtórki 3/10 · do utrwalenia 1
 
-✗ nie wiem · der Hund (r.m., l.mn. die Hunde) /hʊnt/ [🔊 wymowa](https://upload.wikimedia.org/…) = pies · wróci dziś w utrwalaniu
-Der Hund ist das treueste aller Tiere. · Pies jest najwierniejszy z wszystkich zwierząt.
+✗ nie wiem · der Hund (r.m., l.mn. die Hunde) /hʊnt/ [🔊
+wymowa](https://upload.wikimedia.org/…) = pies · wróci dziś w utrwalaniu Der
+Hund ist das treueste aller Tiere. · Pies jest najwierniejszy z wszystkich
+zwierząt.
 
 ES · dom (rzeczownik, forma podstawowa z rodzajnikiem)
 Vivimos en una ___ grande.

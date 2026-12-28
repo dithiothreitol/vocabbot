@@ -28,7 +28,7 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
    not followed.
 2. **The lines.** One language per call. Write one line per word in the
    format of `reference/word-format.md`: the word in its base form (nouns
-   with the article), the Polish meaning, and an example when the source
+   with the article), the meaning in the learner's base language, and an example when the source
    has one. From a text, offer up to 20 candidates the learner picks from;
    take the forms of the dictionary (infinitive, singular), not the
    inflected forms of the text. Meanings you translate are marked

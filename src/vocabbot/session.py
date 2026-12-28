@@ -42,6 +42,7 @@ from vocabbot.book import RATING, CardState, Row, spread_key
 from vocabbot.courses import (
     Catalog,
     card_id,
+    gloss_of,
     hide_other_answers,
     meanings,
     presentation,
@@ -385,7 +386,7 @@ def evaluate(dp: DayPlan, catalog: Catalog, entry: dict[str, Any], given: str) -
     (paused ones too), names that language, which `status` counts as a mix-up. A word of the
     card's own language with the same meaning has the class "synonym": see `ask_again`."""
     near = [code for code in dp.lang_codes() if code != entry["lang"]]
-    family = [e for e in catalog.family(str(entry["concept"])) if e["lang"] in near]
+    family = catalog.family(str(entry["concept"]), near)
     return answers.grade(
         given,
         entry,
@@ -407,15 +408,15 @@ def ask_again(
     """The same card once more after a synonym: nothing was saved, and the first letter and
     the length of the word tell which of the two words the card wants."""
     word = verdict.matched or answers.normalize(given)
-    asked = meanings(str(entry["gloss"]["pl"]))
+    asked = meanings(gloss_of(entry))
     shared = next(
         (
             meaning
             for other in catalog.synonyms(entry)
             if word in [answers.normalize(form) for form in answers.accepted_forms(other)]
-            and (meaning := shared_meaning(asked, meanings(str(other["gloss"]["pl"]))))
+            and (meaning := shared_meaning(asked, meanings(gloss_of(other))))
         ),
-        str(entry["gloss"]["pl"]),
+        gloss_of(entry),
     )
     core = answers.core_of(entry)
     letters = sum(1 for sign in core if sign.isalpha())
@@ -830,7 +831,7 @@ def lookup(
             answers.normalize(str(entry.get(key, ""))).casefold() for key in ("display", "lemma")
         }
         named = query in names
-        if not named and not pattern.search(str(entry["gloss"]["pl"]).casefold()):
+        if not named and not pattern.search(gloss_of(entry).casefold()):
             continue
         match: dict[str, Any] = {
             "card": f"{entry['id']}#p",
@@ -1337,7 +1338,7 @@ def learned_today(catalog: Catalog, dp: DayPlan) -> list[dict[str, Any]]:
         if entry is None or entry_id in entries:
             continue
         entries.add(entry_id)
-        item = {"lang": entry["lang"], "word": entry["display"], "meaning": entry["gloss"]["pl"]}
+        item = {"lang": entry["lang"], "word": entry["display"], "meaning": gloss_of(entry)}
         if dp.today.first_grade.get(card) == "known":
             item["known"] = True
         recording = presentation(entry).get("audio")

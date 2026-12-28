@@ -14,10 +14,11 @@ import json
 import re
 import urllib.parse
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from vocabbot import assets, store
+from vocabbot import alphabet, assets, store
 from vocabbot.answers import accepted_forms, normalize, rules, split_article
 
 LEVELS = store.LEVELS
@@ -38,21 +39,30 @@ POS = (
     "other",
 )
 FORM_KEYS = (
+    "definite",
     "plural",
     "feminine",
+    "neuter",
+    "present",
     "past",
     "participle",
     "present_1sg",
     "present_3sg",
+    "perfective",
+    "imperfective",
     "comparative",
 )
-# "pl" is a noun used only in the plural, shown with the plural article (die Eltern)
+# "pl" is a noun used only in the plural, shown with the plural article (die Eltern), or alone
+# where the language has none (foreldre, двері)
 GENDERS = {
     "de": ("m", "f", "n", "pl"),
     "es": ("m", "f", "pl"),
     "fr": ("m", "f", "pl"),
     "it": ("m", "f", "pl"),
     "pt": ("m", "f", "pl"),
+    "nb": ("m", "f", "n", "pl"),
+    "el": ("m", "f", "n", "pl"),
+    "uk": ("m", "f", "n", "pl"),
 }
 ENTRY_ID = re.compile(r"^(?P<lang>[a-z]{2})-(?P<concept>c\d{5}|u[0-9a-f]{6})$")
 CARD_ID = re.compile(r"^(?P<entry>[a-z]{2}-(?:c\d{5}|u[0-9a-f]{6}))#(?P<direction>[pr])$")
@@ -158,6 +168,25 @@ def meanings(gloss: str) -> dict[str, str]:
     return out
 
 
+def gloss_of(entry: dict[str, Any]) -> str:
+    """The meaning of an entry in the learner's base language."""
+    return assets.in_base(entry.get("gloss"))
+
+
+def translation_of(entry: dict[str, Any]) -> str | None:
+    """The translation of the entry's sentence into the learner's base language."""
+    return assets.in_base(entry.get("example")) or None
+
+
+def hint_of(entry: dict[str, Any]) -> str | None:
+    """What tells two words with one meaning apart. A hint of the courses is written in Polish
+    and names the English word, which an English meaning holds already."""
+    hint = entry.get("hint")
+    if not isinstance(hint, str) or not hint:
+        return None
+    return hint if entry.get("level") == "own" or assets.base() == "pl" else None
+
+
 def shared_meaning(asked: dict[str, str], other: dict[str, str]) -> str | None:
     """The first meaning of the question that the other word has too.
 
@@ -171,7 +200,11 @@ def shared_meaning(asked: dict[str, str], other: dict[str, str]) -> str | None:
 
 
 class Catalog:
-    """All entries a learner can meet: installed courses and own words."""
+    """All entries a learner can meet: installed courses and own words.
+
+    The course of a language is read when something first asks for it, so a call
+    of the program reads the languages of the plan and not every installed one.
+    """
 
     def __init__(
         self,
@@ -181,93 +214,119 @@ class Catalog:
     ) -> None:
         """`base` is a catalog of the same courses already in memory: this one shares its
         course entries (they are never changed) and adds only the learner's own words."""
+        if base is None and learner is not None:
+            base = Catalog(root)
         self.base = base
         self.root: assets.Resource = (
             base.root if base is not None else root if root is not None else assets.course_root()
         )
         self.learner = learner
-        self.problems: list[str] = []
-        self._loaded = False
+        self._problems: list[str] = []
         self._entries: dict[str, dict[str, Any]] = {}
+        self._concepts: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # the courses: the files of every language and level, and what was read of them
+        self._files: dict[str, dict[str, assets.Resource]] | None = None
+        self._meta: dict[str, dict[str, Any]] = {}
+        self._read: set[str] = set()
         self._course: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        # for a base language and a course, the entries by part of speech and meaning;
+        # built when first asked for
+        self._by_meaning: dict[tuple[str, str], dict[tuple[str, str], list[dict[str, Any]]]] = {}
+        # the learner's part
+        self._own_read = learner is None
         self._own: dict[str, list[dict[str, Any]]] = defaultdict(list)
         # own words and course words the learner moved forward, in the order of own.jsonl
         self._first: dict[str, list[str]] = defaultdict(list)
-        self._concepts: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        self._meta: dict[str, dict[str, Any]] = {}
-        # course entries by language, part of speech and meaning; built when first asked for
-        self._by_meaning: dict[tuple[str, str, str], list[dict[str, Any]]] | None = None
 
     # ---------------------------------------------------------------- loading
 
-    def _load(self) -> None:
-        if self._loaded:
-            return
-        self._loaded = True
+    def load(self) -> None:
+        """Reads every course and the own words at once, as a server does when it starts."""
         if self.base is not None:
-            self.base._load()
-            self.problems = list(self.base.problems)
-            self._entries = dict(self.base._entries)
-            self._course = self.base._course
-            self._concepts = defaultdict(list, self.base._concepts)
-            self._meta = self.base._meta
-        elif self.root.is_dir():
-            for folder in sorted(self.root.iterdir(), key=lambda item: item.name):
+            self.base.load()
+        else:
+            for lang in self._installed_files():
+                self._read_course(lang)
+        self._read_own()
+
+    def _installed_files(self) -> dict[str, dict[str, assets.Resource]]:
+        if self._files is None:
+            files: dict[str, dict[str, assets.Resource]] = {}
+            folders = self.root.iterdir() if self.root.is_dir() else ()
+            for folder in sorted(folders, key=lambda item: item.name):
                 if not folder.is_dir() or not (folder / "meta.json").is_file():
                     continue
-                lang = folder.name
-                self._meta[lang] = assets.read_json(folder / "meta.json")
-                for level in LEVELS:
-                    resource = folder / f"{level}.jsonl"
-                    if resource.is_file():
-                        self._add_lines(
-                            resource.read_text(encoding="utf-8"), f"{lang}/{level}", own=False
-                        )
-        if self.learner is not None:
-            courses = self.learner / "courses"
-            if courses.is_dir():
-                for folder in sorted(courses.iterdir()):
-                    own = folder / "own.jsonl"
-                    if own.is_file():
-                        rows, damaged = store.read_jsonl(own)
-                        for number in damaged:
-                            self.problems.append(
-                                f"{folder.name}/own.jsonl line {number} is damaged"
-                            )
-                        for row in own_order(current_own(rows)):
-                            if "ref" in row:
-                                self._add_ref(row, folder.name)
-                            else:
-                                self._add(row, own=True)
-        if self.base is None:
-            for items in self._course.values():
+                self._meta[folder.name] = assets.read_json(folder / "meta.json")
+                levels = {level: folder / f"{level}.jsonl" for level in LEVELS}
+                files[folder.name] = {k: path for k, path in levels.items() if path.is_file()}
+            self._files = files
+        return self._files
+
+    def _read_course(self, lang: str) -> None:
+        if lang in self._read:
+            return
+        self._read.add(lang)
+        for level, resource in self._installed_files().get(lang, {}).items():
+            for entry in self._rows(resource.read_text(encoding="utf-8"), f"{lang}/{level}"):
+                self._add(entry, own=False)
+        for (code, _), items in self._course.items():
+            if code == lang:
                 items.sort(key=lambda e: int(e.get("rank", 0)))
 
-    def _add_ref(self, row: dict[str, Any], lang: str) -> None:
-        """A course word the learner moved forward with `words add`."""
-        ref = row.get("ref")
-        entry = self._entries.get(ref) if isinstance(ref, str) else None
-        if entry is None or entry.get("lang") != lang:
-            self.problems.append(f"{lang}/own.jsonl names {ref!r}, which is not a {lang} entry")
-        elif ref not in self._first[lang]:
-            self._first[lang].append(str(ref))
-
-    def _add_lines(self, text: str, label: str, own: bool) -> None:
+    def _rows(self, text: str, label: str) -> list[dict[str, Any]]:
+        """The entries of a course file. Read as one document the rows share the strings of
+        their keys, which takes a third less memory; a damaged file is read line by line."""
+        body = text.rstrip("\n")
+        try:
+            rows = json.loads("[" + body.replace("\n", ",") + "]")
+        except ValueError:
+            rows = []
+        if len(rows) == body.count("\n") + 1:
+            return [row for row in rows if isinstance(row, dict)]
+        rows = []
         for number, line in enumerate(text.split("\n"), 1):
             if not line.strip():
                 continue
             try:
                 entry = json.loads(line)
             except ValueError:
-                self.problems.append(f"{label} line {number} is damaged")
+                self._problems.append(f"{label} line {number} is damaged")
                 continue
             if isinstance(entry, dict):
-                self._add(entry, own=own)
+                rows.append(entry)
+        return rows
+
+    def _read_own(self) -> None:
+        if self._own_read or self.learner is None:
+            return
+        self._own_read = True
+        courses = self.learner / "courses"
+        for folder in sorted(courses.iterdir()) if courses.is_dir() else ():
+            own = folder / "own.jsonl"
+            if not own.is_file():
+                continue
+            rows, damaged = store.read_jsonl(own)
+            for number in damaged:
+                self._problems.append(f"{folder.name}/own.jsonl line {number} is damaged")
+            for row in own_order(current_own(rows)):
+                if "ref" in row:
+                    self._add_ref(row, folder.name)
+                else:
+                    self._add(row, own=True)
+
+    def _add_ref(self, row: dict[str, Any], lang: str) -> None:
+        """A course word the learner moved forward with `words add`."""
+        ref = row.get("ref")
+        entry = self.entry(ref) if isinstance(ref, str) else None
+        if entry is None or entry.get("lang") != lang:
+            self._problems.append(f"{lang}/own.jsonl names {ref!r}, which is not a {lang} entry")
+        elif ref not in self._first[lang]:
+            self._first[lang].append(str(ref))
 
     def _add(self, entry: dict[str, Any], own: bool) -> None:
         entry_id = entry.get("id")
-        if not isinstance(entry_id, str) or entry_id in self._entries:
-            self.problems.append(f"entry {entry_id!r} is missing an id or appears twice")
+        if not isinstance(entry_id, str) or self.entry(entry_id) is not None:
+            self._problems.append(f"entry {entry_id!r} is missing an id or appears twice")
             return
         self._entries[entry_id] = entry
         if own:
@@ -276,26 +335,32 @@ class Catalog:
         else:
             self._course[(str(entry.get("lang")), str(entry.get("level")))].append(entry)
         if isinstance(entry.get("concept"), str):
-            # a new list, so a catalog that shares the lists of its base never changes them
-            concept = entry["concept"]
-            self._concepts[concept] = [*self._concepts.get(concept, []), entry]
+            self._concepts[entry["concept"]].append(entry)
 
     # ---------------------------------------------------------------- reading
 
+    @property
+    def problems(self) -> list[str]:
+        """What is wrong in the files of the courses and of the own words."""
+        self.load()
+        return [*(self.base.problems if self.base is not None else ()), *self._problems]
+
     def installed(self) -> dict[str, list[str]]:
         """Course languages and their levels."""
-        self._load()
-        out: dict[str, list[str]] = {}
-        for lang in self._meta:
-            out[lang] = [level for level in LEVELS if self._course.get((lang, level))]
-        return out
+        if self.base is not None:
+            return self.base.installed()
+        return {lang: list(levels) for lang, levels in self._installed_files().items()}
 
     def meta(self, lang: str) -> dict[str, Any]:
-        self._load()
+        if self.base is not None:
+            return self.base.meta(lang)
+        self._installed_files()
         return self._meta.get(lang, {})
 
     def course(self, lang: str, levels: list[str]) -> list[dict[str, Any]]:
-        self._load()
+        if self.base is not None:
+            return self.base.course(lang, levels)
+        self._read_course(lang)
         out: list[dict[str, Any]] = []
         for level in LEVELS:
             if level in levels:
@@ -303,66 +368,79 @@ class Catalog:
         return out
 
     def own(self, lang: str) -> list[dict[str, Any]]:
-        self._load()
+        self._read_own()
         return list(self._own.get(lang, []))
 
     def first(self, lang: str) -> list[dict[str, Any]]:
         """Entries that come before the course: own words and course words moved forward."""
-        self._load()
-        return [self._entries[entry_id] for entry_id in self._first.get(lang, [])]
+        self._read_own()
+        found = (self.entry(entry_id) for entry_id in self._first.get(lang, []))
+        return [entry for entry in found if entry is not None]
 
     def moved_forward(self, lang: str) -> set[str]:
         """Ids of course entries the learner moved forward."""
-        self._load()
-        own = {str(e["id"]) for e in self._own.get(lang, [])}
+        own = {str(e["id"]) for e in self.own(lang)}
         return {entry_id for entry_id in self._first.get(lang, []) if entry_id not in own}
 
     def entry(self, entry_id: str) -> dict[str, Any] | None:
-        self._load()
+        """The entry of an id, which begins with the code of its language."""
+        self._read_own()
+        if self.base is None:
+            self._read_course(entry_id.partition("-")[0])
+        elif entry_id not in self._entries:
+            return self.base.entry(entry_id)
         return self._entries.get(entry_id)
 
     def card(self, card: str) -> dict[str, Any] | None:
         match = CARD_ID.match(card)
         return self.entry(match["entry"]) if match else None
 
-    def family(self, concept: str) -> list[dict[str, Any]]:
-        self._load()
-        return list(self._concepts.get(concept, []))
+    def family(self, concept: str, langs: Iterable[str] | None = None) -> list[dict[str, Any]]:
+        """The words of a concept, in these languages or in all: by language, and the own
+        words last. Only the courses of these languages are read."""
+        names = None if langs is None else sorted(set(langs))
+        if self.base is not None:
+            self._read_own()
+            own = self._concepts.get(concept, ())
+            found = self.base.family(concept, names)
+            return [*found, *(e for e in own if names is None or e.get("lang") in names)]
+        names = list(self._installed_files()) if names is None else names
+        for lang in names:
+            self._read_course(lang)
+        family = self._concepts.get(concept, ())
+        return [e for lang in names for e in family if e.get("lang") == lang]
 
     def entries(self) -> list[dict[str, Any]]:
-        self._load()
-        return list(self._entries.values())
+        self.load()
+        return [*(self.base.entries() if self.base is not None else ()), *self._entries.values()]
 
-    def _meaning_index(self) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+    def _meaning_index(self, lang: str) -> dict[tuple[str, str], list[dict[str, Any]]]:
         if self.base is not None:
-            return self.base._meaning_index()
-        if self._by_meaning is None:
-            self._load()
-            index: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
-            for (lang, _), items in list(self._course.items()):
-                for entry in items:
-                    for meaning in meanings(str(entry["gloss"]["pl"])):
-                        index[(lang, str(entry.get("pos")), meaning)].append(entry)
-            self._by_meaning = dict(index)
-        return self._by_meaning
+            return self.base._meaning_index(lang)
+        key = (assets.base(), lang)
+        if key not in self._by_meaning:
+            index: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+            for entry in self.course(lang, list(LEVELS)):
+                for meaning in meanings(gloss_of(entry)):
+                    index[(str(entry.get("pos")), meaning)].append(entry)
+            self._by_meaning[key] = dict(index)
+        return self._by_meaning[key]
 
     def synonyms(self, entry: dict[str, Any]) -> list[dict[str, Any]]:
         """Other entries of the language that share a meaning of the question and the part of
         speech, so their words are right translations too ("author" beside "writer")."""
         lang, pos = str(entry["lang"]), str(entry.get("pos"))
-        asked = meanings(str(entry["gloss"]["pl"]))
-        index = self._meaning_index()
+        asked = meanings(gloss_of(entry))
+        index = self._meaning_index(lang)
         near = {
-            str(other["id"]): other
-            for meaning in asked
-            for other in index.get((lang, pos, meaning), [])
+            str(other["id"]): other for meaning in asked for other in index.get((pos, meaning), [])
         }
         near.update({str(e["id"]): e for e in self.own(lang) if str(e.get("pos")) == pos})
         near.pop(str(entry["id"]), None)
         return [
             other
             for other in near.values()
-            if shared_meaning(asked, meanings(str(other["gloss"]["pl"]))) is not None
+            if shared_meaning(asked, meanings(gloss_of(other))) is not None
         ]
 
 
@@ -420,25 +498,26 @@ def needs_article(entry: dict[str, Any]) -> bool:
 
 def question(entry: dict[str, Any], direction: str) -> dict[str, Any]:
     """What the learner sees before answering. It never holds the answer."""
-    example = entry.get("example") or {}
     if direction == "p":
         out: dict[str, Any] = {
             "ask": "word",
-            "meaning": entry["gloss"]["pl"],
+            "meaning": gloss_of(entry),
             "pos": entry.get("pos"),
             "with_article": needs_article(entry),
         }
-        if entry.get("hint"):
-            out["hint"] = entry["hint"]
+        hint = hint_of(entry)
+        if hint:
+            out["hint"] = hint
         sentence = gap_sentence(entry)
         if sentence:
             out["sentence"] = sentence
-            out["sentence_pl"] = example.get("pl")
+            out["sentence_pl"] = translation_of(entry)
             if not _in_base_form(entry):
                 # the sentence needs "gehe" or "der Ecke", the card asks for "gehen", "die Ecke"
                 out["base_form"] = True
         return out
-    out = {"ask": "meaning", "word": entry["display"], "pos": entry.get("pos")}
+    out = {"ask": "meaning", "word": entry["display"], "pos": entry.get("pos"), **reading(entry)}
+    example = entry.get("example") or {}
     if example.get("text"):
         out["sentence"] = example["text"]
     return out
@@ -482,16 +561,34 @@ def hide_other_answers(catalog: Catalog, items: list[dict[str, Any]]) -> None:
                 break
 
 
+def reading(entry: dict[str, Any]) -> dict[str, str]:
+    """How a word in another alphabet is read: the stressed spelling of a Ukrainian word and
+    the word in Latin letters. Nothing for a language written in Latin letters."""
+    out: dict[str, str] = {}
+    stressed = entry.get("stressed")
+    if isinstance(stressed, str) and stressed:
+        out["stressed"] = stressed
+    latin = alphabet.romanize(out.get("stressed", str(entry["display"])), str(entry["lang"]))
+    if latin:
+        out["latin"] = latin
+    return out
+
+
 def presentation(entry: dict[str, Any]) -> dict[str, Any]:
     """Everything about a word: shown when a new word is introduced and after an answer."""
     out: dict[str, Any] = {
         "word": entry["display"],
-        "meaning": entry["gloss"]["pl"],
+        "meaning": gloss_of(entry),
         "pos": entry.get("pos"),
+        **reading(entry),
     }
-    for key in ("gender", "ipa", "hint"):
-        if entry.get(key):
-            out[key] = entry[key]
+    for key, value in (
+        ("gender", entry.get("gender")),
+        ("ipa", entry.get("ipa")),
+        ("hint", hint_of(entry)),
+    ):
+        if value:
+            out[key] = value
     recording = entry.get("audio")
     if isinstance(recording, str) and AUDIO_FILE.match(recording):
         out["audio"] = audio_url(recording)
@@ -503,8 +600,9 @@ def presentation(entry: dict[str, Any]) -> dict[str, Any]:
     example = entry.get("example") or {}
     if example.get("text"):
         out["example"] = example["text"]
-        if example.get("pl"):
-            out["example_pl"] = example["pl"]
+        translated = translation_of(entry)
+        if translated:
+            out["example_pl"] = translated
     return out
 
 
@@ -542,12 +640,8 @@ def entry_problems(entry: dict[str, Any], *, own: bool = False) -> list[str]:
     if not isinstance(entry.get("lemma"), str) or not entry["lemma"].strip():
         problems.append("lemma is missing")
     gloss = entry.get("gloss")
-    if (
-        not isinstance(gloss, dict)
-        or not isinstance(gloss.get("pl"), str)
-        or not gloss["pl"].strip()
-    ):
-        problems.append("gloss.pl is missing")
+    if not isinstance(gloss, dict) or not _texts_of(gloss):
+        problems.append("gloss is missing")
     if pos == "noun" and lang in GENDERS:
         problems += _noun_problems(entry, str(lang), display)
     accept = entry.get("accept", [])
@@ -558,6 +652,11 @@ def entry_problems(entry: dict[str, Any], *, own: bool = False) -> list[str]:
         k not in FORM_KEYS or not isinstance(v, str) or not v.strip() for k, v in forms.items()
     ):
         problems.append(f"forms may only hold {', '.join(FORM_KEYS)} as text")
+    stressed = entry.get("stressed")
+    if stressed is not None and (
+        not isinstance(stressed, str) or normalize(stressed) != normalize(display)
+    ):
+        problems.append("stressed must be the word itself with its stress marked")
     # pronunciation and an example are wanted, not required: course check counts them
     ipa = entry.get("ipa")
     if ipa is not None and (not isinstance(ipa, str) or not IPA.match(ipa)):
@@ -578,13 +677,21 @@ def entry_problems(entry: dict[str, Any], *, own: bool = False) -> list[str]:
     return problems
 
 
+def _texts_of(value: dict[str, Any]) -> list[str]:
+    """The base languages a meaning or a translation is written in."""
+    return [c for c in assets.BASES if isinstance(value.get(c), str) and value[c].strip()]
+
+
 def _noun_problems(entry: dict[str, Any], lang: str, display: str) -> list[str]:
     lang_rules = rules(lang)
     gender = entry.get("gender")
     if gender not in GENDERS[lang]:
         return [f"gender must be one of {', '.join(GENDERS[lang])}"]
+    if not lang_rules.articles:
+        return []  # Ukrainian: the gender stands beside the word
     if entry.get("bare"):
-        if split_article(display, lang_rules)[0] is not None or gender == "pl":
+        plural = gender == "pl" and bool(lang_rules.plural_articles)
+        if split_article(display, lang_rules)[0] is not None or plural:
             return ["a noun marked bare is shown without an article"]
         return []
     article, core = split_article(display, lang_rules)
@@ -620,8 +727,8 @@ def _example_problems(example: Any) -> list[str]:
         problems.append("example.gap is missing")
     elif len(_gap_pattern(gap).findall(text)) != 1:
         problems.append(f"example.gap {gap!r} must appear once as a whole word in the text")
-    if not isinstance(example.get("pl"), str) or not example["pl"].strip():
-        problems.append("example.pl is missing")
+    if not _texts_of(example):
+        problems.append("example has no translation")
     return problems
 
 
@@ -632,8 +739,9 @@ def check(catalog: Catalog) -> dict[str, Any]:
     counts: dict[str, dict[str, int]] = defaultdict(dict)
     coverage: dict[str, Counter[str]] = defaultdict(Counter)
     seen_rank: set[tuple[str, str, int]] = set()
-    meanings: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    meanings: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     entries = catalog.entries()
+    bases = {lang: list(catalog.meta(lang).get("bases") or []) for lang in catalog.installed()}
     ids = {str(e.get("id")) for e in entries}
     for entry in entries:
         own = entry.get("level") == "own" or str(entry.get("id", "")).split("-")[-1].startswith("u")
@@ -651,15 +759,23 @@ def check(catalog: Catalog) -> dict[str, Any]:
             if key in seen_rank:
                 errors.append(f"{label}: rank {entry['rank']} appears twice in {lang}/{level}")
             seen_rank.add(key)
-        gloss = entry.get("gloss")
-        if isinstance(gloss, dict) and isinstance(gloss.get("pl"), str):
-            # the question shows the part of speech, so only the same meaning and part clash
-            meanings[(lang, gloss["pl"].strip().casefold(), str(entry.get("pos")))].append(entry)
+        gloss, example = entry.get("gloss"), entry.get("example")
+        if isinstance(gloss, dict):
+            for code in _texts_of(gloss):
+                # the question shows the part of speech: only the same meaning and part clash
+                meaning = gloss[code].strip().casefold()
+                meanings[(lang, code, meaning, str(entry.get("pos")))].append(entry)
+        for code in () if own else bases.get(lang, ()):
+            for name, value in (("gloss", gloss), ("example", example)):
+                if isinstance(value, dict) and code not in _texts_of(value):
+                    errors.append(f"{label}: {name}.{code} is missing")
         for other in entry.get("confusable", []) or []:
             if other not in ids:
                 errors.append(f"{label}: confusable {other!r} is not an entry")
-    for (lang, meaning, _), same in meanings.items():
-        if len(same) > 1 and not all(e.get("hint") for e in same):
+    for (lang, code, meaning, _), same in meanings.items():
+        # the hints of a course are Polish, so its English meanings have to differ themselves
+        told_apart = all(e.get("hint") and (code == "pl" or e.get("level") == "own") for e in same)
+        if len(same) > 1 and not told_apart:
             names = ", ".join(str(e.get("id")) for e in same)
             message = f"{lang}: {names} share the meaning {meaning!r} and need a hint each"
             # a clash with an own word is the learner's to settle; the courses stay valid

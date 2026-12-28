@@ -5,7 +5,8 @@ Every concept enters the courses through a decision: the model review
 wins where both decide). A decision names the sense, the Polish meaning and the
 equivalents in the course languages with their gender. The builder adds
 article, forms and pronunciation from the Wiktionary entries, makes the
-Brazilian word or spelling of a Portuguese entry a right answer, chooses an
+Brazilian word or spelling of a Portuguese entry and the other article of a
+Norwegian noun a right answer, marks the stress of Ukrainian words, chooses an
 example sentence with a Polish translation (the decisions of the example
 review live in tools/courses/examples.jsonl), orders every level by frequency
 after the editors' starting list, and writes one course file per language and
@@ -16,8 +17,10 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
 import wordfreq
@@ -29,13 +32,15 @@ from concepts import EDITOR_POS, Concept
 from concepts import read as read_concepts
 from sources import COURSES, LANGUAGE_RULES, TOOLS, WORK
 from tatoeba import Corpus, course_links, polish_links, read_sentences, tokens
-from wiktionary import load
+from wiktionary import load, unstressed
 
-LANGS = ("en", "de", "es", "fr", "it", "pt")
-TARGETS = ("de", "es", "fr", "it", "pt")
+LANGS = ("en", "de", "es", "fr", "it", "pt", "nb", "el", "uk")
+TARGETS = LANGS[1:]
 # the languages the review chose in one pass; a language added later has its own file
 FIRST_TARGETS = ("de", "es", "fr")
-ADDED_REVIEWS = {"it": TOOLS / "review-it.jsonl", "pt": TOOLS / "review-pt.jsonl"}
+ADDED_REVIEWS = {
+    lang: TOOLS / f"review-{lang}.jsonl" for lang in TARGETS if lang not in FIRST_TARGETS
+}
 COURSE_POS = {"intj": "interj"}
 ARTICLES = {
     "de": {"m": "der", "f": "die", "n": "das"},
@@ -43,12 +48,18 @@ ARTICLES = {
     "fr": {"m": "le", "f": "la"},
     "it": {"m": "il", "f": "la"},
     "pt": {"m": "o", "f": "a"},
+    # the definite article of Norwegian is an ending, so the indefinite one shows the gender
+    "nb": {"m": "en", "f": "ei", "n": "et"},
+    "el": {"m": "ο", "f": "η", "n": "το"},
 }
+# the genders of a language without articles; its nouns stand alone
+GENDERS_ALONE = {"uk": ("m", "f", "n")}
 PLURAL_ARTICLES = {
     "de": "die",
     "es": {"m": "los", "f": "las"},
     "fr": "les",
     "pt": {"m": "os", "f": "as"},
+    "el": {"m": "οι", "f": "οι", "n": "τα"},
 }
 IT_VOWEL = tuple("aeiouhàèéìíòóùú")
 IT_PLURAL = ("i", "gli", "le")
@@ -123,6 +134,39 @@ ARTICLE_WORDS = {
         "duns",
         "dumas",
     },
+    "nb": {"en", "ei", "et"},
+    # every case, and the contractions with σε: στο σπίτι
+    "el": {
+        "ο",
+        "η",
+        "το",
+        "οι",
+        "τα",
+        "τον",
+        "την",
+        "τη",
+        "του",
+        "της",
+        "των",
+        "τους",
+        "τις",
+        "στον",
+        "στην",
+        "στη",
+        "στο",
+        "στους",
+        "στις",
+        "στα",
+        "ένας",
+        "έναν",
+        "ένα",
+        "ενός",
+        "μια",
+        "μία",
+        "μιας",
+        "μίας",
+    },
+    "uk": set(),
     "en": set(),
 }
 VOWEL_START = tuple("aeiouyàâäéèêëîïôöûüœæ")
@@ -203,7 +247,9 @@ OVERRIDES = TOOLS / "overrides.json"
 EDITOR = TOOLS / "editor.jsonl"
 EXAMPLES = TOOLS / "examples.jsonl"
 GENERATED = TOOLS / "generated.jsonl"
-VERSION = "2026.12.2"  # raise it with every change of the sources or of the rules
+ENGLISH_GLOSSES = TOOLS / "english-glosses.jsonl"
+ENGLISH_SENTENCES = TOOLS / "english-sentences.jsonl"
+VERSION = "2026.12.3"  # raise it with every change of the sources or of the rules
 MAX_ACCEPT = 3
 # parts of speech that count as function words when a level is put in order
 FUNCTION_POS = frozenset({"prep", "pron", "conj", "det", "particle"})
@@ -216,6 +262,7 @@ PLURAL_ONLY_ARTICLES = {
     "fr": ("les",),
     "it": IT_PLURAL,
     "pt": ("os", "as"),
+    "el": ("οι", "τα"),
 }
 # A sentence with one of these words never becomes an example, whatever the
 # example review says; the review judges everything else, including violence.
@@ -232,6 +279,12 @@ VULGAR_WORDS = {
     r"fottut\w*|fott\w*|culo|figa|fica|sesso|sessual\w*|sexy|porc[oa]\s+dio",
     "pt": r"merd\w*|porra|caralh\w*|fod[ae]\w*|fodid\w*|put[ao]s?|cona|conas|buceta\w*|cu|cus|"
     r"pi[rç]oca\w*|cabr[ãõ]\w*|paneleiro\w*|punheta\w*|sexo|sexua\w*|sexy",
+    "nb": r"faen|fan|helvete|jævl\w*|dritt\w*|dritsekk\w*|hore[rn]?|ludder|fitte\w*|kuk\w*|pikk\w*|"
+    r"knull\w*|pul(?:e|er|te|t)|rass|ræv\w*|sex\w*|seksuel\w*|porno\w*",
+    "el": r"γαμ[ώάη]\w*|γαμι\w*|μαλάκ\w*|μαλακ[ίι]\w*|πουτάν\w*|πουτσ\w*|πούτσ\w*|καύλ\w*|καβλ\w*|"
+    r"κώλο\w*|σκατ\w*|καριόλ\w*|μουν[ίι]\w*|πόρν\w*|σεξ|σεξουαλικ\w*|σέξι|αρχίδ\w*",
+    "uk": r"бля\w*|хуй\w*|хує\w*|пизд\w*|їб\w*|єб\w*|йоб\w*|курв\w*|сук[аиоу]|лайн\w*|гівн\w*|"
+    r"срак\w*|дуп[аиоу]|повій\w*|шлюх\w*|секс\w*|порно\w*",
     "pl": r"kurw\w*|chuj\w*|huj\w*|pierdol\w*|pierdziel\w*|jeb\w*|zajeb\w*|pizd\w*|dziwk\w*|"
     r"skurwysyn\w*|cip\w*|seks\w*|fiut\w*|kutas\w*|dupa|dupy|dupie|dupę|dupą|dupek|dupka",
 }
@@ -320,10 +373,15 @@ class Lexicon:
         records = self.by_word.get(word, [])
         found = next((r for r in records if r.get("pos") == pos), None)
         if found is None:
+            if pos == "noun":
+                # Greek months and the like are proper names in Wiktionary
+                found = next((r for r in records if r.get("pos") == "name"), None)
+                if found is not None:
+                    return found
             for prefix in ("sich ", "se ", "s'", "się "):
                 if word.startswith(prefix):
                     return self.find(word[len(prefix) :], pos)
-            for suffix in (" się", "-se"):
+            for suffix in (" się", "-se", " seg"):
                 if word.endswith(suffix):
                     return self.find(word[: -len(suffix)], pos)
         return found
@@ -522,6 +580,8 @@ def plural_display(lang: str, gender: str, plural: str) -> str:
         return (
             f"gli {plural}" if italian_lo(plural) or lower.startswith(IT_VOWEL) else f"i {plural}"
         )
+    if lang not in PLURAL_ARTICLES:
+        return plural  # Norwegian and Ukrainian: hus, кни́ги
     article = PLURAL_ARTICLES[lang]
     if isinstance(article, dict):
         article = article.get(gender, "los")
@@ -542,6 +602,7 @@ class Word:
     frequency: float = 0.0
     bare: bool = False  # a noun shown without an article (Spanish and French months)
     variant: str | None = None  # the word of the variety the course does not teach (o ônibus)
+    stressed: str | None = None  # a Ukrainian word with its stress marked (кни́га)
 
 
 def target_word(
@@ -600,6 +661,14 @@ REGULAR_ADJECTIVE_PT = re.compile(r"\w+(?:[ai]d|os|iv|[ií]c|[óá]ri|ent|ssim)o
 def target_forms(
     lang: str, pos: str, gender: str | None, record: dict[str, Any], word: str
 ) -> dict[str, str]:
+    if lang in OWN_FORMS:
+        found = OWN_FORMS[lang](pos, gender, record)
+        return {
+            key: value
+            for key, value in found.items()
+            # sjalu is its own neuter, and some tables of Wiktionary give a romanization
+            if unstressed(value) != word and not FOREIGN.get(lang, NOTHING).search(value)
+        }
     forms: dict[str, str] = {}
     if pos == "noun" and record.get("plural") and gender:
         plural = record["plural"][0]
@@ -632,6 +701,77 @@ def target_forms(
     return forms
 
 
+def usual(variants: list[str], lang: str) -> str | None:
+    """The variant people write most: "vasket" before "vaska", "boken" beside "boka"."""
+    real = [v for v in variants if v != "-"]
+    return max(real, key=lambda v: zipf(unstressed(v), lang)) if real else None
+
+
+def norwegian_forms(pos: str, gender: str | None, record: dict[str, Any]) -> dict[str, str]:
+    """huset, hus; stort, større; gjør, gjorde, har gjort."""
+    found: dict[str, str | None] = {}
+    if pos == "noun" and gender:
+        definite = record.get("definite", [])
+        if gender == "f":  # ei bok goes with boka
+            definite = [d for d in definite if d.endswith("a")] or definite
+        found = {
+            "definite": usual(definite, "nb"),
+            "plural": usual(record.get("plural", []), "nb"),
+        }
+    elif pos == "adj":
+        found = {
+            "neuter": usual(record.get("neuter", []), "nb"),
+            "comparative": usual(record.get("comparative", []), "nb"),
+        }
+    elif pos == "verb":
+        participle = usual(record.get("participle", []), "nb")
+        found = {
+            "present": usual(record.get("present", []), "nb"),
+            "past": usual(record.get("past", []), "nb"),
+            "participle": f"har {participle}" if participle else None,
+        }
+    return {key: value for key, value in found.items() if value}
+
+
+def greek_forms(pos: str, gender: str | None, record: dict[str, Any]) -> dict[str, str]:
+    """τα σπίτια; μεγάλη, μεγάλο; έκανα."""
+    found: dict[str, str | None] = {}
+    if pos == "noun" and gender:
+        plural = usual(record.get("plural", [])[:1], "el")
+        found = {"plural": plural_display("el", gender, plural) if plural else None}
+    elif pos == "adj":
+        found = {
+            "feminine": usual(record.get("feminine", [])[:1], "el"),
+            "neuter": usual(record.get("neuter", [])[:1], "el"),
+        }
+    elif pos == "verb":
+        found = {"past": usual(record.get("past", [])[:1], "el")}
+    return {
+        key: value for key, value in found.items() if value and " " not in value.split(" ", 1)[-1]
+    }
+
+
+def ukrainian_forms(pos: str, gender: str | None, record: dict[str, Any]) -> dict[str, str]:
+    """кни́ги; вели́ка, вели́ке; the other verb of the pair of aspects, зроби́ти."""
+    found: dict[str, str | None] = {}
+    if pos == "noun" and gender:
+        found = {"plural": usual(record.get("plural", [])[:1], "uk")}
+    elif pos == "adj":
+        found = {
+            "feminine": usual(record.get("feminine", [])[:1], "uk"),
+            "neuter": usual(record.get("neuter", [])[:1], "uk"),
+        }
+    elif pos == "verb":
+        found = {
+            aspect: usual(record.get(aspect, []), "uk") for aspect in ("perfective", "imperfective")
+        }
+    return {key: value for key, value in found.items() if value}
+
+
+NOTHING = re.compile(r"(?!)")
+INVISIBLE = re.compile("[\u200b-\u200f\u2028\u2029\ufeff\u00ad]")
+FOREIGN = {"el": re.compile(r"[a-zA-Z()]"), "uk": re.compile(r"[a-zA-Z()]")}
+OWN_FORMS = {"nb": norwegian_forms, "el": greek_forms, "uk": ukrainian_forms}
 ITALIAN_STRESS = str.maketrans("àèéìíòóùú", "aeeiioouu")
 
 
@@ -702,9 +842,13 @@ def split_display(text: str, lang: str) -> tuple[str | None, str]:
     if lang in ("fr", "it") and text.casefold().startswith("l'"):
         return "l'", text[2:].strip()
     head, sep, rest = text.partition(" ")
-    heads = {"it": {"il", "lo", "la"}, "pt": {"o", "a"}}.get(
-        lang, {"der", "die", "das", "el", "la", "le"}
-    )
+    heads = {
+        "it": {"il", "lo", "la"},
+        "pt": {"o", "a"},
+        "nb": {"en", "ei", "et"},
+        "el": {"ο", "η", "το"},
+        "uk": set(),
+    }.get(lang, {"der", "die", "das", "el", "la", "le"})
     if sep and head.casefold() in heads:
         return head.casefold(), rest.strip()
     return None, text
@@ -775,8 +919,21 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
     text = " ".join(str(decision.get("word", "")).split())
     if not text:
         return None
+    if lang == "uk":
+        text = unstressed(text)
     plural = plural_noun(lang, text, decision, lexicon) if pos == "noun" else None
-    if pos == "noun" and decision.get("bare"):
+    if pos == "noun" and (
+        lang in GENDERS_ALONE or (lang == "nb" and decision.get("gender") == "pl")
+    ):
+        # Ukrainian has no articles, and a Norwegian noun of the plural takes none
+        gender = decision.get("gender")
+        record = lexicon.find(text, "noun")
+        if gender != "pl" and plural_only(record):
+            gender = "pl"
+        if gender not in (*GENDERS_ALONE.get(lang, ()), "pl"):
+            return None
+        word = Word(lang, text, text, gender, bare=lang not in GENDERS_ALONE)
+    elif pos == "noun" and decision.get("bare"):
         # "enero", "janvier": months go without an article in Spanish and French
         gender = decision.get("gender")
         if gender not in ARTICLES[lang]:
@@ -791,7 +948,7 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
         record = lexicon.find(word.lemma, "noun")
     elif pos == "noun":
         plural_heads = PLURAL_ARTICLES_ANY | (
-            set(PLURAL_ONLY_ARTICLES[lang]) if lang in ("it", "pt") else set()
+            set(PLURAL_ONLY_ARTICLES[lang]) if lang in ("it", "pt", "el") else set()
         )
         if text.split()[0].casefold() in plural_heads or decision.get("gender") == "none":
             return None  # a noun the course would have to show in the plural
@@ -815,6 +972,11 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
         word = Word(lang, text, text)
     also = [" ".join(str(a).split()) for a in decision.get("also", [])]
     word.accept = [a for a in also if a and a.casefold() != word.display.casefold()][:MAX_ACCEPT]
+    if lang == "nb":
+        word.accept = both_genders(word, record)
+    if lang == "uk":
+        word.accept = [unstressed(a) for a in word.accept]
+        word.stressed = stressed_spelling(word.lemma, lexicon)
     if record:
         word.ipa = valid_ipa(record.get("ipa"))
         word.audio = own_recording(record, word.lemma)
@@ -830,6 +992,56 @@ def reviewed_word(lang: str, pos: str, decision: dict[str, Any], lexicon: Lexico
             core = split_display(word.variant, lang)[1]
             word.frequency = max(word.frequency, zipf(core, lang))
     return word
+
+
+def both_genders(word: Word, record: dict[str, Any] | None) -> list[str]:
+    """The other article of a noun that Bokmål lets take two: "en bok" beside "ei bok".
+
+    Every feminine noun may take en; ei goes with a noun shown with en where
+    Wiktionary calls it feminine too.
+    """
+    other = {"f": "en", "m": "ei"}.get(word.gender or "")
+    if other is None or word.bare:
+        return word.accept
+    if word.gender == "m" and "f" not in (record or {}).get("gender", []):
+        return word.accept
+    form = with_article(other, word.lemma)
+    return [form, *(a for a in word.accept if a.casefold() != form.casefold())][:MAX_ACCEPT]
+
+
+VOWELS_UK = "аеєиіїоуюя"
+
+
+def one_stress(listed: str, word: str) -> str | None:
+    """A stressed spelling as the course writes it, or None when it is not this very word.
+
+    The head line of Wiktionary may add its labels (теля́ n animal), a secondary stress or a
+    mark that stands alone.
+    """
+    text = unicodedata.normalize("NFD", listed.split()[0]).replace("\N{COMBINING GRAVE ACCENT}", "")
+    text = re.sub("\N{COMBINING ACUTE ACCENT}+", "\N{COMBINING ACUTE ACCENT}", text)
+    text = unicodedata.normalize("NFC", text)
+    return text if text != word and unstressed(text) == word else None
+
+
+def stressed_spelling(lemma: str, lexicon: Lexicon) -> str | None:
+    """The Ukrainian word with its stress marks, when Wiktionary knows the stress of each part.
+
+    A word stressed in two ways, or in different ways as different words (за́мок,
+    замо́к), gets none; a word with one vowel needs none.
+    """
+    parts = []
+    for part in lemma.split():
+        if sum(part.casefold().count(vowel) for vowel in VOWELS_UK) < 2:
+            parts.append(part)
+            continue
+        listed = {s for r in lexicon.by_word.get(part, []) for s in r.get("stressed", [])}
+        found = {text for s in listed if (text := one_stress(s, part))}
+        if len(found) != 1:
+            return None
+        parts.append(next(iter(found)))
+    text = " ".join(parts)
+    return text if text != lemma else None
 
 
 def brazilian(pos: str, word: Word, decision: dict[str, Any], lexicon: Lexicon) -> str | None:
@@ -1082,11 +1294,14 @@ def drafts(concepts: list[Concept]) -> tuple[list[Draft], Counter[str], dict[str
             if lang not in (edit or {}):
                 # Italian months go without an article, as the Spanish and French ones do
                 spanish = decision.get("es") or {}
-                # Portuguese says "a internet", though Spanish and Italian need no article
-                own_article = lang == "pt" and split_display(str(choice.get("word")), lang)[0]
-                if spanish.get("bare") and not own_article:
+                # Portuguese says "a internet", though Spanish and Italian need no article, and
+                # Greek months have theirs
+                own_article = (
+                    lang not in ("it", "nb") and split_display(str(choice.get("word")), lang)[0]
+                )
+                if spanish.get("bare") and not own_article and lang not in GENDERS_ALONE:
                     gender = choice.get("gender")
-                    if gender not in ("m", "f"):
+                    if gender not in ARTICLES[lang]:
                         gender = spanish.get("gender")  # a month: masculine in both languages
                     choice = {**choice, "bare": True, "gender": gender}
                 decision = {**decision, lang: choice}
@@ -1211,6 +1426,8 @@ def example_candidates(
             continue
         if other_variety(sentence.text, word.lang):
             continue
+        if word.lang in OWN_FORMS and INVISIBLE.search(sentence.text + polish.text):
+            continue
         indirect = 0 if route == "direct" else 1 if route == "en" else 3 if "+" in route else 2
         count = len(tokens(sentence.text))
         mentions = any(s in polish.text.casefold() for s in polish_stems)
@@ -1265,12 +1482,75 @@ def load_generated() -> dict[str, dict[str, Any]]:
                     "text": row["text"],
                     "gap": row["gap"],
                     "pl": row["pl"],
+                    "en": row.get("en"),
                     "source": "generated",
                     "pl_source": "generated",
                     "users": ["", ""],
                     "for": [row.get("word"), row.get("meaning")],
                 }
     return out
+
+
+def load_english(path: Path, key: str) -> dict[str, dict[str, Any]]:
+    """The English meanings or the English translations of sentences (english.py)."""
+    if not path.is_file():
+        return {}
+    # split on newlines only: a sentence may hold a line separator that splitlines() would cut
+    rows = [json.loads(line) for line in path.read_text("utf-8").split("\n") if line.strip()]
+    return {str(row[key]): row for row in rows}
+
+
+def add_english(
+    entries: dict[str, dict[str, dict[str, Any]]],
+    decided: dict[str, str],
+    corpora: dict[str, Corpus],
+    generated: dict[str, dict[str, Any]],
+) -> Counter[str]:
+    """The meaning and the translation of the sentence for a learner who starts from English.
+
+    The meaning is the one written for the concept's Polish meaning `decided`. The
+    translation is Tatoeba's own where the sentence has one, then the one the model wrote
+    with the sentence, then the one translated afterwards. The English course needs neither.
+    """
+    glosses = load_english(ENGLISH_GLOSSES, "id")
+    translated = load_english(ENGLISH_SENTENCES, "entry")
+    english = read_sentences("en")
+    count: Counter[str] = Counter()
+    for lang, by_concept in entries.items():
+        if lang == "en":
+            continue
+        for concept, entry in by_concept.items():
+            gloss = glosses.get(concept)
+            if "en" not in entry["gloss"]:
+                if gloss is not None and gloss["pl"] == decided.get(concept):
+                    entry["gloss"]["en"] = gloss["en"]
+                else:
+                    count["no English meaning"] += 1
+            example = entry.get("example")
+            if not example:
+                continue
+            source, _, sid = example["source"].partition(":")
+            linked = corpora[lang].english(int(sid), english) if source == "tatoeba" else None
+            written = generated.get(entry["id"], {})
+            later = translated.get(entry["id"], {})
+            if linked is not None and not vulgar(linked.text, "en"):
+                found = (linked.text, f"tatoeba:{linked.id}")
+                entry["_users"] = [*entry["_users"][:2], linked.user]
+            elif written.get("en") and written["text"] == example["text"]:
+                found = (written["en"], "generated")
+            elif later.get("text") == example["text"]:
+                found = (later["en"], "generated")
+            else:
+                count["no English translation"] += 1
+                continue
+            count[found[1].split(":")[0]] += 1
+            entry["example"] = {
+                **{key: example[key] for key in ("text", "gap", "pl")},
+                "en": found[0],
+                **{key: example[key] for key in ("source", "pl_source")},
+                "en_source": found[1],
+            }
+    return count
 
 
 def pick_example(
@@ -1356,6 +1636,8 @@ def entry_of(draft: Draft, word: Word, example: dict[str, Any] | None) -> dict[s
     if word.accept:
         entry["accept"] = word.accept
     entry["gloss"] = {"pl": draft.gloss}
+    if word.stressed:
+        entry["stressed"] = word.stressed
     if word.ipa:
         entry["ipa"] = word.ipa
     if word.audio:
@@ -1542,6 +1824,7 @@ def build(sample_only: bool = False) -> dict[str, Any]:
     for lang in LANGS:
         for entry in entries[lang].values():
             attach_generated(entry, written.get(entry["id"]), how)
+    english = add_english(entries, {d.concept.id: d.gloss for d in built}, corpora, written)
     start = {d.concept.id: d.start for d in built if d.start is not None}
     report: dict[str, Any] = {
         "concepts": len(concepts),
@@ -1549,6 +1832,7 @@ def build(sample_only: bool = False) -> dict[str, Any]:
         "missing": dict(missing),
         "merged": merged,
         "overrides": overrides,
+        "english": dict(english),
         "examples": dict(
             Counter(how[f"{lang}-{concept}"] for lang in LANGS for concept in entries[lang])
         ),
@@ -1636,18 +1920,25 @@ def write_course(lang: str, by_level: dict[str, list[dict[str, Any]]]) -> None:
                             users[0],
                             entry["example"]["pl_source"],
                             users[1],
+                            *(
+                                [entry["example"]["en_source"], users[2]]
+                                if len(users) > 2
+                                else ["", ""]
+                            ),
                         ]
                     )
                 )
         (folder / f"{level}.jsonl").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     attribution.sort()
-    header = "entry\tsentence\tauthor\tpolish_sentence\tpolish_author"
+    header = (
+        "entry\tsentence\tauthor\tpolish_sentence\tpolish_author\tenglish_sentence\tenglish_author"
+    )
     (folder / "sentences.tsv").write_bytes(
         ("\n".join([header, *attribution]) + "\n").encode("utf-8")
     )
     meta = {
         "lang": lang,
-        "base": "pl",
+        "bases": ["pl"] if lang == "en" else ["pl", "en"],
         "title": "VocabBot A1–B2",
         "version": VERSION,
         "levels": {level: len(items) for level, items in sorted(by_level.items())},
@@ -1681,7 +1972,8 @@ def write_course(lang: str, by_level: dict[str, list[dict[str, Any]]]) -> None:
             {
                 "id": "review",
                 "name": "Review by Claude Sonnet 5.5: senses and equivalents "
-                "(tools/courses/review.jsonl) and example sentences (tools/courses/examples.jsonl)",
+                "(tools/courses/review.jsonl), example sentences (tools/courses/examples.jsonl) "
+                "and English meanings (tools/courses/english-glosses.jsonl)",
             },
             {
                 "id": "editor",
@@ -1694,7 +1986,8 @@ def write_course(lang: str, by_level: dict[str, list[dict[str, Any]]]) -> None:
                 "id": "generated",
                 "name": "Example sentences written by Claude Sonnet 5.5 for entries without a "
                 "Tatoeba sentence and accepted by the example review "
-                "(tools/courses/generated.jsonl)",
+                "(tools/courses/generated.jsonl), and its English translations of sentences "
+                "without one (tools/courses/english-sentences.jsonl)",
                 "license": "CC BY-SA 4.0",
             },
             {

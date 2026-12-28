@@ -8,6 +8,9 @@ them `fetch` lists the Lingua Libre recordings on Commons (one category per
 language) into .cache/sources/lingualibre/<code>.txt and records the listing in
 the manifest.
 
+Norwegian and Ukrainian ones come from Lingua Libre too; Greek has no such
+category, so a Greek entry has a recording only when Wiktionary names one.
+
 The courses keep only the file name; the engine turns it into the address of
 the file on Commons (`vocabbot.courses.audio_url`), so the package holds no
 recordings.
@@ -26,7 +29,7 @@ from pathlib import Path
 
 from sources import SOURCES, described, read_manifest, write_manifest
 
-LINGUALIBRE = {"es": "spa", "it": "ita", "pt": "por"}
+LINGUALIBRE = {"es": "spa", "it": "ita", "pt": "por", "nb": "nor", "uk": "ukr"}
 # A file name does not tell the variety of the speaker. The course teaches European
 # Portuguese, so only the speakers whose recordings Wiktionary marks as Portugal count
 # (at least five recordings marked so); most of the others are Brazilian.

@@ -3,6 +3,47 @@
 The versions of VocabBot. The plugin uses semantic versions (`1.0.0-rc.1`);
 the Python package writes the same version as PEP 440 (`1.0.0rc1`).
 
+## Unreleased
+
+Stage 22 of the plan: Norwegian, Greek and Ukrainian, and the learner's own
+base language.
+
+### Added
+
+- **Norwegian, Greek and Ukrainian courses**, A1 to B2, with example sentences,
+  IPA, recordings where Wikimedia Commons has them, and the voices `nb-NO`,
+  `el-GR` and `uk-UA` where it has none.
+  - Norwegian is Bokmål. A noun takes its indefinite article; "en bok" is right
+    beside "ei bok".
+  - Greek uses the monotonic spelling, and a noun takes its definite article.
+  - A Ukrainian noun has no article. The answer shows the word with its stress.
+  - A Greek or Ukrainian word typed in Latin letters is recognised and gives
+    "prawie" at best (the error class `script`), so a learner without the
+    keyboard of the language still practises the word. The answer shows how the
+    word is read.
+- **The base language**, Polish or English: the language of the meanings, the
+  translations of the sentences and every text of the program, the session page
+  and the chat card. The learner chooses it at the sign-up, in the setup of a plan
+  or with `vocabbot init --base en`, and changes it in the tab Plan or with
+  `vocabbot plan set base=en`. The due dates stay. With English as the base
+  the English course is not on offer.
+- English meanings of every concept and English translations of every example
+  sentence in all courses.
+
+### Changed
+
+- Results of the engine carry `"base": "en"` when the base language is not Polish.
+  The fields ending in `_pl` keep their names and hold the text of the base
+  language.
+- The program reads only the courses of the languages it needs, so one call
+  takes about half the time of rc.21 although three courses joined.
+- `vocabbot.pyz` holds nine courses and two languages of texts and grows from 4.3
+  to 7.8 MB.
+
+### Fixed
+
+- The meaning "miniony" was written "minony" in the courses.
+
 ## 1.0.0-rc.21 - 2026-12-28
 
 Stage 21 of the plan: the same words in every language, and the learner's own

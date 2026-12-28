@@ -108,9 +108,11 @@
 <script>
 (function () {
   "use strict";
-  var L = /*VOCABBOT_LABELS*/{};
+  // the texts of every base language; a result names the learner's (`base`), else Polish
+  var LABELS = /*VOCABBOT_LABELS*/{};
+  var L = LABELS.pl || {};
   var VERSION = "/*VOCABBOT_VERSION*/";
-  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT", pt: "pt-PT" };
+  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT", pt: "pt-PT", nb: "nb-NO", el: "el-GR", uk: "uk-UA" };
   var GLYPHS = { know: "✓", known: "✓", almost: "≈", dont_know: "✗" };
   var nextId = 1;
   var pending = {};
@@ -197,6 +199,7 @@
 
   function label(group, code) { return (L[group] && L[group][code]) || code || ""; }
   // words of a course carry their language, so a screen reader reads them with its voice
+  function code(lang) { return (L.tags && L.tags[lang]) || String(lang || "").toUpperCase(); }
   function foreign(node, lang) { if (lang) node.lang = lang; return node; }
   function details(word) {
     var parts = [];
@@ -210,6 +213,9 @@
     line.appendChild(foreign(el("strong", null, word.word), lang));
     var more = details(word);
     if (more) line.appendChild(el("span", "details", "(" + more + ")"));
+    // a word in another alphabet: its stress and its Latin letters
+    var read = [word.stressed, word.latin].filter(Boolean).join(" · ");
+    if (read) line.appendChild(el("span", "details", read));
     if (word.ipa) line.appendChild(el("span", "ipa", word.ipa));
     var button = playButton(word.audio, word.word, lang, false);
     if (button) line.appendChild(button);
@@ -269,14 +275,14 @@
     return block;
   }
   function tag(lang, phase) {
-    var parts = [String(lang || "").toUpperCase()];
+    var parts = [code(lang)];
     if (phase) parts.push(label("phases", phase));
     return el("div", "tag", parts.join(" · "));
   }
 
   function renderNewWord(item) {
     var block = el("div", "block");
-    block.appendChild(el("div", "tag", text("new_word") + " · " + String(item.lang).toUpperCase()));
+    block.appendChild(el("div", "tag", text("new_word") + " · " + code(item.lang)));
     block.appendChild(wordLine(item.word, item.lang));
     block.appendChild(el("div", "meaning", item.word.meaning));
     var example = sentenceBlock(item.word.example, item.word.example_pl, item.lang, true);
@@ -328,7 +334,7 @@
     block.appendChild(head);
     if (result.other_lang) {
       // "almost": the spelling of another language being learned; otherwise its word
-      var language = (L.languages && L.languages[result.other_lang]) || String(result.other_lang).toUpperCase();
+      var language = (L.languages && L.languages[result.other_lang]) || code(result.other_lang);
       block.appendChild(el("div", "details", text(result.grade === "almost" ? "other_lang_near" : "other_lang", { lang: language })));
     }
     if (result.word) {
@@ -363,7 +369,7 @@
     box.appendChild(el("div", "details", text("family_title")));
     var rows = el("div", "rows");
     family.rows.forEach(function (row) {
-      rows.appendChild(el("span", "lang", (L.languages && L.languages[row.lang]) || String(row.lang).toUpperCase()));
+      rows.appendChild(el("span", "lang", (L.languages && L.languages[row.lang]) || code(row.lang)));
       rows.appendChild(row.waiting ? el("span", "waiting", text("family_waiting"))
         : row.hidden ? el("span", "waiting", text("family_hidden")) : marked(row.parts, row.lang));
     });
@@ -382,7 +388,7 @@
     var list = el("ul", "words");
     words.forEach(function (item) {
       var row = el("li");
-      row.appendChild(el("span", "tag", String(item.lang).toUpperCase()));
+      row.appendChild(el("span", "tag", code(item.lang)));
       row.appendChild(foreign(el("strong", null, item.word), item.lang));
       row.appendChild(el("span", "details", item.meaning + (item.known ? " · " + text("known") : "")));
       var button = playButton(item.audio, item.word, item.lang, false);
@@ -429,6 +435,9 @@
     clear();
     if (!data) { document.getElementById("note").textContent = text("empty"); return; }
     VIEW = data.view || (data.next && data.next.view) || {};
+    var base = LABELS[data.base] ? data.base : "pl";
+    L = LABELS[base] || {};
+    document.documentElement.lang = base;
     var results = Array.isArray(data.results) ? data.results : (data.again || (data.grade && data.word) ? [data] : []);
     var revealed = !data.grade && data.word && data.card ? data : null;
     var items = Array.isArray(data.items) ? data.items : (data.next && Array.isArray(data.next.items) ? data.next.items : []);

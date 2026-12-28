@@ -437,6 +437,7 @@ class SignIn:
                     self.throttle.fail(address, login)
                 return self._form(loc, request_id, found, exc.code, typed)
             self.registry.set_timezone(account.id, zone)
+            self.registry.set_base(account.id, typed.base or loc.lang)
             if self.settings.research and typed.agreed:
                 self.registry.set_research(account.id, True)
         else:

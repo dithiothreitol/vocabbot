@@ -58,7 +58,9 @@ carried out, released as version `1.0.0-rc.19` and deployed on the same day. You
 added Stage 21 (the same words in all languages or other words in each, and the
 learner's own grade as the basic answer) on 27.12.2026; it was carried out on the
 same day and went into version `1.0.0-rc.21`, released and deployed on
-28.12.2026. Version 1.0 still needs
+28.12.2026. You added Stage 22 (Norwegian, Greek and Ukrainian courses, and a
+choice of the base language, Polish or English) on 28.12.2026; it was carried out
+on the same day and waits for your approval of a release. Version 1.0 still needs
 the pilot described in `docs/pilot.md`.
 
 ---
@@ -66,7 +68,8 @@ the pilot described in `docs/pilot.md`.
 ## 1. Goal and definition of done
 
 VocabBot is an open tool for learning vocabulary in one, two or three foreign
-languages at once, at levels A1–A2 and B1–B2, for a Polish speaker. Learning
+languages at once, at levels A1–A2 and B1–B2, for a Polish or, since
+Stage 22, an English speaker. Learning
 works as in the SuperMemo vocabulary courses: the learner meets new words in
 order of frequency, grades every answer with one of three grades and comes
 back to the word on the day the review algorithm sets. The tool offers one
@@ -3274,6 +3277,91 @@ container without a network: the day, the next card and the log were the same on
 every account. After it I walked through the page in a browser with a temporary
 account, from the sign-up to a change of the plan; the account is deleted.
 
+### Stage 22. Norwegian, Greek and Ukrainian, and the base language
+
+You added the stage on 28.12.2026 after the deployment of version rc.21, in two
+requests: courses of Norwegian, Greek and Ukrainian, and a choice of the base
+language, which is the learner's own. On the same day you chose Polish and English
+as the base languages, a limit of 30 USD for the data of the three courses and
+about 5 USD for English as a base language.
+
+Scope:
+
+1. **Three courses A1–B2**, built by the same pipeline as Portuguese: equivalents
+   from Wiktionary reviewed by the model and checked a second time, sentences from
+   Tatoeba after a review, and for entries without one a sentence of the model,
+   reviewed as well.
+2. **Rules of answers.** Norwegian takes `ei` and `en` for the feminine gender.
+   Greek asks for the definite article. Ukrainian has no articles, and the answer
+   shows the stress (`stressed`). `alphabet.py` recognises a Greek or Ukrainian word
+   typed in Latin letters.
+3. **The base language.** The plan's setting `base` chooses the language of the
+   meanings, the translations of the sentences and every text of the program, the
+   session page and the chat card. The choice is at the sign-up, in the form of a
+   plan, in the tab Plan, in the setup of a chat and in the program
+   (`vocabbot init --base en`, `vocabbot plan set base=en`).
+4. **English data.** Every concept has its meaning in English, and every example
+   sentence a translation: from Tatoeba where there is one, otherwise from the
+   model (`english.py`).
+5. **Pages, plugin and documents**: nine languages on the start page and in the
+   pictures of a shared link, skills and guides of the server with the Polish
+   phrases and their English counterparts (`phrases`).
+
+Decisions:
+
+| Matter | Decision | Reason |
+|---|---|---|
+| base languages | Polish and English | your choice; another base language now needs data only: a file of texts and translations |
+| the variety of Norwegian | Bokmål | most Norwegians write it, and it has the most data |
+| the Norwegian article | indefinite (`en`, `ei`, `et`) | the definite one is an ending of the word, so it does not show the gender before it |
+| Latin letters instead of the Greek or Ukrainian alphabet | "prawie" at best | a learner without the keyboard can practise the word, and the spelling stays a part of learning |
+| the marks of the languages on the page | NO, GR, UA | "UK" reads as Great Britain |
+| English as the base language and a language to learn at once | not allowed | the meaning would be the answer |
+| a change of the base language | at any time, the due dates stay | the log holds cards and grades, not texts |
+| the result fields ending in `_pl` | unchanged; a result carries `base` when it is not Polish | older skills and cards still work |
+
+Acceptance criteria and results:
+
+| Criterion | Result |
+|---|---|
+| courses A1–B2, at least 5300 entries each, `vocabbot course check` without remarks | Norwegian 5621, Greek 5327, Ukrainian 5476; all nine courses, 50,698 entries together, pass the check |
+| sentences in at least 99% of the entries | Norwegian 99.9%, Greek 99.9%, Ukrainian 99.9%; Tatoeba gave them to 17%, 24% and 35% of the entries |
+| pronunciation | 13%, 51% and 84% of the entries have an IPA, 53%, 1% and 78% a recording; speech synthesis reads the rest where the device has a voice `nb-NO`, `el-GR` or `uk-UA` |
+| quality: at most 2 wrong of 40 random entries and of 40 sentences of the model | 180 random entries (60 per language): 1 wrong; 120 random sentences of the model: 1 typing fault; both corrected. The model that ran the build read them, not a speaker of the languages |
+| the other courses change in the English fields only | yes, with three exceptions: the misspelt Polish meaning „minony” is „miniony” in six courses, that entry has another French sentence, and one German entry without a sentence has one |
+| texts in both base languages | the same keys, order and fields in `pl.json` and `en.json`, kept by a test; no text of an English session is Polish |
+| a change of the base language changes neither the day nor the due dates | a test, and a walk through the page in a browser |
+| an older program with a plan that has a new language or `base=en` | checked with version rc.21: the day works in Polish, the new languages are left out, and a change of the plan reports the missing course until the update |
+| pages | the start page, the form of an account and the session at widths of 320 and 390 pixels without scrolling sideways, in both themes, in the Chrome browser |
+| checks of the repository | ruff and mypy without remarks; 589 tests on Python 3.15 and 549 on 3.10 (40 tests of the data pipeline need packages the 3.10 environment does not have); `build.py skills --check`, `validate.py`, `claude plugin validate --strict` and `session_test.py --check` (12 of 12) pass |
+| size | `vocabbot.pyz` grows from 4.3 to 7.8 MB; the server with nine courses and both base languages takes 258 MB, measured on Windows, with a limit of 384 MB, and one call of the program takes about half the time of rc.21, as the program reads only the courses it needs |
+| cost | courses 23.97 USD of 30 USD; English as a base language 5.03 USD against an estimate of about 5 USD |
+
+Conclusions:
+
+1. Tatoeba has few sentences of these languages with a Polish or English
+   translation, so the model wrote most of the examples. A sample of 160 sentences
+   before the whole found three repeated faults: an adjective inside the gap, a
+   Norwegian article where the language uses none ("jobber som en farmasøyt"), and
+   the wrong aspect of a Greek or Ukrainian verb. After a correction of the
+   instructions the second sample had none of them.
+2. The entries for which the model could not write a good sentence pointed to
+   badly chosen words: Norwegian „første etasje” for the first floor is the
+   ground floor, and Greek „διάβαση” is a crossing for pedestrians, not a
+   crossroads. The list of such entries gave 39 corrections of words and 344
+   sentences by the editors. The other frequent fault, Ukrainian „хочу” with an
+   imperfective verb where one single action is meant, showed only when every
+   sentence of the second round was read.
+
+Out of scope: Nynorsk, the polytonic spelling of Greek, patterns of endings
+(`correspondences.json`) for the new languages, a language of the terminal's
+interface apart from the plan, and further base languages.
+
+Status on 28.12.2026: the scope is done. The release and the deployment need your
+separate approval. The sessions with a model and the card in the real Claude and
+ChatGPT were not checked. No native speaker of Norwegian, Greek or Ukrainian has
+read the courses.
+
 ---
 
 ## 11. Completeness check
@@ -3339,6 +3427,8 @@ of words confused between languages, own words from any text.
 | Stage 13, the session in a phone's browser | none | acceptance of the stage on 18.11.2026 |
 | Stage 19, the review of the Portuguese equivalents and sentences, and the sentences from the model | 6.38 USD with Claude Sonnet 5.5 (limit 9 USD) | approved on 27.12.2026 |
 | Stage 19, two sessions with a model | 0.39 USD (7 turns, the Sonnet 5.6 model in Claude Code; a limit of 2 USD) | approved on 27.12.2026 |
+| Stage 22, the review of the Norwegian, Greek and Ukrainian equivalents and sentences, and the sentences from the model | 23.97 USD with Claude Sonnet 5.5 (limit 30 USD) | approved on 28.12.2026 |
+| Stage 22, the English meanings and translations of sentences | 5.03 USD with Claude Sonnet 5.5 (an estimate of 5 USD) | approved on 28.12.2026 |
 | GitHub repository, tag, release, PyPI | none | separate for every step |
 
 The name `vocabbot` was free on PyPI and on the `dithiothreitol` GitHub
@@ -3366,6 +3456,7 @@ account on 14.11.2026.
 | The program's token leaks from a computer | the token in `~/.vocabbot/` with rights for the owner only, outside the learner's folder; unlinking a device on the account page; a refresh token that changes at every use |
 | An e-mail address widens the personal data | the address is optional and the server keeps only its hash; `PRIVACY` and `/privacy` describe the change |
 | The Portuguese course mixes the European and the Brazilian variety | the choice of the variety before the review, a separate field for the Brazilian form, rejection of Brazilian sentences, recordings only of speakers from Portugal (Stage 19) |
+| No native speaker has read the Norwegian, Greek and Ukrainian courses | a second review of the equivalents, a review of every sentence, samples read before the build, `flag` reports; corrections go through `editor.jsonl` and `overrides.json` (Stage 22) |
 | The session page opens the server to attacks through a browser | a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`, a CSRF token for writes, the CSP, the limit of sign-in attempts as before |
 
 ---
@@ -3377,7 +3468,8 @@ account on 14.11.2026.
   Stage 9 a card that plays them.
 - The session on the page of Stage 13 without a network, reminders of
   reviews on a phone and an app from a store.
-- More languages to learn and English as a second base language.
+- More languages to learn and more base languages (Polish and English are there
+  since Stage 22).
 - Recognition cards and sentence cards as the default for B1–B2.
 - Images for entries from open collections.
 

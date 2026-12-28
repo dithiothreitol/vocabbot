@@ -38,7 +38,7 @@ DAY = "registers/day.json"
 SHOWN = "registers/shown.json"
 # what the learner added to a day: to every language of the plan, or to one of them
 DAY_KINDS = ("extra_new", "extra_reviews")
-DAY_LANGUAGES = ("de", "en", "es", "fr", "it", "pt")
+DAY_LANGUAGES = ("de", "el", "en", "es", "fr", "it", "nb", "pt", "uk")
 DAY_SETTINGS = (*DAY_KINDS, *(f"{kind}_{code}" for kind in DAY_KINDS for code in DAY_LANGUAGES))
 PENDING = "registers/.pending"
 SYNC = "registers/sync.json"
@@ -55,11 +55,11 @@ ZONE_NAME = re.compile(r"(?:UTC|[A-Za-z][A-Za-z0-9_+\-]*(?:/[A-Za-z0-9_+\-]+){0,
 LEVELS = ("a1", "a2", "b1", "b2")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DIRECTIONS = {"produce": "p", "recognize": "r"}
-BASE_LANGUAGES = ("pl",)
+BASE_LANGUAGES = assets.BASES
 
 DEFAULT_PLAN: dict[str, Any] = {
     "schema": 1,
-    "base": "pl",
+    "base": assets.BASES[0],
     "languages": [],
     "new_per_day": 15,
     "retention": 0.9,
@@ -244,6 +244,16 @@ def locate(learner: str | None = None) -> Path:
     if not (root / PLAN).is_file():
         raise VocabError("no_plan", folder=str(root))
     return root.resolve()
+
+
+def base_of(root: Path) -> str | None:
+    """The base language of the plan in a folder; None without a plan that can be read."""
+    try:
+        plan = json.loads((root / PLAN).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    found = plan.get("base") if isinstance(plan, dict) else None
+    return found if found in BASE_LANGUAGES else None
 
 
 def learning_day(now: datetime, day_starts_at: int, tz: tzinfo | None = None) -> date:

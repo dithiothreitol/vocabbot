@@ -317,9 +317,7 @@ def table(
     for code in codes:
         if code == lang:
             continue
-        for other in catalog.family(str(entry["concept"])):
-            if other.get("lang") != code:
-                continue
+        for other in catalog.family(str(entry["concept"]), [code]):
             other_card = card_id(str(other["id"]), direction)
             if not introduced(other_card):
                 continue

@@ -4,7 +4,7 @@
  * learner's account: a question comes without its answer, the engine grades a
  * typed answer, and a change of the plan is a preview saved only after "Zapisz".
  * Every number shown comes from a result of the engine; every text comes from
- * data/i18n/pl.json through the labels in the page. The look follows Vercel's
+ * data/i18n through the labels in the page, in the learner's base language. The look follows Vercel's
  * Geist: neutral surfaces, one dark primary action, colour only for meaning.
  */
 (function () {
@@ -14,9 +14,10 @@
   var CSRF = meta("vocabbot-csrf");
   var LOGIN = meta("vocabbot-login");
   var VERSION = meta("vocabbot-version");
+  var BASE = document.documentElement.lang || "pl";  // the learner's base language
   var NS = "http://www.w3.org/2000/svg";
-  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT", pt: "pt-PT" };
-  var LANG_DOTS = { en: "var(--blue-solid)", de: "var(--amber-solid)", es: "var(--red-solid)", fr: "var(--purple-solid)", it: "var(--green-solid)", pt: "var(--teal-solid)" };
+  var VOICES = { en: "en-GB", de: "de-DE", es: "es-ES", fr: "fr-FR", it: "it-IT", pt: "pt-PT", nb: "nb-NO", el: "el-GR", uk: "uk-UA" };
+  var LANG_DOTS = { en: "var(--blue-solid)", de: "var(--amber-solid)", es: "var(--red-solid)", fr: "var(--purple-solid)", it: "var(--green-solid)", pt: "var(--teal-solid)", nb: "var(--pink-solid)", el: "var(--cyan-solid)", uk: "var(--lime-solid)" };
   var GRADE_TONE = { know: "green", known: "green", almost: "amber", dont_know: "red" };
   var GRADE_ICON = { know: "check", known: "check", almost: "approx", dont_know: "x" };
   var PHASE_TONE = { "new": "blue", review: "purple", drill: "amber" };
@@ -24,6 +25,8 @@
   var KEYS = { know: "1", known: "1", almost: "2", dont_know: "3" };
   var ALL_GRADES = ["know", "almost", "dont_know"];
   var YOUNG_DAYS = 21;   // `typed_until` of the choice "new and young words are typed"
+  // how a noun of one's own is written, where the general hint does not fit
+  var OWN_HINTS = { nb: "own_word_hint_nb", el: "own_word_hint_el", uk: "own_word_hint_uk" };
   var OWN_SHOWN = 10;    // own words listed before "Pokaż wszystkie"
   var SETTLE = 450;      // a card that has just come up takes no tap and no Enter this long (ms)
   var BUSY_AFTER = 300;  // a slower call shows its work on the pressed button
@@ -110,8 +113,8 @@
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function percent(value) { return Math.round(Number(value || 0) * 100) + "%"; }
-  // a number of the engine written the Polish way (a decimal comma)
-  function number(value) { return typeof value === "number" ? value.toLocaleString("pl-PL") : String(value); }
+  // a number of the engine as the base language writes it (a decimal comma in Polish)
+  function number(value) { return typeof value === "number" ? value.toLocaleString(BASE === "en" ? "en-GB" : BASE) : String(value); }
   function errorText(data) {
     var error = data && data.error;
     if (!error) return t("error_generic", { message: "?" });
@@ -219,6 +222,11 @@
     });
     box.value = value;
     return box;
+  }
+  // the base languages, each written in itself
+  function baseChoice(value, onChange) {
+    var bases = L.bases || {};
+    return segmented(Object.keys(bases).map(function (code) { return { value: code, label: bases[code] }; }), value, onChange);
   }
   function chips(options, selected) {
     var box = el("div", "chips");
@@ -501,6 +509,13 @@
   function wordRow(word, lang) {
     var row = el("div", "word-row");
     row.appendChild(foreign(el("h1", "word", word.word), lang));
+    // a word in another alphabet: its stress and its Latin letters
+    var read = [word.stressed, word.latin].filter(Boolean).join(" · ");
+    if (read) {
+      var latin = el("span", "read", read);
+      latin.setAttribute("aria-hidden", "true");
+      row.appendChild(latin);
+    }
     if (word.ipa) {
       var ipa = el("span", "ipa", word.ipa);
       ipa.setAttribute("aria-hidden", "true");
@@ -519,7 +534,7 @@
         var gap = el("span", "gap");
         gap.setAttribute("role", "img");
         gap.setAttribute("aria-label", t("gap"));
-        gap.lang = "pl";
+        gap.lang = BASE;
         line.appendChild(gap);
       }
     });
@@ -1661,6 +1676,9 @@
       form.appendChild(field(t("directions"), ways, t("directions_hint")));
       var translation = segmented([{ value: "hidden", label: t("translation_hidden") }, { value: "shown", label: t("translation_shown") }], plan.sentence_translation);
       form.appendChild(field(t("translation"), translation));
+      var baseWas = plan.base || BASE;
+      var base = baseChoice(baseWas);
+      form.appendChild(field(t("base"), base, t("base_hint")));
       var planCodes = (plan.languages || []).map(function (item) { return item.code; });
       var advanced = el("input", "input");
       advanced.id = "advanced";
@@ -1672,7 +1690,13 @@
       var holder = el("div");
       function preview(settings) {
         clear(holder);
-        api("POST", "plan", { settings: settings }).then(function (answer) { holder.appendChild(previewCard(answer, showPlan)); });
+        api("POST", "plan", { settings: settings }).then(function (answer) {
+          holder.appendChild(previewCard(answer, function () {
+            // another base language: every text of the page comes anew from the server
+            if (settings.some(function (part) { return part.indexOf("base=") === 0; })) location.reload();
+            else showPlan();
+          }));
+        });
       }
       form.addEventListener("submit", function (event) {
         event.preventDefault();
@@ -1702,6 +1726,7 @@
         }
         if (ways.value !== waysWas) settings.push("directions=" + ways.value);
         if (translation.value !== plan.sentence_translation) settings.push("sentence_translation=" + translation.value);
+        if (base.value !== baseWas) settings.push("base=" + base.value);
         var shared = words.setting(staying(false));
         if (shared) settings.push(shared);
         var written = advanced.value.split(/;+/).map(function (part) {
@@ -1815,13 +1840,19 @@
     var written = input("own-word", word && word.word);
     var sentence = input("own-sentence");
     [written, sentence].forEach(function (node) { node.setAttribute("autocapitalize", "none"); node.spellcheck = false; });
-    function speak() { written.lang = lang; sentence.lang = lang; }
+    var wordField = field(t("own_word"), written, " ");
+    function speak() {
+      written.lang = lang;
+      sentence.lang = lang;
+      // how a noun is written depends on the language: with its article, or without one
+      wordField.lastChild.textContent = t(OWN_HINTS[lang] || "own_word_hint");
+    }
     speak();
     if (!word && codes.length > 1) {
       form.appendChild(field(t("own_language"), segmented(codes.map(function (code) { return { value: code, label: langName(code) }; }), lang, function (code) { lang = code; speak(); })));
     }
     var meaning = input("own-meaning", word && word.meaning);
-    form.appendChild(field(t("own_word"), written, t("own_word_hint")));
+    form.appendChild(wordField);
     form.appendChild(field(t("own_meaning"), meaning));
     var pos = select("own-pos", [["", t("own_pos_auto")]].concat(["noun", "verb", "adj", "adv", "phrase", "other"].map(function (key) { return [key, label("pos", key)]; })), "");
     var gender = select("own-gender", [["", t("own_gender_auto")], ["m", t("own_gender_m")], ["f", t("own_gender_f")], ["n", t("own_gender_n")], ["pl", t("own_gender_pl")]], "");
@@ -2022,6 +2053,11 @@
       var form = el("form", "card raised");
       form.appendChild(el("h2", null, t("setup_title")));
       form.appendChild(el("p", "muted small lead", t("setup_lead")));
+      form.appendChild(field(t("base"), baseChoice(BASE, function (code) {
+        if (code !== BASE) api("POST", "base", { base: code }).then(function (answer) {
+          if (answer && answer.ok) location.reload(); else toast(errorText(answer), true);
+        });
+      }), t("base_hint")));
       var picks = el("div", "choices");
       var details = el("div", "stack");
       var testBox = el("div");

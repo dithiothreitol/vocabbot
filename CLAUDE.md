@@ -19,12 +19,11 @@
     `scripts/build.py` leaves it out of `vocabbot.pyz`. Its guides for the
     model (`server/guides/*.md`) follow the skills: a change of a skill's
     steps or of `rules/` changes them too. `server/static/card.html` is the
-    card of MCP Apps; `pages.card()` fills in its labels from `pl.json`.
+    card of MCP Apps; `pages.card()` fills in its labels in every base
+    language, and the session page (`pages.app()`) comes in the learner's.
     The server's own pages (`pages.py`, styled by `server/static/site.css`)
-    speak Polish and English: their English texts live in
-    `data/i18n/en.json` beside the `server` texts of `pl.json`, which
-    `scripts/build.py` leaves out of `vocabbot.pyz`, and a test keeps the two
-    complete. Their copy stays formal and plain: no colloquialisms, no long
+    speak Polish and English (`?lang=`, the cookie, the browser). Their copy
+    stays formal and plain: no colloquialisms, no long
     dashes, no gradients or glows; the accents come from the avatar's colours.
     The start page moves with CSS only (`prefers-reduced-motion` stops it) and
     one small script allowed by its hash; it carries the canonical address,
@@ -36,7 +35,16 @@
     Stage 1 they hold the starter course that `tools/courses/starter.py`
     generates; Stage 2 replaces them with the A1 to B2 courses.
   - `data/lang/<code>.json` holds the answer rules of a language and
-    `data/i18n/pl.json` every text a learner reads.
+    `data/i18n/<base>.json` every text a learner reads, one complete file for
+    each base language (`pl.json`, `en.json`); a test keeps their keys, their
+    order and their placeholders the same.
+  - The base language (`base` in the plan, `assets.BASES`) is the language of
+    meanings, translations and texts. Code reads it through `assets`
+    (`speaking`, `text`, `in_base`), never from `gloss["pl"]`. The result
+    fields ending in `_pl` keep their names and hold the text of the base
+    language; a result carries `base` when it is not Polish. The skills and
+    guides quote Polish phrases, and `phrases` in the i18n files gives their
+    English.
 - `tests/` uses pytest. The tests read the starter course from
   `tests/fixtures/courses` (through `VOCABBOT_COURSES`), so a new packaged
   course does not change them. `tests/fixtures/fsrs_vectors.json` holds
@@ -51,7 +59,7 @@
 - `plugin/skills/<skill>/SKILL.md` and `reference/` are written by hand.
   `shared/rules.md`, `shared/labels.md`, `bin/vocabbot.pyz` and
   `plugin/LICENSE`, `plugin/NOTICE` are **generated** by
-  `scripts/build.py skills` from `rules/*.md`, `data/i18n/pl.json`, the engine
+  `scripts/build.py skills` from `rules/*.md`, `data/i18n/*.json`, the engine
   and the root files; never edit them by hand.
 - `scripts/build.py pyz` builds `build/vocabbot.pyz`; `skills` writes the
   generated files (`--check` reports stale ones); `package` builds `dist/`
@@ -77,7 +85,11 @@
   keeps the sentences the model wrote for entries without one and their
   review (`generate.py`), and `overrides.json` corrects single entries after
   the merge step. A language added after the first review has its own file
-  (`review_lang.py`: `review-it.jsonl`, `review-pt.jsonl`). `audio.py` lists
+  (`review_lang.py`: `review-<code>.jsonl` for `it`, `pt`, `nb`, `el`, `uk`).
+  `english.py` writes the English meanings of the concepts and the English
+  translations of the example sentences (`english-glosses.jsonl`,
+  `english-sentences.jsonl`), and a build puts them into every entry
+  (`gloss.en`, `example.en`). `audio.py` lists
   the Lingua Libre recordings (Spanish, Italian, Portuguese) during `fetch`
   and picks one recording per entry; the courses keep Commons file names,
   never the files. All of them are committed, so a build repeats without the
@@ -90,6 +102,14 @@
   right answer: another word goes to the entry's `accept`, another spelling to
   `spellings` of `data/lang/pt.json`, which the build writes; never edit that
   field by hand.
+- The tags NO, GR and UA stand for `nb`, `el` and `uk` (`tag` in
+  `data/lang/<code>.json`). The Norwegian course is Bokmål: a noun takes its
+  indefinite article, `ei` for a feminine noun with `en` accepted beside it. The
+  Greek course (`el`) uses the monotonic spelling and the definite article. A
+  Ukrainian (`uk`) noun has no article, and `stressed` holds the word with its
+  stress. `alphabet.py` recognises Greek and Ukrainian words typed in Latin
+  letters by the `romanization` of their `data/lang/<code>.json` (`script`,
+  "prawie" at best).
 - `docs/development-plan.pl.md` is the staged plan. Read the current stage
   before starting work, and update it when a stage closes.
 
@@ -133,7 +153,8 @@ claude plugin validate ./plugin --profile directory --strict
   standard input, never on the command line.
 - Files are written as UTF-8 with LF line endings (`store.write_text`,
   `store.append_jsonl`).
-- Texts for the learner live in `data/i18n/pl.json`; errors are
+- Texts for the learner live in `data/i18n/pl.json` and `en.json`, and a new
+  text goes into both; errors are
   `VocabError(code, **params)` with the message under `errors.<code>`.
 - Test data is synthetic. No learner's folder enters the repository.
 - Every course entry names its sources, and `vocabbot course check` passes.

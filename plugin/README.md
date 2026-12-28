@@ -3,9 +3,10 @@
 **English** · [Polski](README.pl.md)
 
 VocabBot teaches vocabulary in one, two or three languages at once: English,
-German, Spanish, French, Italian and European Portuguese, from A1 to B2, for
-learners whose base language is Polish. New words come in order of frequency,
-every typed answer is graded by the engine, and every card comes back on the
+German, Spanish, French, Italian, European Portuguese, Norwegian (Bokmål), Greek
+and Ukrainian, from A1 to B2, for learners whose base language is Polish or
+English. New words come in order of frequency, the learner grades the recall or
+types the word and the engine grades it, and every card comes back on the
 day the FSRS-6 scheduler sets for it, when about nine in ten words are still
 remembered.
 
@@ -28,7 +29,8 @@ Claude Code:
 
 or in two steps: `/plugin marketplace add dithiothreitol/vocabbot`, then
 `/plugin install vocabbot@vocabbot`. Then say "skonfiguruj VocabBota" or
-type `/vocabbot:vocab-start`.
+type `/vocabbot:vocab-start`. In English say "set up vocabbot": the meanings,
+the translations and the whole conversation then come in English.
 
 Codex CLI:
 

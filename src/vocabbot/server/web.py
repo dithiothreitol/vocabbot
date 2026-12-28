@@ -30,7 +30,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from vocabbot import __version__, assets, quiz, store, words
+from vocabbot import __version__, quiz, store, words
 from vocabbot.courses import CARD_ID
 from vocabbot.server import mail, pages
 from vocabbot.server.accounts import Account, Registry, SignupError, valid_email
@@ -264,6 +264,7 @@ class Web:
                     self.throttle.fail(address, login)
                 return refuse(exc.code)
             self.registry.set_timezone(account.id, zone)
+            self.registry.set_base(account.id, filled.base or loc.lang)
             if research and filled.agreed:
                 self.registry.set_research(account.id, True)
             if email:
@@ -547,7 +548,8 @@ class Web:
         account = self.account_of(request)
         if account is None:
             return self._to_login("/app/")
-        page = pages.app(account.login, self.csrf_of(self.session_token(request)))
+        csrf = self.csrf_of(self.session_token(request))
+        page = pages.app(account.login, csrf, self.service.base_of(account.id))
         return HTMLResponse(page, headers=pages.APP_HEADERS)
 
     async def app_redirect(self, request: Request) -> Response:
@@ -555,7 +557,7 @@ class Web:
 
     async def manifest(self, request: Request) -> Response:
         return Response(
-            pages.manifest(),
+            pages.manifest(self._loc(request).lang),
             media_type="application/manifest+json",
             headers={"Cache-Control": "public, max-age=3600"},
         )
@@ -568,7 +570,9 @@ class Web:
         )
 
     async def offline(self, request: Request) -> Response:
-        return HTMLResponse(pages.offline(), headers=pages.HEADERS)
+        account = self.account_of(request)
+        lang = self.service.base_of(account.id) if account else self._loc(request).lang
+        return HTMLResponse(pages.offline(lang), headers=pages.HEADERS)
 
     async def script(self, request: Request) -> Response:
         return Response(
@@ -600,33 +604,44 @@ class Web:
     async def api(self, request: Request) -> Response:
         account = self.account_of(request)
         if account is None:
-            return JSONResponse({"ok": False, "error": api_error("signed_out")}, status_code=401)
+            lang = self._loc(request).lang
+            error = api_error("signed_out", lang)
+            return JSONResponse({"ok": False, "error": error}, status_code=401)
+        lang = self.service.base_of(account.id)
         if not self.api_rate.allow(account.id):
-            return JSONResponse({"ok": False, "error": api_error("busy")}, status_code=429)
+            return JSONResponse({"ok": False, "error": api_error("busy", lang)}, status_code=429)
         body: dict[str, Any] = dict(request.query_params)
         if request.method == "POST":
             if not self.origin_ok(request) or not self.csrf_ok(
                 request, request.headers.get("x-csrf-token", "")
             ):
-                return JSONResponse({"ok": False, "error": api_error("origin")}, status_code=403)
+                return JSONResponse(
+                    {"ok": False, "error": api_error("origin", lang)}, status_code=403
+                )
             raw = await read_body(request, MAX_BODY)
             if raw is None:
-                return JSONResponse({"ok": False, "error": api_error("too_large")}, status_code=413)
+                return JSONResponse(
+                    {"ok": False, "error": api_error("too_large", lang)}, status_code=413
+                )
             try:
                 parsed = json.loads(raw or b"{}")
             except ValueError:
                 parsed = None
             if not isinstance(parsed, dict):
-                return JSONResponse({"ok": False, "error": api_error("bad_input")}, status_code=400)
+                return JSONResponse(
+                    {"ok": False, "error": api_error("bad_input", lang)}, status_code=400
+                )
             body = parsed
         name = str(request.path_params.get("name") or "")
         try:
             data = await self._api_call(account, request.method, name, body)
         except BadInput as exc:
-            error = {**api_error("bad_input"), "field": str(exc)}
+            error = {**api_error("bad_input", lang), "field": str(exc)}
             return JSONResponse({"ok": False, "error": error}, status_code=400)
         if data is None:
-            return JSONResponse({"ok": False, "error": api_error("not_found")}, status_code=404)
+            return JSONResponse(
+                {"ok": False, "error": api_error("not_found", lang)}, status_code=404
+            )
         self.registry.touch(account.id, time.time())
         return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
@@ -637,6 +652,11 @@ class Web:
         text = ""
         if method == "GET" and name == "me":
             return {"ok": True, "login": account.login, "version": __version__}
+        if method == "POST" and name == "base":
+            # the first plan is not made yet: the page speaks the chosen language from now on
+            if not self.service.choose_base(account.id, str(body.get("base") or "")):
+                raise BadInput("base")
+            return {"ok": True}
         if method == "GET" and name == "today":
             argv = ["today"]
         elif method == "GET" and name == "next":
@@ -801,9 +821,9 @@ class Web:
         ]
 
 
-def api_error(code: str) -> dict[str, str]:
-    """An error of the session page's addresses with its message for the learner."""
-    return {"code": code, "message": assets.text(f"server.api_errors.{code}")}
+def api_error(code: str, lang: str) -> dict[str, str]:
+    """An error of the session page's addresses with its message in the learner's language."""
+    return {"code": code, "message": pages.say(lang, f"api_errors.{code}")}
 
 
 async def read_body(request: Request, limit: int) -> bytes | None:
@@ -847,7 +867,8 @@ def sync_route(registry: Registry, settings: Settings, service: Service, provide
             return JSONResponse({"ok": False, "error": {"code": "sync_busy"}}, status_code=429)
         raw = await read_body(request, SYNC_BODY)
         if raw is None:
-            return JSONResponse({"ok": False, "error": api_error("too_large")}, status_code=413)
+            error = api_error("too_large", service.base_of(account))
+            return JSONResponse({"ok": False, "error": error}, status_code=413)
         try:
             payload = json.loads(raw)
         except ValueError:

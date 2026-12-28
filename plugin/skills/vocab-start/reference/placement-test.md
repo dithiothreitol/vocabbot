@@ -7,7 +7,7 @@ or asks more words of the level, up to 24.
 1. `quiz --lang <code> --levels a1 --json` gives eight questions, words spread
    from the most to the least frequent of the level. Start with A1, or with
    the level the learner named. The questions hold no answers.
-2. Ask them as a numbered list: the Polish meaning, the part of speech, "z
+2. Ask them as a numbered list: the meaning, the part of speech, "z
    rodzajnikiem" when `with_article` is true, "forma podstawowa" when
    `base_form` is true, and the sentence with its gap. No hints.
 3. Send every answer given so far in this test, of this level and of the

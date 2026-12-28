@@ -24,14 +24,18 @@ key comes from ANTHROPIC_API_KEY or from a .env file in the repository
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import random
+import re
 import sys
 import time
+import unicodedata
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+from vocabbot.answers import rules
 from vocabbot.courses import _example_problems
 
 import examples
@@ -43,25 +47,29 @@ MODEL = "claude-sonnet-5-5"
 ITEMS_PER_REQUEST = 40
 MAX_TOKENS = 12000
 CHARS_PER_TOKEN = 3.0
-OUTPUT_TOKENS_PER_ITEM = 90  # the sentence, its gap and its translation, no thinking
+OUTPUT_TOKENS_PER_ITEM = 130  # the sentence, its gap and two translations, no thinking
 REVIEW_OUTPUT_TOKENS_PER_ITEM = examples.OUTPUT_TOKENS_PER_ITEM
 ENTRIES = WORK / "entries.json"
 GENERATED = TOOLS / "generated.jsonl"
 MAX_WORDS = {"a1": 8, "a2": 10, "b1": 12, "b2": 15}
 MAX_ATTEMPTS = 2
 
-SYSTEM = """You write example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian and European Portuguese at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
+SYSTEM = """You write example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian, European Portuguese, Norwegian, Greek and Ukrainian at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
 
-Each item is one course entry: the language, the CEFR level, the word as the course shows it (a noun with its definite article), its part of speech, its Polish meaning, and the English headword and sense the entry stands for.
+Each item is one course entry: the language, the CEFR level, the word as the course shows it (a noun with its definite article; in Norwegian with the indefinite one, in Ukrainian without any), its part of speech, its Polish meaning, and the English headword and sense the entry stands for.
 
 Write one sentence for every item:
 1. The sentence uses the entry's word in the entry's sense and part of speech, in natural standard language, and a learner understands it without further context.
 2. It is short and simple for the level: at most 8 words at A1, 10 at A2, 12 at B1 and 15 at B2, and the other words are easier than the entry's word.
 3. The word appears in the form the course shows when the sentence allows it: the infinitive of a verb, a noun with the article shown. Another form is fine where the language needs it.
-4. gap is the exact part of the sentence the learner types for the word: the word as it appears in the sentence, together with its article when the article shown stands right before it. gap appears exactly once in the sentence as whole words, with the same letters and capitals.
+4. gap is the exact part of the sentence the learner types for the word: the word as it appears in the sentence, together with its article when the article shown stands right before it. gap appears exactly once in the sentence as whole words, with the same letters and capitals. An adjective between the article and the noun stays outside the gap: for "en barndom" in "Jeg hadde en fin barndom på landet." the gap is "barndom".
 5. polish is a faithful, natural Polish translation of the whole sentence, in which the entry's Polish meaning, or a natural form of it, renders the gap.
-6. The content is neutral and everyday: no vulgar or sexual content, no violence, no politics or religion, no real people or brands. Common first names such as Tom, Anna or Marco are fine.
-7. European Portuguese is the Portuguese of Portugal: tu for a friend, estar a with the infinitive (está a ler), the object pronoun after the verb in a plain statement (chama-se), the vocabulary of Portugal (autocarro, comboio, telemóvel) and the spelling of the 1990 Orthographic Agreement as Portugal applies it (ação, económico, facto).
+6. english is a faithful, natural English translation of the whole sentence for English-speaking learners of the same course.
+7. The content is neutral and everyday: no vulgar or sexual content, no violence, no politics or religion, no real people or brands. Common first names such as Tom, Anna or Marco are fine.
+8. European Portuguese is the Portuguese of Portugal: tu for a friend, estar a with the infinitive (está a ler), the object pronoun after the verb in a plain statement (chama-se), the vocabulary of Portugal (autocarro, comboio, telemóvel) and the spelling of the 1990 Orthographic Agreement as Portugal applies it (ação, económico, facto).
+9. Norwegian is moderate Bokmål as a native speaker writes it. Use the indefinite article shown only where Norwegian has it: it is left out in "Han jobber som farmasøyt" and "Jeg har tannpine", and many sentences need the definite form or the plural (boka, bilen, biler); the gap is then that form. A verb may stand in the present.
+10. Greek is standard Modern Greek in the monotonic spelling with every accent; a verb is shown in the first person singular, so prefer a sentence in the first person when it is natural, and the noun with the article shown when it is the subject. The verb takes the aspect and tense the sentence needs: one event in the future is "θα πέσω", never "θα πέφτω"; write a sentence about a habit or a present action when the present form shall stand.
+11. Ukrainian is the standard language of Ukraine without stress marks and without Russian words; prefer the nominative of a noun and the infinitive of a verb when they are natural. An imperfective verb needs a habit, a process or a general ability ("люблю записувати відео"), never one completed act ("хочу представити подругу", not "хочу представляти").
 
 Answer with one object per item, in the order of the items."""
 
@@ -77,8 +85,9 @@ SCHEMA = {
                     "text": {"type": "string"},
                     "gap": {"type": "string"},
                     "polish": {"type": "string"},
+                    "english": {"type": "string"},
                 },
-                "required": ["id", "text", "gap", "polish"],
+                "required": ["id", "text", "gap", "polish", "english"],
                 "additionalProperties": False,
             },
         }
@@ -340,6 +349,18 @@ def results(review: bool, wait: bool) -> tuple[str, Any, dict[str, dict[str, Any
     return "ended", usage, answers, failed
 
 
+def odd_letters(text: str) -> list[str]:
+    """Words with a letter of another alphabet ("поганe" with a Latin "e") or, in Greek and
+    Ukrainian, with a capital inside ("стрункА"): faults of typing nobody sees on a screen."""
+    out = []
+    for word in re.findall(r"[^\W\d_]+", text):
+        alphabets = {unicodedata.name(letter, "").split(" ")[0] for letter in word}
+        capital = any(a.islower() and b.isupper() for a, b in itertools.pairwise(word))
+        if len(alphabets) > 1 or (capital and "LATIN" not in alphabets):
+            out.append(word)
+    return out
+
+
 def problems(entry: dict[str, Any], text: str, gap: str, polish: str) -> list[str]:
     """What keeps a sentence out of the course before the review sees it: the course check
     of an example (the gap once as whole words, a translation), one line, the length and
@@ -352,12 +373,25 @@ def problems(entry: dict[str, Any], text: str, gap: str, polish: str) -> list[st
         out.append("gap")
     if len(text.split()) > MAX_WORDS.get(entry["level"], 15) + 3:
         out.append("length")
-    if any(p.startswith("example.pl") for p in found) or "\n" in polish:
+    if any(p.startswith("example has no") for p in found) or "\n" in polish:
         out.append("polish")
+    if any(odd_letters(part) for part in (text, polish)):
+        out.append("letters")
     others = text.replace(gap, "_") if gap else text  # "_" reads as a word
     if all(other_variety(part, entry["lang"]) for part in (text, others)):
         out.append("variety")
     return out
+
+
+def tight_gap(entry: dict[str, Any], gap: str) -> str:
+    """The gap without an adjective between the article and the noun: "barndom" for
+    "en fin barndom", because the learner types the word of the card only."""
+    shown, words = entry["display"].split(), gap.split()
+    if entry["pos"] != "noun" or len(words) <= len(shown) or len(shown) < 2:
+        return gap
+    if words[0].casefold() not in rules(entry["lang"]).article_words:
+        return gap
+    return " ".join(words[1 - len(shown) :])
 
 
 def collect(wait: bool) -> dict[str, Any]:
@@ -371,7 +405,10 @@ def collect(wait: bool) -> dict[str, Any]:
         entry = entries.get(key)
         if entry is None:
             continue
-        text, gap, polish = (str(answer.get(k, "")).strip() for k in ("text", "gap", "polish"))
+        text, gap, polish, english = (
+            str(answer.get(k, "")).strip() for k in ("text", "gap", "polish", "english")
+        )
+        gap = tight_gap(entry, gap)
         found = problems(entry, text, gap, polish)
         attempts = rows.get(key, {}).get("attempts", 0) + 1
         rows[key] = {
@@ -381,6 +418,7 @@ def collect(wait: bool) -> dict[str, Any]:
             "text": text,
             "gap": gap,
             "pl": polish,
+            "en": " ".join(english.split()),
             "model": MODEL,
             "attempts": attempts,
             "ok": False if found else None,

@@ -39,17 +39,12 @@ BROWSERS = (
 STYLE = (Path(__file__).with_name("social.css")).read_text("utf-8")
 
 
-def texts(lang: str) -> dict[str, object]:
-    server: dict[str, object] = json.loads((I18N / f"{lang}.json").read_text("utf-8"))["server"]
-    return server
-
-
 def page(lang: str) -> str:
-    own, polish = texts(lang), json.loads((I18N / "pl.json").read_text("utf-8"))
-    mock = polish["server"]["mock"]
+    texts = json.loads((I18N / f"{lang}.json").read_text("utf-8"))
+    own, mock = texts["server"], texts["server"]["mock"]
     mark = (STATIC / "vocabbot.svg").read_text("utf-8").strip()
     check = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>'
-    back = polish["back"]["days"].format(days=4)
+    back = texts["back"]["days"].format(days=4)
     langs = "".join(
         f'<span class="lc"><i style="background:{colour}"></i>{code}</span>'
         for code, colour in (
@@ -59,6 +54,9 @@ def page(lang: str) -> str:
             ("FR", "#8e4ec6"),
             ("IT", "#45a557"),
             ("PT", "#0fa3b1"),
+            ("NO", "#e5398b"),
+            ("GR", "#3aa0e8"),
+            ("UA", "#84a312"),
         )
     )
     return (
@@ -76,7 +74,7 @@ def page(lang: str) -> str:
         f'<div class="word">{escape(mock["prompt"])}</div>'
         f'<div class="meta">{escape(mock["meta"])}</div></div>'
         f'<div class="answer" lang="de">{escape(mock["answer"])}</div>'
-        f'<div class="grade"><span class="ok">{check}{escape(polish["grades"]["know"])}</span>'
+        f'<div class="grade"><span class="ok">{check}{escape(texts["grades"]["know"])}</span>'
         f'<span class="back">{escape(back)}</span></div></div>'
         '<div class="edge"><i></i></div></body></html>'
     )

@@ -2,16 +2,16 @@
 name: vocab-start
 description: >
   Set up VocabBot, vocabulary learning in one to three languages at once
-  (English, German, Spanish, French, Italian, Portuguese; levels A1 to B2) for a
-  Polish speaker: choose languages, levels, weights and new words a day, run a short
-  placement test, create the learner's folder, change the plan later, show
+  (English, German, Spanish, French, Italian, Portuguese, Norwegian, Greek,
+  Ukrainian; levels A1 to B2) for a speaker of Polish or English: choose
+  languages, levels, weights and new words a day, run a short placement test, create the learner's folder, change the plan later, show
   the courses and the forecast, check the folder, install the vocabbot
   terminal program. Use when the learner says: set up vocabbot, I want to
   learn German, placement test, change my plan, fewer new words, add Spanish,
   pause French, how long will it take; po polsku: skonfiguruj VocabBota, chcę
   się uczyć niemieckiego, test poziomujący, zmień plan, mniej nowych słów,
-  dodaj hiszpański, chcę się uczyć włoskiego, dodaj portugalski, wstrzymaj
-  francuski, ile to potrwa.
+  dodaj hiszpański, chcę się uczyć norweskiego, dodaj ukraiński, wstrzymaj
+  francuski, zmień język znaczeń, ile to potrwa.
 argument-hint: "[languages and levels]"
 ---
 
@@ -40,9 +40,14 @@ Run `plan show --json`.
 
 1. **Courses.** `course list --json` gives the languages and the number of
    words per level. Quote these numbers when the learner asks about a course.
+   The base language, the language of meanings, translations and texts, is
+   Polish or English. Take the one the learner writes in, name it in the
+   questions, and let the learner choose the other: with English add
+   `--base en` to `course list`, `quiz` and `init`. A learner whose base
+   language is English cannot choose the English course.
 2. **Questions, in one message.** Which languages (one to three of
    angielski, niemiecki, hiszpański, francuski, włoski, portugalski w odmianie
-   europejskiej); the level of each (A1–A2 for beginners, B1–B2 for the
+   europejskiej, norweski bokmål, grecki, ukraiński); the level of each (A1–A2 for beginners, B1–B2 for the
    intermediate, or "nie wiem", which calls for the test); new words a day for
    all languages together (the default is 15); days off, if any. With two
    languages or more also ask what they learn: **the same words in every
@@ -91,6 +96,9 @@ Run `plan show --json`.
 `commit --confirm <token> --json`. Keys and examples:
 `reference/plan-keys.md`. After a change of the new words a day, the levels
 or the languages, run `forecast --days 30 --json` again and quote it.
+A change of the base language ("zmień język znaczeń na angielski") is
+`plan set base=en`: meanings, translations and texts change, the due dates and
+the grades stay.
 
 The schedule can follow the learner's own log. `replay --json` replays the
 log and compares FSRS-6 with its defaults against the variants fitted to the

@@ -3,12 +3,12 @@
 Every answer is written to the log the moment it is graded, so the learner may
 stop at any card (/koniec, Ctrl+C or the end of input) and lose nothing. The
 day runs in the engine's order (reviews, new words, drill); the learner moves
-to another stage at any card (/nowe, /powtorki, /utrwalanie), asks for more
-new words (/wiecej), and at the end of the day's list chooses between more
+to another stage at any card (/new, /reviews, /drill), asks for more
+new words (/more), and at the end of the day's list chooses between more
 new words, the next round of reviews and the end. The plan's `answer_mode: self`
 lets an empty Enter show the answer for the learner's own grade, as SuperMemo's
-"Check" does; /t shows a sentence's translation the plan keeps back, /pomin
-puts a word aside and /notatka saves a note for the previous word. The session
+"Check" does; /t shows a sentence's translation the plan keeps back, /skip
+puts a word aside and /note saves a note for the previous word. The session
 draws with
 term.py: colours and symbols where the terminal shows them,
 plain text elsewhere. In an interactive terminal a finished card folds into
@@ -33,25 +33,35 @@ QUIT = ":q"
 COMMANDS = {
     ":q": "quit",
     "/q": "quit",
+    "/quit": "quit",
     "/koniec": "quit",
+    "/undo": "undo",
     "/cofnij": "undo",
+    "/known": "known",
     "/znam": "known",
-    "/pomoc": "help",
     "/?": "help",
+    "/help": "help",
+    "/pomoc": "help",
+    "/new": "new",
     "/nowe": "new",
+    "/reviews": "reviews",
     "/powtorki": "reviews",
     "/powtórki": "reviews",
+    "/drill": "drill",
+    "/practice": "drill",
     "/utrwalanie": "drill",
+    "/more": "more",
     "/wiecej": "more",
     "/więcej": "more",
     "/t": "translation",
+    "/skip": "skip",
     "/pomin": "skip",
     "/pomiń": "skip",
-}
-NOTE_COMMAND = "/notatka"
+}  # the words of both base languages, whichever the learner has
+NOTE_COMMANDS = ("/note", "/notatka")
 BATCH = 5
-MORE_NEW = 5  # new words added by /wiecej and by "n" at the end of the day's list
-MORE_REVIEWS = 10  # reviews of the next round, added by "p" at the end of the day's list
+MORE_NEW = 5  # new words added by /more and by "n" at the end of the day's list
+MORE_REVIEWS = 10  # reviews of the next round, added at the end of the day's list
 KEY_GRADES = {"1": "know", "2": "almost", "3": "dont_know"}
 GRADE_COLOURS = {
     "know": "green",
@@ -197,12 +207,13 @@ def lang_colour(lang: str) -> str:
 
 
 def word_details(word: dict[str, Any]) -> str:
-    """Part of speech, gender, forms and pronunciation in one line."""
+    """Part of speech, gender, forms, Latin letters and pronunciation in one line."""
     details = [assets.text(f"pos.{word['pos']}")] if word.get("pos") else []
     if word.get("gender"):
         details.append(assets.text(f"genders.{word['gender']}"))
     for key, value in (word.get("forms") or {}).items():
         details.append(f"{assets.text(f'forms.{key}')} {value}")
+    details += [str(word[key]) for key in ("stressed", "latin") if word.get(key)]
     if word.get("ipa"):
         details.append(str(word["ipa"]))
     return ", ".join(details)
@@ -213,7 +224,7 @@ def when_back(result: dict[str, Any]) -> str:
     return str(result.get("back") or "")
 
 
-def polish_date(day: date) -> str:
+def written_date(day: date) -> str:
     weekday = assets.text(f"weekdays.{store.WEEKDAYS[day.weekday()]}")
     month = assets.text(f"months_genitive.{day.month}")
     return f"{weekday}, {day.day} {month}"
@@ -243,7 +254,7 @@ class Drill:
         self.failed: set[str] = set()
         self.done = 0
         self.total = 0
-        self.last: dict[str, Any] | None = None  # the last saved answer, for /cofnij
+        self.last: dict[str, Any] | None = None  # the last saved answer, for /undo
         self.to_work_on: list[str] = []
         self.started = time.monotonic()
 
@@ -290,7 +301,7 @@ class Drill:
     def header(self, summary: dict[str, Any]) -> None:
         style = self.style
         left = summary["left"]
-        self.screen.write(style(f"VocabBot{style.sep}{polish_date(self.day)}", "bold"))
+        self.screen.write(style(f"VocabBot{style.sep}{written_date(self.day)}", "bold"))
         if any(left.values()):
             self.screen.write(
                 style(assets.text("drill.summary", minutes=summary["minutes"], **left), "dim")
@@ -343,7 +354,7 @@ class Drill:
         key = self.screen.key(self.style(prompt, "dim") + " ")
         if key == "n" and available["new"]:
             return self.add_more(new=MORE_NEW)
-        if key == "p" and reviews:
+        if key == assets.text("drill.key_reviews") and reviews:
             return self.add_more(reviews=MORE_REVIEWS)
         return False
 
@@ -410,15 +421,16 @@ class Drill:
             if word.get("example_pl") and polish is None:
                 keys += style.sep + assets.text("drill.key_translation")
             key = self.screen.key(style(keys, "dim") + " ")
-            while key in ("p", "t"):
-                if key == "p":
+            reviews = assets.text("drill.key_reviews")
+            while key in (reviews, "t"):
+                if key == reviews:
                     self.switch("reviews")  # leaves the word when reviews wait, else says so
                 elif word.get("example_pl"):
                     self.screen.show(f"  {word['example_pl']}", "dim")
                 key = self.screen.key(style(keys, "dim") + " ")
             if key in ("q", "esc"):
                 raise Quit
-            if key == "z":
+            if key == assets.text("drill.key_known"):
                 self.save_known(item, word)
                 continue
             self.screen.fold(self.line_for(item, "new", f"{word['word']} = {word['meaning']}"))
@@ -540,10 +552,8 @@ class Drill:
         while True:
             given = self.screen.ask(style(style.glyph("prompt"), "cyan", "bold") + " ")
             typed = given.strip()
-            if typed.lower().startswith(NOTE_COMMAND) and (
-                len(typed) == len(NOTE_COMMAND) or typed[len(NOTE_COMMAND)].isspace()
-            ):
-                self.note(typed[len(NOTE_COMMAND) :].strip())
+            if typed and typed.split(maxsplit=1)[0].lower() in NOTE_COMMANDS:
+                self.note(" ".join(typed.split(maxsplit=1)[1:]))
                 continue
             command = COMMANDS.get(typed.lower())
             if command is None:
@@ -578,7 +588,7 @@ class Drill:
                 self.screen.show(f"  {assets.text('drill.known_only_new')}", "yellow")
 
     def remember(self, card: str, grade: str, word: str, kind: str) -> dict[str, Any]:
-        """The last saved answer, for /cofnij and /notatka."""
+        """The last saved answer, for /undo and /note."""
         return {"card": card, "grade": grade, "word": word, "kind": kind}
 
     def self_check(self, item: Item, start: float) -> None:
@@ -649,7 +659,9 @@ class Drill:
     def hard_line(self, result: dict[str, Any]) -> None:
         """A word forgotten many times: a note with an association is the way to keep it."""
         if result.get("hard"):
-            self.screen.show(f"  {result['hard']['text']} (/notatka)", "dim")
+            self.screen.show(
+                f"  {result['hard']['text']} ({assets.text('drill.note_command')})", "dim"
+            )
 
     def family_lines(self, result: dict[str, Any], word: dict[str, Any]) -> None:
         """The family of the answered word in the other languages of the set (plan
@@ -680,7 +692,7 @@ class Drill:
             self.screen.show(line)
 
     def skip(self, item: Item, q: dict[str, Any]) -> None:
-        """/pomin: the word leaves the queue without a report; `flag --clear` brings it back."""
+        """/skip: the word leaves the queue without a report; `flag --clear` brings it back."""
         try:
             session.flag(
                 self.learner, self.catalog, item.card, self.clock(), skip=True, day=self.day
@@ -693,7 +705,7 @@ class Drill:
         self.screen.write(self.style(text, "yellow"))
 
     def note(self, text: str) -> None:
-        """/notatka: the learner's note for the previous word, shown with its answer."""
+        """/note: the learner's note for the previous word, shown with its answer."""
         if self.last is None:
             self.screen.show(f"  {assets.text('drill.nothing_to_note')}", "yellow")
             return
@@ -858,10 +870,10 @@ class Drill:
             self.screen.show(f"  {assets.text(f'drill.{key}', count=MORE_NEW)}", "dim")
 
     def undo(self) -> None:
-        """/cofnij: another grade for the last answer, on the learner's request.
+        """/undo: another grade for the last answer, on the learner's request.
 
-        After a drill answer "p" goes to the day's first grade of the card, the one
-        that set its date.
+        After a drill answer a key (`drill.key_first`) goes to the day's first grade of
+        the card, the one that set its date.
         """
         if self.last is None:
             self.screen.show(f"  {assets.text('drill.nothing_to_undo')}", "yellow")
@@ -876,7 +888,7 @@ class Drill:
         else:
             name = assets.text(f"grades.{first}")
             key = self.undo_key("drill.undo_keys_drill", word, was, first=name)
-            if key == "p":
+            if key == assets.text("drill.key_first"):
                 self.change_grade(self.undo_key("drill.undo_keys", word, first), first, True)
                 return
         self.change_grade(key, was, False)

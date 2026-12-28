@@ -58,7 +58,16 @@ def test_packaged_courses_inside_the_archive(pyz: Path) -> None:
     env = {k: v for k, v in os.environ.items() if k != "VOCABBOT_COURSES"}
     result = run(pyz, "course", "check", env=env)
     assert result["ok"]
-    assert set(result["counts"]) == {"de", "en", "es", "fr", "it", "pt"}
+    assert set(result["counts"]) == {"de", "el", "en", "es", "fr", "it", "nb", "pt", "uk"}
+
+
+def test_the_archive_speaks_english_too(pyz: Path) -> None:
+    env = {k: v for k, v in os.environ.items() if k != "VOCABBOT_COURSES"}
+    result = run(pyz, "course", "list", "--base", "en", env=env)
+    assert result["base"] == "en"
+    assert result["languages"]["nb"]["name"] == "Norwegian" and "en" not in result["languages"]
+    item = run(pyz, "quiz", "--lang", "uk", "--levels", "a1", "--base", "en", env=env)["items"][0]
+    assert item["question"]["meaning"].isascii()
 
 
 def test_a_full_day_from_the_archive(pyz: Path, tmp_path: Path) -> None:

@@ -53,7 +53,9 @@ sesji), dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.19`,
 wydanej i wdrożonej tego samego dnia. Etap 21 (te same słowa we wszystkich
 językach albo inne w każdym oraz własna ocena jako podstawowa odpowiedź),
 dodany i zrealizowany 27.12.2026, wszedł do wersji `1.0.0-rc.21`, wydanej
-i wdrożonej 28.12.2026.
+i wdrożonej 28.12.2026. Etap 22 (kursy norweski, grecki i ukraiński oraz wybór
+języka bazowego, polskiego albo angielskiego) dodałeś i zrealizowałem
+28.12.2026; czeka na Twoją zgodę na wydanie.
 Do wersji 1.0 pozostaje pilotaż według `docs/pilot.pl.md`.
 Wersję angielską planu zawiera `development-plan.md`.
 
@@ -61,14 +63,15 @@ Wersję angielską planu zawiera `development-plan.md`.
 
 ## 1. Cel i definicja ukończenia
 
-VocabBot jest otwartym narzędziem do nauki słownictwa w jednym, dwóch lub
-trzech językach obcych równocześnie, na poziomach A1–A2 i B1–B2, dla osoby
-mówiącej po polsku. Nauka przebiega tak jak w kursach słownictwa SuperMemo:
-uczący się poznaje nowe słowa w kolejności od najczęstszych, ocenia każdą
-odpowiedź jedną z trzech ocen i wraca do słowa w dniu wyznaczonym przez
-algorytm powtórek. Narzędzie udostępnia jeden silnik dwiema drogami: przez
-własny program `vocabbot` w terminalu oraz przez rozmowę z Claude'em lub
-Codexem, którą prowadzi wtyczka z umiejętnościami w standardzie Agent Skills.
+VocabBot jest otwartym narzędziem do nauki słownictwa w jednym, dwóch lub trzech
+językach obcych równocześnie, na poziomach A1–A2 i B1–B2, dla osoby mówiącej po
+polsku albo, od Etapu 22, po angielsku. Nauka przebiega tak jak w kursach
+słownictwa SuperMemo: uczący się poznaje nowe słowa w kolejności od
+najczęstszych, ocenia każdą odpowiedź jedną z trzech ocen i wraca do słowa w
+dniu wyznaczonym przez algorytm powtórek. Narzędzie udostępnia jeden silnik
+dwiema drogami: przez własny program `vocabbot` w terminalu oraz przez rozmowę z
+Claude'em lub Codexem, którą prowadzi wtyczka z umiejętnościami w standardzie
+Agent Skills.
 
 Wersja 1.0 jest ukończona, gdy spełnione są wszystkie warunki:
 
@@ -3210,6 +3213,90 @@ kopię danych w kontenerze bez sieci: na każdym koncie dzień, następna karta
 i dziennik były takie same. Po wdrożeniu przeszedłem stronę w przeglądarce
 na tymczasowym koncie, od rejestracji do zmiany planu; konto jest usunięte.
 
+### Etap 22. Norweski, grecki i ukraiński oraz język bazowy
+
+Etap dodałeś 28.12.2026 po wdrożeniu wersji rc.21, w dwóch poleceniach: kursy
+norweski, grecki i ukraiński oraz możliwość wyboru języka bazowego, czyli
+języka uczącego się. Tego samego dnia wybrałeś polski i angielski jako języki
+bazowe oraz limit 30 USD na dane trzech kursów i około 5 USD na angielski jako
+język bazowy.
+
+Zakres:
+
+1. **Trzy kursy A1–B2**, zbudowane tym samym potokiem co portugalski:
+   odpowiedniki z Wikisłownika przejrzane przez model i sprawdzone drugi raz,
+   zdania z Tatoeby po przeglądzie, a dla haseł bez zdania zdania z modelu,
+   także po przeglądzie.
+2. **Reguły odpowiedzi.** Norweski przyjmuje dla rodzaju żeńskiego `ei` i `en`.
+   Grecki wymaga rodzajnika określonego. Ukraiński nie ma rodzajników,
+   a odpowiedź pokazuje akcent (`stressed`). Słowo greckie albo ukraińskie
+   wpisane łacinką rozpoznaje `alphabet.py`.
+3. **Język bazowy.** Ustawienie `base` w planie wybiera język znaczeń,
+   tłumaczeń zdań i wszystkich tekstów programu, strony sesji i karty w czacie.
+   Wybór jest przy zakładaniu konta, w formularzu planu, w zakładce Plan,
+   w konfiguracji w czacie i w programie (`vocabbot init --base en`,
+   `vocabbot plan set base=en`).
+4. **Dane angielskie.** Każde pojęcie ma znaczenie po angielsku, a każde zdanie
+   przykładowe tłumaczenie: z Tatoeby, gdy jest, w przeciwnym razie z modelu
+   (`english.py`).
+5. **Strony, wtyczka i dokumenty**: dziewięć języków na stronie głównej
+   i w obrazach udostępnianego linku, umiejętności i przewodniki serwera
+   z polskimi zwrotami i ich angielskimi odpowiednikami (`phrases`).
+
+Decyzje:
+
+| Zagadnienie | Decyzja | Uzasadnienie |
+|---|---|---|
+| języki bazowe | polski i angielski | Twój wybór; kolejny język bazowy wymaga już tylko danych: pliku tekstów i tłumaczeń |
+| odmiana norweskiego | bokmål | pisze nią większość Norwegów i ma najwięcej danych |
+| rodzajnik norweski | nieokreślony (`en`, `ei`, `et`) | rodzajnik określony jest końcówką słowa, więc nie pokazuje rodzaju przed nim |
+| łacinka zamiast alfabetu greckiego lub ukraińskiego | najwyżej „prawie” | uczący się bez klawiatury może ćwiczyć słowo, a pisownia pozostaje częścią nauki |
+| oznaczenia języków na stronie | NO, GR, UA | „UK” czyta się jako Wielka Brytania |
+| angielski jako język bazowy i język nauki naraz | niedozwolony | znaczenie byłoby odpowiedzią |
+| zmiana języka bazowego | w każdej chwili, terminy powtórek bez zmian | dziennik zapisuje karty i oceny, a nie teksty |
+| nazwy pól wyników z końcówką `_pl` | bez zmian; wynik podaje `base`, gdy nie jest polski | starsze umiejętności i karty nadal działają |
+
+Kryteria akceptacji i wyniki:
+
+| Kryterium | Wynik |
+|---|---|
+| kursy A1–B2, co najmniej 5300 haseł w każdym, `vocabbot course check` bez uwag | norweski 5621, grecki 5327, ukraiński 5476; wszystkie dziewięć kursów, razem 50 698 haseł, przechodzi kontrolę |
+| zdania w co najmniej 99% haseł | norweski 99,9%, grecki 99,9%, ukraiński 99,9%; z Tatoeby pochodzi 17%, 24% i 35% haseł |
+| wymowa | IPA ma 13%, 51% i 84% haseł, nagranie 53%, 1% i 78%; resztę czyta synteza mowy, gdy urządzenie ma głos `nb-NO`, `el-GR` albo `uk-UA` |
+| jakość: najwyżej 2 błędne z 40 losowych haseł i z 40 zdań modelu | 180 losowych haseł (po 60 na język): 1 błędne; 120 losowych zdań modelu: 1 literówka; oba błędy poprawione. Czytał je model prowadzący budowę, a nie osoba znająca te języki |
+| pozostałe kursy zmieniają się tylko o pola angielskie | tak, z trzema wyjątkami: literówka „minony” poprawiona na „miniony” w sześciu kursach, inne zdanie francuskie przy tym haśle i zdanie dla jednego niemieckiego hasła, które go nie miało |
+| teksty w obu językach bazowych | te same klucze, ta sama kolejność i te same pola w `pl.json` i `en.json`, pilnuje tego test; żaden tekst sesji angielskiej nie jest polski |
+| zmiana języka bazowego nie zmienia dnia ani terminów | test oraz przejście strony w przeglądarce |
+| starszy program z planem, który ma nowy język albo `base=en` | sprawdzone na wersji rc.21: dzień działa po polsku, nowe języki są pomijane, a zmiana planu zgłasza brak kursu do czasu aktualizacji |
+| strony | strona główna, formularz konta i sesja w szerokościach 320 i 390 pikseli bez przewijania w poziomie, w obu motywach, w przeglądarce Chrome |
+| kontrole repozytorium | ruff i mypy bez uwag; 589 testów na Pythonie 3.15 i 549 na 3.10 (40 testów potoku danych wymaga pakietów, których środowisko 3.10 nie ma); `build.py skills --check`, `validate.py`, `claude plugin validate --strict` i `session_test.py --check` (12 z 12) przechodzą |
+| rozmiar | `vocabbot.pyz` rośnie z 4,3 do 7,8 MB; serwer z dziewięcioma kursami i oboma językami bazowymi zajmuje w pomiarze na Windows 258 MB przy limicie 384 MB, a jedno wywołanie programu trwa około połowy czasu wersji rc.21, bo program czyta tylko potrzebne kursy |
+| koszt | kursy 23,97 USD z 30 USD; angielski jako język bazowy 5,03 USD przy szacunku około 5 USD |
+
+Wnioski:
+
+1. Tatoeba ma mało zdań dla tych języków z polskim albo angielskim
+   tłumaczeniem, dlatego większość przykładów napisał model. Próbka 160 zdań
+   przed całością wykryła trzy powtarzające się błędy: przymiotnik w luce,
+   norweski rodzajnik tam, gdzie język go nie używa („jobber som en
+   farmasøyt”), i zły aspekt czasownika greckiego i ukraińskiego. Po
+   poprawieniu poleceń druga próbka już ich nie miała.
+2. Hasła, do których model nie umiał napisać dobrego zdania, wskazały słowa
+   dobrane źle: norweskie „første etasje” przy „pierwszym piętrze” to parter,
+   a grecka „διάβαση” to przejście, a nie skrzyżowanie. Lista takich haseł
+   dała 39 poprawek słów i 344 zdania redakcji. Drugi często spotykany błąd,
+   ukraińskie „хочу” z czasownikiem niedokonanym tam, gdzie chodzi o jedną
+   czynność, wyszedł dopiero przy czytaniu wszystkich zdań drugiej próby.
+
+Poza zakresem: nynorsk, system politoniczny w greckim, wzorce końcówek
+(`correspondences.json`) dla nowych języków, język interfejsu
+terminala niezależny od planu oraz kolejne języki bazowe.
+
+Stan na 28.12.2026: zakres zrealizowany. Wydanie i wdrożenie wymagają Twojej
+osobnej zgody. Sesje z modelem oraz karta w prawdziwym Claude i ChatGPT nie były
+sprawdzane. Kursów nie czytała osoba, dla której norweski, grecki albo
+ukraiński jest językiem ojczystym.
+
 ---
 
 ## 11. Weryfikacja kompletności
@@ -3275,6 +3362,8 @@ zestawienia słów mylonych między językami, własne słowa z dowolnego tekstu
 | Etap 13, sesja w przeglądarce telefonu | brak | akceptacja etapu 18.11.2026 |
 | Etap 19, przegląd portugalskich odpowiedników i zdań oraz zdania z modelu | 6,38 USD przy Claude Sonnet 5.5 (limit 9 USD) | zatwierdzony 27.12.2026 |
 | Etap 19, dwie sesje z modelem | 0,39 USD (7 tur, model Sonnet 5.6 w Claude Code; limit 2 USD) | zatwierdzony 27.12.2026 |
+| Etap 22, przegląd norweskich, greckich i ukraińskich odpowiedników i zdań oraz zdania z modelu | 23,97 USD przy Claude Sonnet 5.5 (limit 30 USD) | zatwierdzony 28.12.2026 |
+| Etap 22, angielskie znaczenia i tłumaczenia zdań | 5,03 USD przy Claude Sonnet 5.5 (szacunek 5 USD) | zatwierdzony 28.12.2026 |
 | Repozytorium GitHub, tag, wydanie, PyPI | brak | osobna dla każdej czynności |
 
 Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie
@@ -3302,6 +3391,7 @@ Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie
 | Token programu wycieka z komputera | token w `~/.vocabbot/` z prawami tylko dla właściciela, poza folderem nauki; odłączenie urządzenia na stronie konta; token odświeżania wymieniany przy każdym użyciu |
 | Adres e-mail powiększa zakres danych osobowych | adres opcjonalny, na serwerze wyłącznie jego skrót; `PRIVACY` i `/privacy` opisują zmianę |
 | Kurs portugalski miesza odmianę europejską z brazylijską | wybór odmiany przed przeglądem, osobne pole na formę brazylijską, odrzucanie zdań brazylijskich, nagrania wyłącznie osób z Portugalii (Etap 19) |
+| Kursów norweskiego, greckiego i ukraińskiego nie czytała osoba, dla której to język ojczysty | drugi przegląd odpowiedników, przegląd każdego zdania, próby czytane przed budową, zgłoszenia `flag`; poprawki wchodzą przez `editor.jsonl` i `overrides.json` (Etap 22) |
 | Strona sesji otwiera serwer na ataki przez przeglądarkę | ciasteczko `HttpOnly`, `Secure` i `SameSite=Strict`, żeton CSRF przy zapisie, polityka CSP, dotychczasowy limit prób logowania |
 
 ---
@@ -3313,7 +3403,8 @@ Nazwa `vocabbot` była 14.11.2026 wolna w PyPI oraz na koncie
   Etap 9.
 - Sesja na stronie z Etapu 13 bez sieci, przypomnienia o powtórkach
   w telefonie i aplikacja ze sklepu.
-- Kolejne języki nauki i angielski jako drugi język bazowy.
+- Kolejne języki nauki i kolejne języki bazowe (polski i angielski są od
+  Etapu 22).
 - Karty rozpoznawania i karty ze zdaniem jako ustawienie domyślne dla
   poziomu B1–B2.
 - Obrazy do haseł z otwartych zbiorów.

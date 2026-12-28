@@ -22,9 +22,10 @@ from datetime import date, timezone, tzinfo
 from pathlib import Path
 from typing import Any, NoReturn
 
-from vocabbot import cli, gate, plans, session, store, sync
+from vocabbot import assets, cli, gate, plans, session, store, sync
 from vocabbot.courses import Catalog
 from vocabbot.errors import VocabError, remote_texts
+from vocabbot.server.accounts import Registry
 from vocabbot.server.config import Settings
 from vocabbot.server.guard import Hourly
 
@@ -83,11 +84,12 @@ class RemoteContext(cli.Context):
 class Service:
     """Runs engine commands for the accounts of the server."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, accounts: Registry | None = None) -> None:
         self.settings = settings
+        self.accounts = accounts  # the base language chosen for an account without a plan
         self.tz = settings.tzinfo()
         self.base = Catalog()
-        self.base.installed()  # the courses are read once and shared by every account
+        self.base.load()  # the courses are read once and shared by every account
         self._locks: dict[str, threading.Lock] = {}
         # the folders read lately, the last used at the end: a long log is then read and
         # replayed once, not at every card; Learner itself notices a change of its files
@@ -104,6 +106,21 @@ class Service:
     def _lock(self, account: str) -> threading.Lock:
         with self._guard:
             return self._locks.setdefault(account, threading.Lock())
+
+    def base_of(self, account: str) -> str:
+        """The learner's base language: the plan's, or the one chosen for the account."""
+        chosen = self.accounts.base(account) if self.accounts is not None else ""
+        return store.base_of(self.folder(account)) or chosen or assets.BASES[0]
+
+    def choose_base(self, account: str, code: str) -> bool:
+        """Keep the base language of an account without a plan; a plan changes through its
+        preview, so with one this answers False."""
+        if code not in assets.BASES or self.accounts is None:
+            return False
+        if (self.folder(account) / store.PLAN).is_file():
+            return False
+        self.accounts.set_base(account, code)
+        return True
 
     def call(self, account: str, argv: list[str], text: str = "") -> dict[str, Any]:
         """Run one command for an account and return its JSON object."""
@@ -124,12 +141,13 @@ class Service:
         if allowed and self._heavy.acquire(timeout=HEAVY_WAIT):
             return None
         code = "calculation_busy" if allowed else "calculation_limit"
-        error = VocabError(code, limit=HEAVY_HOURLY)
+        with assets.speaking(self.base_of(account)):
+            error = VocabError(code, limit=HEAVY_HOURLY)
         return {"ok": False, "error": error.as_dict()}
 
     def _call(self, account: str, argv: list[str], text: str) -> dict[str, Any]:
         root = self.folder(account)
-        with self._lock(account), remote_texts():
+        with self._lock(account), remote_texts(), assets.speaking(self.base_of(account)):
             try:
                 args = _parse([*argv, "--json"])
             except VocabError as exc:
@@ -162,7 +180,7 @@ class Service:
     def pending(self, account: str, token: str) -> list[str] | None:
         """The lines of the preview that waits under `token`; None when it cannot be saved."""
         root = self.folder(account)
-        with self._lock(account):
+        with self._lock(account), assets.speaking(self.base_of(account)):
             try:
                 _, record = gate.pending(token, [root / store.PENDING], session.now_utc())
             except (VocabError, OSError, ValueError, KeyError):
@@ -173,6 +191,12 @@ class Service:
         """One synchronisation of a linked folder with the account (see vocabbot.sync)."""
         root = self.folder(account)
         zone = zone if zone and store.zone_problem(zone) is None else self.settings.timezone
+        with assets.speaking(self.base_of(account)):
+            return self._sync(root, account, payload, login, zone)
+
+    def _sync(
+        self, root: Path, account: str, payload: dict[str, Any], login: str, zone: str
+    ) -> dict[str, Any]:
         expected = payload.get("account")
         if isinstance(expected, str) and expected and expected != login:
             # a folder linked to another account never joins this one
@@ -216,10 +240,18 @@ class Service:
         """The preview of the account's first plan; `commit` with its token saves it.
 
         `zone` is the account's time zone (read from the browser at sign-up); the plan
-        gets it unless the settings name another.
+        gets it unless the settings name another. A `base` among the settings is the
+        learner's base language: the preview speaks it already, and the account keeps it.
         """
         root = self.folder(account)
-        with self._lock(account), remote_texts():
+        base = next(
+            (a.partition("=")[2].strip().lower() for a in assignments if a.startswith("base=")), ""
+        )
+        if base in assets.BASES and self.accounts is not None:
+            self.accounts.set_base(account, base)
+        if base not in assets.BASES:
+            base = self.base_of(account)
+        with self._lock(account), remote_texts(), assets.speaking(base):
             if (root / store.PLAN).is_file():
                 return self._out(
                     {"ok": False, "error": VocabError("account_has_plan").as_dict()}, root
@@ -242,6 +274,7 @@ class Service:
                     new_per_day,
                     self.base,
                     session.now_utc(),
+                    base=base,
                     assignments=assignments,
                     pending=root / store.PENDING,
                     pointer=False,
@@ -273,7 +306,11 @@ class Service:
         return self._out({"ok": bool(data.get("ok", True)), **data}, root)
 
     def _out(self, data: dict[str, Any], root: Path) -> dict[str, Any]:
+        """The result for a client: no path of the server, and the learner's base language
+        when it is not Polish, so a page and a card know which texts to show."""
         cleaned: dict[str, Any] = _clean(json.loads(json.dumps(data, default=str)), _prefixes(root))
+        if assets.base() != assets.BASES[0]:
+            cleaned["base"] = assets.base()
         return cleaned
 
 

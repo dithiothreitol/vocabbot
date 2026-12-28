@@ -37,9 +37,11 @@ aliasem Sklepu Microsoft, który niczego nie uruchamia.
 Konfigurację uruchamia prośba „skonfiguruj VocabBota” albo polecenie
 `/vocabbot:vocab-start`. VocabBot pyta o:
 
-- języki, od jednego do trzech spośród angielskiego, niemieckiego,
-  hiszpańskiego, francuskiego, włoskiego i portugalskiego (w odmianie
-  z Portugalii);
+- język bazowy, polski albo angielski: język znaczeń, tłumaczeń i rozmowy,
+  domyślnie ten, w którym piszesz;
+- języki nauki, od jednego do trzech spośród angielskiego, niemieckiego,
+  hiszpańskiego, francuskiego, włoskiego, portugalskiego (w odmianie
+  z Portugalii), norweskiego (bokmål), greckiego i ukraińskiego;
 - poziom każdego języka: A1–A2 dla początkujących, B1–B2 dla
   średniozaawansowanych albo krótki test poziomujący w razie wątpliwości;
 - liczbę nowych słów dziennie dla wszystkich języków razem (domyślnie 15)
@@ -62,6 +64,10 @@ vocabbot quiz --lang de
 vocabbot init --lang de:a1-a2 --lang es:a1-a2 --new 15 --set days_off=sun
 ```
 
+Opcja `--base en` w obu poleceniach daje znaczenia i program po angielsku,
+a w istniejącym planie robi to polecenie `vocabbot plan set base=en`; ustawienie
+`base=pl` przywraca polski.
+
 Opcja `--set together=none` daje każdemu językowi własne słowa, a w istniejącym
 planie polecenie `vocabbot plan set together=all` ustawia wspólne.
 
@@ -72,12 +78,17 @@ Sesję w czacie rozpoczyna „sesja” albo „uczymy się”, a w terminalu pol
 kolejności, więc sesja rozpoczęta w jednym miejscu może skończyć się
 w drugim.
 
-- Pytanie pokazuje polskie znaczenie i zdanie z luką. Przypominasz sobie
+- Pytanie pokazuje znaczenie i zdanie z luką. Przypominasz sobie
   słowo, piszesz „pokaż” (na stronie sesji jest przycisk, w terminalu sam
   Enter), oglądasz odpowiedź i oceniasz się tak jak w SuperMemo: wiem, prawie
   albo nie wiem.
-- Słowo możesz też wpisać, a wtedy ocenia je silnik. Rzeczowniki we wszystkich
-  językach poza angielskim wymagają rodzajnika. Znak „?” oznacza „nie wiem”.
+- Słowo możesz też wpisać, a wtedy ocenia je silnik. Rzeczowniki wymagają
+  rodzajnika, w norweskim nieokreślonego („en bok” albo „ei bok”); w angielskim
+  i ukraińskim wpisuje się je bez rodzajnika. Znak „?” oznacza „nie wiem”.
+- Słowa greckie i ukraińskie wymagają liter tego języka, dlatego dodaj jego
+  klawiaturę na komputerze albo w telefonie. Słowo wpisane literami łacińskimi
+  jest rozpoznawane i daje najwyżej „prawie”. Odpowiedź pokazuje, jak czyta się
+  słowo.
 - Nowe słowo pojawia się od razu jako takie pytanie. „Wiem” oznacza słowo znane
   przed kursem i takie słowo zostawia dzienny limit bez zmian. Po „nie wiem”
   słowo wraca tego samego dnia w utrwalaniu. Ustawienie planu `new_words=show`
@@ -142,15 +153,18 @@ w nich hasło, datę i opis, bez loginu.
 
 ## 5. Postępy i plan
 
-- Karty pytają z polskiego. Prośba „pytaj mnie też z niemieckiego na polski”,
+- Karty pytają z języka bazowego. Prośba „pytaj mnie też z niemieckiego na polski”,
   wybór „Kierunek” na stronie sesji albo `vocabbot plan set
-  directions=produce,recognize` dodaje karty na polski. Każda karta liczy się
+  directions=produce,recognize` dodaje karty na język bazowy. Każda karta liczy się
   jak nowe słowo, więc kurs trwa około dwa razy dłużej.
 - „Jak mi idzie?”, „przegląd tygodnia” albo polecenia `vocabbot status`
   i `vocabbot forecast`.
 - „Mniej nowych słów”, „dodaj francuski”, „wstrzymaj hiszpański”, „niedziele
   wolne” albo `vocabbot plan set new_per_day=10`. Każda zmiana powstaje
   najpierw jako podgląd.
+- Język bazowy zmienia się na stronie sesji (karta Plan, „Język znaczeń
+  i tłumaczeń”), prośbą „zmień język znaczeń na angielski” w czacie albo
+  poleceniem `vocabbot plan set base=en`. Powtórki i terminy zostają.
 - „Wyjaśnij mi słowo …”, „ciągle mylę …”: trener wyjaśnia słowa, proponuje
   skojarzenia i zestawia słowa z różnych języków.
 - Po dwóch tygodniach plan uwzględnia Twoją obecność: terminy omijają dni

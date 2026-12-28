@@ -11,8 +11,9 @@ beside el ordenador).
 A capital letter and a hyphen are remarks: they are named and leave the grade
 as it is, except for the letter case in German, where it is a part of the
 word. British and American spellings are both right, and so are European and
-Brazilian ones in Portuguese. The error classes go to the review log, where
-status and the coach read them.
+Brazilian ones in Portuguese, and "en" and "ei" with a feminine noun in
+Norwegian. A Greek or Ukrainian word typed in Latin letters is "almost". The
+error classes go to the review log, where status and the coach read them.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any
 
-from vocabbot import assets
+from vocabbot import alphabet, assets
 
 KNOW, ALMOST, DONT_KNOW = "know", "almost", "dont_know"
 GRADE_RANK = {KNOW: 0, ALMOST: 1, DONT_KNOW: 2}
@@ -41,6 +42,7 @@ ERROR_CLASSES = (
     "form",
     "reflexive",
     "synonym",
+    "script",
     "wrong_language",
     "wrong",
 )
@@ -58,6 +60,11 @@ _INVISIBLE = dict.fromkeys(
 _HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 _SEPARATORS = re.compile(r"\s*[,;/]\s*")
 _WORD = re.compile(r"[^\W\d_]+")
+# the stress mark of dictionaries over a Cyrillic letter; it is no part of the spelling
+_CYRILLIC_STRESS = re.compile("(?<=[\u0400-\u04ff])\u0301")
+_LAST_SIGMA = re.compile(r"(?<=\w)σ(?!\w)")
+# letters that Unicode does not take apart into a letter and a mark
+_PLAIN_LETTERS = str.maketrans({"ø": "o", "Ø": "O"})
 
 
 @dataclass(frozen=True)
@@ -128,6 +135,8 @@ class Rules:
             return False
         if gender == "pl":
             return article.casefold() in self.plural_articles
+        if article.casefold() in self.articles.values():
+            return gender in self.genders_of(article)  # Norwegian en: masculine or feminine
         return self.gender_of(article) == gender
 
 
@@ -175,7 +184,12 @@ def without_reflexive(expected: str, entry: dict[str, Any], lang: Rules) -> str 
             rest = expected[len(prefix) if joined else len(prefix) + 1 :]
             return rest or None
     suffix = lang.reflexive_suffix
-    if suffix and low.endswith(suffix) and len(low) > len(suffix) + 2 and " " not in low:
+    if (
+        suffix
+        and low.endswith(suffix)
+        and len(low) > len(suffix) + 2
+        and " " not in low[: -len(suffix)]
+    ):
         return expected[: -len(suffix)] + lang.reflexive_base
     return None
 
@@ -211,15 +225,17 @@ def visible(text: str) -> str:
 
 
 def normalize(text: str) -> str:
-    """One space between words, straight apostrophes, no punctuation at the ends."""
+    """One space between words, straight apostrophes, no punctuation at the ends, no stress
+    marks of a Cyrillic dictionary and the last sigma of a Greek word as it is written."""
     cleaned = unicodedata.normalize("NFC", visible(text)).translate(_APOSTROPHES)
+    cleaned = _LAST_SIGMA.sub("ς", _CYRILLIC_STRESS.sub("", cleaned))
     cleaned = " ".join(cleaned.split()).strip(_EDGE)
     return re.sub(r"'\s+", "'", cleaned)
 
 
 def plain(text: str) -> str:
     """The text without accents and other combining marks."""
-    decomposed = unicodedata.normalize("NFD", text)
+    decomposed = unicodedata.normalize("NFD", text.translate(_PLAIN_LETTERS))
     return unicodedata.normalize(
         "NFC", "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     )
@@ -495,6 +511,42 @@ def _sentence_forms(entry: dict[str, Any], lang: Rules) -> list[str]:
     return forms
 
 
+def _in_latin_letters(given: str, entry: dict[str, Any], lang: Rules) -> Verdict | None:
+    """A Greek or Ukrainian answer typed in Latin letters, when it names the word.
+
+    The word is recognized and its spelling is not checked, so the best grade is
+    "almost"; an article that is missing or of another gender costs as much as in
+    the language's own letters.
+    """
+    if not alphabet.typed_in_latin(given, lang.code):
+        return None
+    # a word the language itself writes in Latin letters ("CD-ROM") is checked as usual
+    forms = [f for f in accepted_forms(entry) if not alphabet.typed_in_latin(f, lang.code)]
+    for form in forms:
+        if alphabet.sounds_like(given, form, lang.code):
+            return Verdict(ALMOST, ("script",), form)
+    head, _, rest = given.partition(" ")
+    for form in forms:
+        article, core = _split(normalize(form), entry, lang)
+        if article is None:
+            continue
+        gender = str(entry.get("gender") or "") or None
+        if alphabet.sounds_like(given, core, lang.code):
+            missing = "no_article" if lang.shows_gender(article, gender) else "article"
+            errors = ("script", missing)
+        elif rest and alphabet.sounds_like(rest, core, lang.code):
+            same = any(
+                alphabet.sounds_like(head, word, lang.code)
+                for word in lang.article_words
+                if gender in lang.genders_of(word)
+            )
+            errors = ("script", "article" if same else "gender")
+        else:
+            continue
+        return Verdict(DONT_KNOW, errors, form)
+    return None
+
+
 def _right_word(verdict: Verdict) -> bool:
     """The answer holds the card's own word, and only its article is wrong or missing."""
     return not {"wrong", "typo", "blank"}.intersection(verdict.errors)
@@ -551,6 +603,9 @@ def _grade_one(
     synonyms: list[dict[str, Any]],
 ) -> Verdict:
     lang = rules(str(entry["lang"]))
+    latin = _in_latin_letters(given, entry, lang)
+    if latin is not None:
+        return latin
     best = _best(given, accepted_forms(entry), entry, lang, lenient)
     if best.grade == KNOW:
         return best

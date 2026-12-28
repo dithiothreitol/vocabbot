@@ -1,8 +1,11 @@
 {
   "lang": "fr",
-  "base": "pl",
+  "bases": [
+    "pl",
+    "en"
+  ],
   "title": "VocabBot A1–B2",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "levels": {
     "a1": 1004,
     "a2": 1140,
@@ -36,7 +39,7 @@
     },
     {
       "id": "review",
-      "name": "Review by Claude Sonnet 5.5: senses and equivalents (tools/courses/review.jsonl) and example sentences (tools/courses/examples.jsonl)"
+      "name": "Review by Claude Sonnet 5.5: senses and equivalents (tools/courses/review.jsonl), example sentences (tools/courses/examples.jsonl) and English meanings (tools/courses/english-glosses.jsonl)"
     },
     {
       "id": "editor",
@@ -45,7 +48,7 @@
     },
     {
       "id": "generated",
-      "name": "Example sentences written by Claude Sonnet 5.5 for entries without a Tatoeba sentence and accepted by the example review (tools/courses/generated.jsonl)",
+      "name": "Example sentences written by Claude Sonnet 5.5 for entries without a Tatoeba sentence and accepted by the example review (tools/courses/generated.jsonl), and its English translations of sentences without one (tools/courses/english-sentences.jsonl)",
       "license": "CC BY-SA 4.0"
     },
     {

@@ -196,7 +196,11 @@
     "timezone": "Strefa czasowa dnia nauki",
     "parameters": "Parametry FSRS-6 dopasowane do dziennika",
     "schema": "Wersja zapisu planu",
-    "base": "Język, z którego się uczysz"
+    "base": "Język znaczeń i tłumaczeń"
+  },
+  "bases": {
+    "pl": "polski",
+    "en": "angielski"
   },
   "plan_problems": {
     "number": "{name}: wartość musi być liczbą",
@@ -299,6 +303,7 @@
     "no_article": "brak rodzajnika",
     "gender": "rodzaj rzeczownika",
     "form": "inna forma słowa",
+    "script": "inny alfabet",
     "wrong_language": "słowo z innego języka",
     "wrong": "inne słowo",
     "reflexive": "zaimek zwrotny",
@@ -334,12 +339,17 @@
     "pl": "l.mn."
   },
   "forms": {
+    "definite": "f. określona",
     "plural": "l.mn.",
     "feminine": "r.ż.",
+    "neuter": "r.n.",
+    "present": "cz. teraźniejszy",
     "past": "cz. przeszły",
     "participle": "imiesłów",
     "present_1sg": "1 os. l.poj.",
     "present_3sg": "3 os. l.poj.",
+    "perfective": "dokonany",
+    "imperfective": "niedokonany",
     "comparative": "st. wyższy"
   },
   "phases": {
@@ -347,6 +357,52 @@
     "new": "nowe słowo",
     "drill": "utrwalanie",
     "ahead": "powtórka przed terminem"
+  },
+  "phrases": {
+    "generated": "(wygenerowane)",
+    "show": "pokaż",
+    "check": "sprawdź",
+    "next": "dalej",
+    "known": "znane",
+    "knew": "znałem to",
+    "know_word": "znam to słowo",
+    "pass": "pas",
+    "translation": "tłumaczenie",
+    "details": "szczegóły",
+    "new": "nowe",
+    "new_words": "nowe słówka",
+    "reviews": "powtórki",
+    "only_reviews": "tylko powtórki",
+    "skip_reviews": "pomiń powtórki",
+    "back_to_reviews": "wróć do powtórek",
+    "drill": "utrwalanie",
+    "more_words": "więcej słów",
+    "ten_more": "jeszcze 10",
+    "more_reviews": "jeszcze powtórki",
+    "one_language": "dziś tylko niemiecki",
+    "skip_word": "pomiń to słowo",
+    "restore_word": "przywróć słowo",
+    "save_note": "zapisz notatkę",
+    "count_it": "to była literówka, zalicz",
+    "yes_but": "tak, ale",
+    "session": "sesja",
+    "with_article": "z rodzajnikiem",
+    "base_form": "forma podstawowa",
+    "base_form_article": "forma podstawowa z rodzajnikiem",
+    "new_word": "Nowe słowo",
+    "pronunciation": "wymowa",
+    "note": "Notatka",
+    "next_question": "Następne",
+    "family_waiting": "czeka dziś w kolejce",
+    "family_hidden": "ukryte do dzisiejszego pytania",
+    "ask_answer": "Napisz „pokaż”, aby zobaczyć odpowiedź i ją ocenić, albo wpisz słowo.",
+    "ask_typed": "Wpisz słowo. Jeśli go nie pamiętasz, wpisz „?”.",
+    "ask_grade": "Jaka ocena: wiem, prawie czy nie wiem?",
+    "ask_next": "Napisz „dalej”, aby przejść do pytania, albo „znane”, jeśli to słowo było Ci znane przed kursem.",
+    "ask_numbers": "Odpowiedz numerami, np. „1. …”. Gdy nie pamiętasz, wpisz „?”.",
+    "stage_done": "Nowe słowa na dziś są zrobione. Czekają powtórki: 12.",
+    "day_done": "Dzisiejsza lista jest zrobiona. Jutro: 23 powtórki i 15 nowych słów, około 12 minut.",
+    "day_more": "Możesz wziąć kolejne nowe słowa („więcej słów”), następną turę powtórek („jeszcze powtórki”) albo zakończyć."
   },
   "words": {
     "duplicate": "{word} jest już we własnych słowach ({id})",
@@ -414,7 +470,7 @@
       "next": "następne karty bez odpowiedzi",
       "answer": "oceń odpowiedź podaną na wejściu standardowym",
       "grade": "zapisz ocenę wybraną przez uczącego się",
-      "lookup": "znajdź hasła kursu dla słowa lub polskiego znaczenia z wejścia standardowego",
+      "lookup": "znajdź hasła kursu dla słowa lub znaczenia z wejścia standardowego",
       "reveal": "pokaż odpowiedź karty przed własną oceną",
       "regrade": "zmień dzisiejszą ostatnią ocenę karty",
       "status": "postępy w każdym języku",
@@ -444,7 +500,7 @@
       "folder": "folder (domyślnie: ~/VocabBot)",
       "init_lang": "język, np. de:a1-a2 albo en:b1-b2:2; opcję można podać do trzech razy",
       "init_new": "nowe słowa dziennie (domyślnie 15)",
-      "base": "język bazowy (pl)",
+      "base": "język znaczeń i tłumaczeń: pl (polski) albo en (angielski)",
       "init_set": "inne ustawienie planu, np. days_off=sun; opcję można powtarzać",
       "use_folder": "folder, w którym jest registers/plan.json",
       "extra": "dodaj do dzisiejszego dnia tyle nowych słów",
@@ -603,6 +659,10 @@
     "self_keys_drill": "Jak dobrze znasz to słowo? 1 wiem · 3 nie wiem · q koniec",
     "self_keys_new": "Jak dobrze znasz to słowo? 1 wiem (znane wcześniej) · 2 prawie · 3 nie wiem · q koniec",
     "key_translation": "t tłumaczenie",
+    "key_known": "z",
+    "key_reviews": "p",
+    "key_first": "p",
+    "note_command": "/notatka",
     "skipped": "Odłożono słowo „{meaning}”; wraca do nauki po poleceniu vocabbot flag --card {card} --clear.",
     "note_saved": "Zapisano notatkę do „{word}”.",
     "nothing_to_note": "Notatka dotyczy poprzedniej odpowiedzi, a ta sesja jeszcze jej nie ma.",
@@ -857,6 +917,8 @@
       "email_password": "Obecne hasło",
       "devices_foot": "Odłączona aplikacja lub program będzie wymagać ponownego zalogowania.",
       "email_foot": "Zmiana lub usunięcie adresu wymaga podania hasła.",
+      "base": "Język znaczeń i tłumaczeń",
+      "base_hint": "W tym języku zobaczysz znaczenia słów, tłumaczenia zdań i całą sesję. Można go zmienić w planie.",
       "devices_lead": "Poniżej znajdują się aplikacje czatu i programy VocabBot zalogowane na to konto."
     },
     "app": {
@@ -919,6 +981,9 @@
       "own_language": "Język",
       "own_word": "Słowo w języku nauki",
       "own_word_hint": "Rzeczownik wpisz z rodzajnikiem określonym, na przykład der Hund.",
+      "own_word_hint_nb": "Rzeczownik wpisz z rodzajnikiem nieokreślonym, na przykład en hund.",
+      "own_word_hint_el": "Rzeczownik wpisz z rodzajnikiem określonym, na przykład ο σκύλος.",
+      "own_word_hint_uk": "Rzeczownik wpisz w mianowniku, na przykład собака.",
       "own_meaning": "Znaczenie po polsku",
       "own_more": "Zdanie i inne pola",
       "own_pos": "Część mowy",
@@ -958,6 +1023,8 @@
       "details": "Szczegóły",
       "plan_title": "Wszystkie ustawienia",
       "plan_change": "Plan nauki",
+      "base": "Język znaczeń i tłumaczeń",
+      "base_hint": "Dotyczy znaczeń słów, tłumaczeń zdań i tekstów sesji. Terminy powtórek zostają bez zmian.",
       "new_per_day": "Nowe słowa dziennie (wszystkie języki razem)",
       "days_off": "Dni wolne",
       "limits": "Najwyżej dziennie",
@@ -1093,9 +1160,9 @@
     "nav_connect": "Konfiguracja",
     "nav_features": "Jak to działa",
     "hero_badge_tag": "Nowość",
-    "hero_badge": "Język portugalski",
+    "hero_badge": "Norweski, grecki i ukraiński",
     "hero_title": "Poszerzaj słownictwo",
-    "hero_lead": "VocabBot prowadzi codzienną naukę słownictwa w jednym, dwóch lub trzech językach jednocześnie. Powtórki rozłożone w czasie utrwalają każde słowo, a naukę można prowadzić w Claude, ChatGPT, terminalu lub przeglądarce telefonu. Kursy od poziomu A1 do B2 są przeznaczone dla osób polskojęzycznych.",
+    "hero_lead": "VocabBot prowadzi codzienną naukę słownictwa w jednym, dwóch lub trzech językach jednocześnie. Powtórki rozłożone w czasie utrwalają każde słowo, a naukę można prowadzić w Claude, ChatGPT, terminalu lub przeglądarce telefonu. Kursy od poziomu A1 do B2 podają znaczenia i tłumaczenia po polsku lub po angielsku.",
     "hero_primary": "Rozpocznij naukę",
     "hero_secondary": "Połącz z asystentem AI",
     "mock_caption": "Przykładowa sesja w aplikacji czatu. Silnik VocabBota ocenia wpisaną odpowiedź i wyznacza termin powtórki.",
@@ -1111,7 +1178,7 @@
       {
         "icon": "languages",
         "title": "Do trzech języków jednocześnie",
-        "text": "Angielski, niemiecki, hiszpański, francuski, włoski i portugalski na poziomach od A1 do B2. Plan uczy tych samych słów we wszystkich wybranych językach albo innych słów w każdym z nich."
+        "text": "Angielski, niemiecki, hiszpański, francuski, włoski, portugalski, norweski, grecki i ukraiński na poziomach od A1 do B2. Plan uczy tych samych słów we wszystkich wybranych językach albo innych słów w każdym z nich."
       },
       {
         "icon": "devices",
@@ -1197,7 +1264,7 @@
     "works_with": "Współpracuje z",
     "hero_accent": "z asystentem AI",
     "seo_title": "VocabBot · Nauka słownictwa z asystentem AI",
-    "seo_description": "Słownictwo sześciu języków od A1 do B2: angielski, niemiecki, hiszpański, francuski, włoski i portugalski. Powtórki FSRS w Claude, ChatGPT i przeglądarce.",
+    "seo_description": "Słownictwo dziewięciu języków od A1 do B2, ze znaczeniami po polsku lub po angielsku. Powtórki FSRS w Claude, ChatGPT i przeglądarce.",
     "social_alt": "VocabBot: nauka słownictwa z asystentem AI i powtórkami rozłożonymi w czasie",
     "nav_day": "Sesja",
     "nav_languages": "Języki",
@@ -1208,14 +1275,17 @@
       "es": "hiszpański",
       "fr": "francuski",
       "it": "włoski",
-      "pt": "portugalski"
+      "pt": "portugalski",
+      "nb": "norweski",
+      "el": "grecki",
+      "uk": "ukraiński"
     },
     "stats_label": "VocabBot w liczbach",
     "stats": [
       {
         "name": "languages",
         "label": "Języki",
-        "note": "angielski, niemiecki, hiszpański, francuski, włoski i portugalski"
+        "note": "angielski, niemiecki, hiszpański, francuski, włoski, portugalski, norweski, grecki i ukraiński"
       },
       {
         "name": "levels",
@@ -1245,7 +1315,7 @@
       {
         "name": "new",
         "title": "Nowe słowa",
-        "text": "Nowe słowa pojawiają się w kolejności częstości użycia. Karta zawiera polskie znaczenie, część mowy i zdanie przykładowe z luką."
+        "text": "Nowe słowa pojawiają się w kolejności częstości użycia. Karta zawiera znaczenie, część mowy i zdanie przykładowe z luką."
       },
       {
         "name": "drill",
@@ -1254,8 +1324,8 @@
       }
     ],
     "langs_eyebrow": "Kursy",
-    "langs_title": "Sześć języków na poziomach od A1 do B2",
-    "langs_lead": "Kursy są przeznaczone dla osób, których językiem bazowym jest polski. Hasła zawierają polskie znaczenie, formy, wymowę i zdanie przykładowe.",
+    "langs_title": "Dziewięć języków na poziomach od A1 do B2",
+    "langs_lead": "Hasła zawierają znaczenie po polsku i po angielsku, formy, wymowę i przetłumaczone zdanie przykładowe. Kurs języka angielskiego ma znaczenia po polsku.",
     "langs_total": "Razem",
     "langs_caption": "{lang}: liczba haseł według poziomu",
     "langs_note": "Kursy powstały z otwartych danych: listy CEFR-J, Wikisłownika, danych wordfreq i serwisu Tatoeba. Są dostępne na licencji CC BY-SA 4.0.",
@@ -1269,7 +1339,7 @@
       },
       {
         "q": "Jakich języków można się uczyć?",
-        "a": "Kursy obejmują język angielski, niemiecki, hiszpański, francuski, włoski i portugalski (odmiana europejska) na poziomach od A1 do B2. Plan nauki może zawierać jeden, dwa lub trzy języki jednocześnie. Kursy są przeznaczone dla osób polskojęzycznych."
+        "a": "Kursy obejmują język angielski, niemiecki, hiszpański, francuski, włoski, portugalski (odmiana europejska), norweski (bokmål), grecki i ukraiński na poziomach od A1 do B2. Plan nauki może zawierać jeden, dwa lub trzy języki jednocześnie. Znaczenia, tłumaczenia zdań i cała sesja są dostępne po polsku lub po angielsku; język wybiera się przy zakładaniu konta, a później w planie."
       },
       {
         "q": "Jak działają powtórki rozłożone w czasie?",

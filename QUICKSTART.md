@@ -34,11 +34,13 @@ nothing.
 
 ## 2. Set up
 
-Say "skonfiguruj VocabBota" (or type `/vocabbot:vocab-start`). VocabBot asks
-for:
+Say "set up vocabbot", in Polish "skonfiguruj VocabBota" (or type
+`/vocabbot:vocab-start`). VocabBot asks for:
 
-- the languages, one to three of English, German, Spanish, French, Italian
-  and Portuguese (as spoken in Portugal);
+- the base language, Polish or English: the language of the meanings, the
+  translations and the conversation, by default the one you write in;
+- the languages, one to three of English, German, Spanish, French, Italian,
+  Portuguese (as spoken in Portugal), Norwegian (Bokmål), Greek and Ukrainian;
 - the level of each: A1–A2 for beginners, B1–B2 for the intermediate, or a
   short placement test when you are not sure;
 - the number of new words a day for all languages together (15 by default)
@@ -61,21 +63,32 @@ vocabbot quiz --lang de
 vocabbot init --lang de:a1-a2 --lang es:a1-a2 --new 15 --set days_off=sun
 ```
 
+`--base en` with both commands gives the meanings and the program in English;
+in an existing plan `vocabbot plan set base=en` does the same, and `base=pl`
+goes back to Polish.
+
 `--set together=none` gives every language words of its own, and in an existing
 plan `vocabbot plan set together=all` makes them the same.
 
 ## 3. The daily session
 
-Say "sesja" or "uczymy się" in the chat, or run `vocabbot drill` in a
-terminal. Both use the same folder and the same order, so a session can start
+Say "sesja", in English "let's learn", in the chat, or run `vocabbot drill` in
+a terminal. This guide quotes the Polish requests and commands; with English as
+the base language the same requests work in English ("show", "new", "reviews",
+"more words"), and the terminal takes `/new`, `/reviews`, `/drill`, `/more`,
+`/known`, `/undo`, `/skip`, `/note`, `/help` and `/quit`. Both use the same folder and the same order, so a session can start
 in one and end in the other.
 
-- A question shows the Polish meaning and a sentence with a gap. Recall the
+- A question shows the meaning and a sentence with a gap. Recall the
   word, say "pokaż" (on the page the button, in the terminal an empty Enter)
   to see the answer, and grade yourself, as in SuperMemo: wiem, prawie or nie
   wiem.
-- You can also type the word, with its article for nouns of every language but
-  English; the engine then grades it. "?" means you do not know.
+- You can also type the word; the engine then grades it. Nouns take their
+  article, in Norwegian the indefinite one ("en bok" or "ei bok"); English and
+  Ukrainian nouns take none. "?" means you do not know.
+- Greek and Ukrainian words need the letters of the language, so add its
+  keyboard to your computer or phone. A word typed in Latin letters is
+  recognised and gives "prawie" at best. The answer shows how the word is read.
 - A new word comes at once as such a question. "Wiem" marks it as known before
   the course, and it will not take your daily limit. With "nie wiem" the word
   comes back the same day in the drill. `new_words=show` in the plan shows
@@ -140,15 +153,18 @@ send, and sees the entry, the date and the description, without your login.
 
 ## 5. Progress and the plan
 
-- Cards ask from Polish. "Pytaj mnie też z niemieckiego na polski", the choice
-  "Kierunek" on the session page or `vocabbot plan set
-  directions=produce,recognize` adds cards into Polish. Each card counts as a
+- Cards ask from the base language. "Pytaj mnie też z niemieckiego na polski",
+  the choice "Kierunek" on the session page or `vocabbot plan set
+  directions=produce,recognize` adds cards into the base language. Each card counts as a
   new word, so the course takes about twice as long.
 - "Jak mi idzie?", "przegląd tygodnia", or `vocabbot status` and
   `vocabbot forecast`.
 - "Mniej nowych słów", "dodaj francuski", "wstrzymaj hiszpański", "niedziele
   wolne", or `vocabbot plan set new_per_day=10`. Every change is a preview
   first.
+- The base language changes on the session page (the tab Plan, "Język znaczeń
+  i tłumaczeń"), with "zmień język znaczeń na angielski" in the chat or with
+  `vocabbot plan set base=en`. Your reviews and dates stay.
 - "Wyjaśnij mi słowo …", "ciągle mylę …": the coach explains, finds
   mnemonics and compares words between your languages.
 - After two weeks the plan follows your presence: due dates avoid the

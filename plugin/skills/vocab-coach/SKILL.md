@@ -33,7 +33,7 @@ python3 "${CLAUDE_SKILL_DIR}/bin/vocabbot.pyz" <command> --json
 level), `cards` (words met), `recalled_today` (words the learner should recall
 now, by the schedule), `settled` (words whose memory lasts for weeks),
 `due_week`, `retention_30` against `target_retention`, `reviews_30`,
-`errors_30_pl` (error classes in Polish), `leeches` (words with many lapses),
+`errors_30_pl` (error classes by name), `leeches` (words with many lapses),
 `confusions` (answers given in another language being learned)
 and `mixups_30` (their counts over 30 days),
 `recent` (words introduced in the last seven days), plus `streak_days` and
@@ -41,26 +41,27 @@ and `mixups_30` (their counts over 30 days),
 
 ## 1. Explain a word
 
-`lookup --lang <code> --stdin --json` with the word or its Polish meaning on
-standard input finds the course entry: meaning, gender, forms, example.
-Explain use, register, typical phrases and traps for a Polish speaker; mark
-what you add as "(wygenerowane)". When the match has `waiting_today: true`,
-say that the word comes up in today's session and explain it after.
+`lookup --lang <code> --stdin --json` with the word or its meaning in the base
+language on standard input finds the course entry: meaning, gender, forms,
+example. Explain use, register, typical phrases and traps for a speaker of the
+learner's base language; mark what you add as "(wygenerowane)". When the match
+has `waiting_today: true`, say that the word comes up in today's session and
+explain it after.
 
 ## 2. Mnemonics for hard words
 
-For `leeches` without `waiting_today`, offer one short association per word:
-a sound-alike in Polish, an image, a contrast with a similar word. Mark each
-as "(wygenerowane)". Up to five words at a time.
-Then offer to keep the ones the learner likes as notes, shown with the word's
-answer in later sessions. Save a note with `note --card <card> --stdin --json`
-(the text on standard input, the card from `lookup`) only after the learner's
-yes to its text, in their next message.
+For `leeches` without `waiting_today`, offer one short association per word: a
+sound-alike in the base language, an image, a contrast with a similar word.
+Mark each as "(wygenerowane)". Up to five words at a time. Then offer to keep
+the ones the learner likes as notes, shown with the word's answer in later
+sessions. Save a note with `note --card <card> --stdin --json` (the text on
+standard input, the card from `lookup`) only after the learner's yes to its
+text, in their next message.
 
 ## 3. Words mixed up between languages
 
 From `confusions` (and words the learner names), show a small table: the
-Polish meaning, the word in each language being learned, what was typed.
+meaning, the word in each language being learned, what was typed.
 A mix-up with `near: true` is the spelling of the other language one letter
 or one accent away ("sempre" for Spanish "siempre"); it kept the grade
 "prawie". Without `near` the learner typed the other language's word.

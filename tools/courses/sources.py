@@ -88,16 +88,20 @@ for other in ("eng", "deu", "spa", "fra", *(p for p in EXTRA_PIVOTS.values() if 
         f"{TATOEBA_BASE}/ita/ita-{other}_links.tsv.bz2"
     )
 
-# Portuguese as a course language, in the same way: no other course looks for a translation
-# through Portuguese, so it is not among the pivots
-TATOEBA_LANG["pt"] = "por"
-DOWNLOADS[TATOEBA / "por_sentences_detailed.tsv.bz2"] = (
-    f"{TATOEBA_BASE}/por/por_sentences_detailed.tsv.bz2"
-)
-for other in ("pol", "eng", "deu", "spa", "fra", *EXTRA_PIVOTS.values()):
-    DOWNLOADS[TATOEBA / f"por-{other}_links.tsv.bz2"] = (
-        f"{TATOEBA_BASE}/por/por-{other}_links.tsv.bz2"
+# Portuguese, Norwegian (Bokmål), Greek and Ukrainian as course languages, in the same way: their
+# own sentences and links. No other course looks for a translation through the first three, so they
+# are not among the pivots; Ukrainian was one before it became a course, and tatoeba.py keeps the
+# paths through it as they were
+TATOEBA_LANG.update({"pt": "por", "nb": "nob", "el": "ell"})
+for code in ("por", "nob", "ell", "ukr"):
+    DOWNLOADS[TATOEBA / f"{code}_sentences_detailed.tsv.bz2"] = (
+        f"{TATOEBA_BASE}/{code}/{code}_sentences_detailed.tsv.bz2"
     )
+    for other in ("pol", "eng", "deu", "spa", "fra", *EXTRA_PIVOTS.values()):
+        if other != code:
+            DOWNLOADS[TATOEBA / f"{code}-{other}_links.tsv.bz2"] = (
+                f"{TATOEBA_BASE}/{code}/{code}-{other}_links.tsv.bz2"
+            )
 
 
 def sha256(path: Path) -> str:

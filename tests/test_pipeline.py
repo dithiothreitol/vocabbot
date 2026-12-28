@@ -520,6 +520,17 @@ def test_a_written_sentence_needs_its_gap_once_and_a_translation() -> None:
     assert brazilian == ["variety"]
 
 
+def test_the_gap_of_a_written_sentence_leaves_out_an_adjective() -> None:
+    childhood = {"lang": "nb", "display": "en barndom", "pos": "noun"}
+    assert generate.tight_gap(childhood, "en fin barndom") == "barndom"
+    assert generate.tight_gap(childhood, "en barndom") == "en barndom"
+    assert generate.tight_gap(childhood, "barndommen") == "barndommen"
+    school = {"lang": "nb", "display": "en videregående skole", "pos": "noun"}
+    assert generate.tight_gap(school, "en god videregående skole") == "videregående skole"
+    waste = {"lang": "nb", "display": "sløse bort", "pos": "verb"}
+    assert generate.tight_gap(waste, "sløse alt bort") == "sløse alt bort"
+
+
 def test_only_accepted_sentences_enter_the_courses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -598,7 +609,11 @@ def test_a_correction_of_an_entry_gives_what_the_course_holds() -> None:
         for concept, entry in found.items():
             sources = entry.pop("sources")
             for name, value in entry.items():
-                assert held[concept][name] == value, (lang, concept, name)
+                present = held[concept][name]
+                if name == "example" and lang != "en":
+                    assert present["en"] and present["en_source"]  # the build adds them
+                    present = {key: present[key] for key in value}
+                assert present == value, (lang, concept, name)
             if "example" in entry:
                 corrected += 1
                 assert sources == ["wordfreq", "editor", "commons"]
@@ -606,7 +621,7 @@ def test_a_correction_of_an_entry_gives_what_the_course_holds() -> None:
                 assert held[concept]["sources"][-len(tail) :] == tail
                 # a sentence of the editors needs no author from Tatoeba
                 assert f"{lang}-{concept}\t" not in attributed
-    assert corrected == 47
+    assert corrected == 391
 
 
 def test_a_reflexive_verb_keeps_no_recording_of_the_bare_verb() -> None:
@@ -642,3 +657,10 @@ def test_a_batch_is_collected_once_and_only_for_its_entries(
     record.write_text(json.dumps({"id": "msgbatch_x", "collected": "2026-11-16"}), "utf-8")
     with pytest.raises(SystemExit, match="was collected"):
         generate.results(review=False, wait=False)
+
+
+def test_a_written_sentence_mixes_no_alphabets() -> None:
+    assert generate.odd_letters("У мене поган\u0065 з'єднання з інтернетом.") == ["поган\u0065"]
+    assert generate.odd_letters("Моя сестра висока й стрункА.") == ["стрункА"]
+    assert generate.odd_letters("Έλαβα ένα email από τη McDonald, ΝΑΤΟ і США.") == []
+    assert generate.odd_letters("Zjedliśmy kra\u0431a.") == ["kra\u0431a"]

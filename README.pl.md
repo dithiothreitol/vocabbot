@@ -3,9 +3,9 @@
 [English](README.md) · **Polski**
 
 VocabBot uczy słownictwa w jednym, dwóch lub trzech językach równocześnie:
-angielskim, niemieckim, hiszpańskim, francuskim, włoskim i portugalskim (odmiana
-europejska), od poziomu A1 do B2, dla osób, których językiem bazowym jest
-polski. Nauka przebiega tak jak w kursach słownictwa SuperMemo: nowe słowa
+angielskim, niemieckim, hiszpańskim, francuskim, włoskim, portugalskim (odmiana
+europejska), norweskim (bokmål), greckim i ukraińskim, od poziomu A1 do B2, dla
+osób, których językiem bazowym jest polski albo angielski. Nauka przebiega tak jak w kursach słownictwa SuperMemo: nowe słowa
 według częstości, trzy oceny każdej odpowiedzi, powtórki w dniu wyznaczonym
 przez algorytm oraz utrwalanie słów z błędną odpowiedzią. Jeden silnik obsługuje trzy drogi nauki: program
 `vocabbot` w terminalu, wtyczkę dla Claude'a i Codexa, która prowadzi tę samą
@@ -35,7 +35,12 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   Ustawienie `day_minutes` mieści dzień w podanej liczbie minut. Po przerwie
   zaległe powtórki wracają w częściach, a nowe słowa czekają, aż zaległości
   znikną.
-- **Karty.** Karta pokazuje polskie znaczenie, część mowy i zdanie
+- **Język bazowy.** Znaczenia, tłumaczenia zdań i wszystkie teksty programu,
+  strony sesji i karty w czacie są w języku bazowym uczącego się, po polsku albo
+  po angielsku (ustawienie planu `base`, wybierane przy zakładaniu konta albo
+  poleceniem `vocabbot init --base en`). Można go zmienić w dowolnej chwili,
+  a terminy powtórek zostają.
+- **Karty.** Karta pokazuje znaczenie, część mowy i zdanie
   przykładowe z luką. Uczący się przypomina sobie słowo, ogląda odpowiedź
   i wybiera „wiem”, „prawie” albo „nie wiem”; może też słowo wpisać. Nowe
   słowo pojawia się od razu jako takie pytanie, tak jak w SuperMemo, a wynik
@@ -48,9 +53,13 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   Zgodność daje „wiem”, drobne potknięcie (znak diakrytyczny, jedna litera
   w dłuższym słowie, inna forma słowa, inny rodzajnik tego samego rodzaju)
   daje „prawie”, pozostałe odpowiedzi dają „nie wiem”. Rodzajnik należy do
-  rzeczownika niemieckiego, hiszpańskiego, francuskiego, włoskiego
-  i portugalskiego, więc jego brak albo zły rodzaj daje „nie wiem” z podanym
-  powodem. Wielka litera i łącznik są tylko uwagą, z wyjątkiem pisowni
+  rzeczownika niemieckiego, hiszpańskiego, francuskiego, włoskiego,
+  portugalskiego, norweskiego i greckiego, więc jego brak albo zły rodzaj daje
+  „nie wiem” z podanym powodem. Rzeczownik norweski ma rodzajnik nieokreślony
+  („en bok” jest tak samo poprawne jak „ei bok”), a ukraiński nie ma rodzajnika.
+  Słowo greckie lub ukraińskie wpisane literami łacińskimi jest rozpoznawane
+  i daje najwyżej „prawie”; jego wynik pokazuje, jak czyta się słowo,
+  a w ukraińskim także akcent. Wielka litera i łącznik są tylko uwagą, z wyjątkiem pisowni
   niemieckich rzeczowników. Pisownia brytyjska i amerykańska są równie
   poprawne, podobnie jak brazylijskie słowa i pisownia w portugalskim. Gdy
   uczący się wpisze inne słowo kursu o tym samym znaczeniu, silnik niczego nie
@@ -75,8 +84,8 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
   uczący się nie chce, trafia na bok i wraca na prośbę, a własna notatka do
   słowa pojawia się przy jego odpowiedzi. Przy słowie zapomnianym wiele razy
   wynik proponuje taką notatkę.
-- **Kierunek.** Karty pytają z polskiego na język obcy. Ustawienie planu
-  `directions=produce,recognize` dodaje karty na polski, na których uczący
+- **Kierunek.** Karty pytają z języka bazowego na język obcy. Ustawienie planu
+  `directions=produce,recognize` dodaje karty na język bazowy, na których uczący
   się przypomina sobie znaczenie i sam je ocenia. Każda karta liczy się jak
   nowe słowo, a drugie karty słów już poznanych wchodzą na zmianę z nowymi
   słowami.
@@ -125,19 +134,27 @@ zakłada się tam z kodem zaproszenia. Własny serwer opisuje
 | francuski | 1004 | 1140 | 1704 | 1731 |
 | włoski | 1003 | 1134 | 1681 | 1758 |
 | portugalski | 1012 | 1143 | 1709 | 1739 |
+| norweski (bokmål) | 1019 | 1152 | 1697 | 1753 |
+| grecki | 1001 | 1092 | 1619 | 1615 |
+| ukraiński | 1004 | 1130 | 1659 | 1683 |
 
 Kursy powstały z otwartych danych: poziomy z listy CEFR-J, tłumaczenia,
 rodzaj, formy i wymowa z Wikisłownika (przez kaikki.org), kolejność z danych
-wordfreq, a zdania przykładowe z polskimi tłumaczeniami z Tatoeby. Claude
-Sonnet 5.5 przejrzał znaczenia i odpowiedniki wszystkich 6600 pojęć, a po
-dodaniu włoskiego i portugalskiego także odpowiedniki 6700 pojęć w tych
-językach. W próbie 1200 haseł, pobranej przed dodaniem portugalskiego, błędne
-znaczenie, odpowiednik lub rodzaj miało 1,2% haseł. Dla haseł bez zdania
-w Tatoebie zdanie napisał Claude Sonnet 5.5 i sprawdził je przegląd
-przykładów, dzięki czemu przykład ma 99,6% haseł. Odnośnik do nagrania
-w Wikimedia Commons (Wikisłownik, Lingua Libre) ma 72,5% haseł, od 98–99%
-haseł angielskich do 6–69% portugalskich, w których czytają wyłącznie osoby
-z Portugalii. Własne słowa z dowolnego tekstu uzupełniają kurs.
+wordfreq, a zdania przykładowe z polskimi i angielskimi tłumaczeniami z Tatoeby.
+Claude Sonnet 5.5 przejrzał znaczenia i odpowiedniki wszystkich 6600 pojęć,
+a także odpowiedniki 6700 pojęć w każdym języku dodanym później: włoskim,
+portugalskim, norweskim, greckim i ukraińskim. W próbie 1200 haseł, pobranej
+przed dodaniem portugalskiego, błędne znaczenie, odpowiednik lub rodzaj miało
+1,2% haseł. Dla haseł bez zdania w Tatoebie zdanie napisał Claude Sonnet 5.5
+i sprawdził je przegląd przykładów, dzięki czemu przykład ma 99,7% haseł;
+ten sam model napisał angielskie znaczenia i te angielskie tłumaczenia zdań,
+których nie ma w Tatoebie. Kursów norweskiego, greckiego i ukraińskiego nie
+czytała jeszcze osoba, dla której to język ojczysty. Odnośnik do nagrania
+w Wikimedia Commons (Wikisłownik, Lingua Libre) ma 63,5% haseł, od 98–99% haseł
+angielskich do 6–69% portugalskich, w których czytają wyłącznie osoby
+z Portugalii, i 1% greckich; pozostałe czyta synteza mowy. Zapis IPA jest rzadki
+w kursie norweskim (13% haseł), bo Wikisłownik podaje go rzadko. Własne
+słowa z dowolnego tekstu uzupełniają kurs.
 
 ## Instalacja
 

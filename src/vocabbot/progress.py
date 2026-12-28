@@ -20,7 +20,7 @@ from vocabbot.book import (
     second_answers,
     spread_key,
 )
-from vocabbot.courses import Catalog, card_id, split_card
+from vocabbot.courses import Catalog, card_id, gloss_of, split_card
 from vocabbot.fsrs import AGAIN, DEFAULT_PARAMETERS, FIT_MIN_ANSWERS, GOOD, Memory, Scheduler
 from vocabbot.queue import DIRECTION_CODES, compute, rotate, split_quota
 from vocabbot.session import Hidden, _seconds, summary
@@ -39,7 +39,7 @@ def _named(entry: dict[str, Any] | None, hidden: Hidden) -> dict[str, Any]:
     """A word of the lists in `status`; the word itself stays out while today's session asks it."""
     if entry is None:
         return {"word": "", "meaning": "", "waiting_today": False}
-    meaning = entry["gloss"]["pl"]
+    meaning = gloss_of(entry)
     if hidden.holds(entry):
         return {"meaning": meaning, "waiting_today": True}
     return {"word": entry["display"], "meaning": meaning, "waiting_today": False}
@@ -174,7 +174,7 @@ def status(learner: store.Learner, catalog: Catalog, day: date) -> dict[str, Any
                     "card": f"{entry_id}#p",
                     "lang": entry["lang"],
                     "word": entry["display"],
-                    "meaning": entry["gloss"]["pl"],
+                    "meaning": gloss_of(entry),
                 }
             )
     return {
@@ -386,7 +386,7 @@ def recent_words(
                 {
                     "card": card,
                     "word": entry["display"],
-                    "meaning": entry["gloss"]["pl"],
+                    "meaning": gloss_of(entry),
                     "first_day": first_day.isoformat(),
                 }
             )

@@ -13,7 +13,7 @@ session has asked it.
 level), `cards` (words met), `recalled_today` (words the learner should recall
 now, by the schedule), `settled` (words whose memory lasts for weeks),
 `due_week`, `retention_30` against `target_retention`, `reviews_30`,
-`errors_30_pl` (error classes in Polish), `leeches` (words with
+`errors_30_pl` (error classes by name), `leeches` (words with
 many lapses), `confusions` (answers given in another language being learned)
 and `mixups_30` (their counts over 30 days),
 `recent` (words introduced in the last seven days), plus `streak_days` and
@@ -21,26 +21,25 @@ and `mixups_30` (their counts over 30 days),
 
 ## 1. Explain a word
 
-`vocab_lookup` with the language and the word or its Polish meaning finds the
-course entry: meaning, gender, forms, example. Explain use, register, typical
-phrases and traps for a Polish speaker; mark what you add as
+`vocab_lookup` with the language and the word or its meaning finds the course
+entry: meaning, gender, forms, example. Explain use, register, typical phrases
+and traps for a speaker of the learner's base language; mark what you add as
 "(wygenerowane)". When the match has `waiting_today: true`, say that the word
 comes up in today's session and explain it after.
 
 ## 2. Mnemonics for hard words
 
-For `leeches` without `waiting_today`, offer one short association per word:
-a sound-alike in Polish, an image, a contrast with a similar word. Mark each
-as "(wygenerowane)". Up to five words at a time.
-Then offer to keep the ones the learner likes as notes, shown with the word's
-answer in later sessions. Save a note with `vocab_note` (the word's card from
-`vocab_lookup`) only after the learner's yes to its text, in their next
-message.
+For `leeches` without `waiting_today`, offer one short association per word: a
+sound-alike in the base language, an image, a contrast with a similar word.
+Mark each as "(wygenerowane)". Up to five words at a time. Then offer to keep
+the ones the learner likes as notes, shown with the word's answer in later
+sessions. Save a note with `vocab_note` (the word's card from `vocab_lookup`)
+only after the learner's yes to its text, in their next message.
 
 ## 3. Words mixed up between languages
 
 From `confusions` (and words the learner names), show a small table: the
-Polish meaning, the word in each language being learned, what was typed.
+meaning, the word in each language being learned, what was typed.
 A mix-up with `near: true` is the spelling of the other language one letter
 or one accent away ("sempre" for Spanish "siempre"); it kept the grade
 "prawie". Without `near` the learner typed the other language's word. Point
@@ -62,20 +61,20 @@ logged; the engine's reviews stay as scheduled.
 these results.
 
 Per language: words met per level (`levels.<level>.learned` of
-`levels.<level>.total`), of them `recalled_today` and `settled`, recall over 30 days (`retention_30` against
-`target_retention`, null until there are reviews), `reviews_30`, `due_week`,
-the most frequent error classes (`errors_30`), hard words (`leeches`, the
-count and up to five by name), `confusions` and `mixups_30` (`hard`, `near`
-of `typed` answers). Then `streak_days`, and from
+`levels.<level>.total`), of them `recalled_today` and `settled`, recall over 30
+days (`retention_30` against `target_retention`, null until there are reviews),
+`reviews_30`, `due_week`, the most frequent error classes (`errors_30`), hard
+words (`leeches`, the count and up to five by name), `confusions` and
+`mixups_30` (`hard`, `near` of `typed` answers). Then `streak_days`, and from
 the forecast `average_minutes`, `average_reviews`, `peak_reviews` and
 `levels_complete`. From `schedule` in the status: whether each language uses
-the FSRS-6 defaults, initial intervals fitted to the learner's second
-answers, or parameters of its own, and the presence profile
-(`presence.weekdays`, `presence.minutes`). With a family set
-(`families.together`): the blocks of families among the reviews
-(`blocks_30`), the recall of a block's first card against its following
-cards (`first_recall_30`, `following_recall_30`; the difference is the help
-of the neighbour) and the mix-ups per 100 typed answers (`mixups_per_100`).
+the FSRS-6 defaults, initial intervals fitted to the learner's second answers,
+or parameters of its own, and the presence profile (`presence.weekdays`,
+`presence.minutes`). With a family set (`families.together`): the blocks of
+families among the reviews (`blocks_30`), the recall of a block's first card
+against its following cards (`first_recall_30`, `following_recall_30`; the
+difference is the help of the neighbour) and the mix-ups per 100 typed answers
+(`mixups_per_100`).
 
 At most three suggestions, each tied to a number above, each phrased as an
 option:
@@ -113,7 +112,7 @@ Plan changes go through a preview and the learner's yes (the topic `start`).
 - `leeches` lists words from the plan's `leech_lapses` (default 4) lapses up;
   an empty list is good news.
 - `vocab_lookup` matches the word itself (with or without its article) or a
-  word of its Polish meaning, and returns up to ten matches with `more` for
+  word of its meaning, and returns up to ten matches with `more` for
   the rest. A word outside the course gives no match: the learner can add it
   as an own word (the topic `words`).
 - The coach does not judge whether a grade was fair. A learner who wants a

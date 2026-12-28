@@ -28,6 +28,7 @@ INT_KEYS = (
 
 # the settings the plan shows, in this order; the others appear only when they change
 SHOWN = (
+    "base",
     "new_per_day",
     "retention",
     "directions",
@@ -64,6 +65,8 @@ def value_text(key: str, value: Any) -> str:
         return assets.text("plan.typed_until" if value else "plan.typed_until_off", value=value)
     if key == "timezone":
         return str(value) if value else assets.text("plan.timezone_local")
+    if key == "base":
+        return assets.language_name(str(value))
     if key in store.CHOICES:
         return assets.text(f"{key}.{value}")
     names: list[str]
@@ -303,7 +306,7 @@ def _value(key: str, raw: str) -> Any:
         if raw.lower() in ("none", "brak", ""):
             return []
         return [part.strip().lower() for part in raw.split(",") if part.strip()]
-    if key in store.CHOICES:
+    if key in store.CHOICES or key == "base":
         return raw.lower()
     if key == "timezone":
         if raw.lower() in ("none", "brak", "local", ""):

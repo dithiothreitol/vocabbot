@@ -33,7 +33,7 @@ from mcp.shared.auth import (
 )
 from pydantic import AnyUrl
 
-from vocabbot import plans, store
+from vocabbot import assets, plans, store
 from vocabbot.courses import Catalog
 from vocabbot.server import guides
 from vocabbot.server.accounts import Registry, SignupError, check_password
@@ -387,6 +387,28 @@ def test_the_guides_name_only_tools_that_exist(tmp_path: Path) -> None:
     assert names - mentioned == set(), names - mentioned
     with pytest.raises(ValueError, match="unknown topic"):
         guides.guide("../rules")
+
+
+def test_the_guides_give_an_english_learner_the_words_of_the_conversation() -> None:
+    polish = guides.guide("session")
+    assert "## Phrases" not in polish
+    with assets.speaking("en"):
+        english = guides.guide("session")
+    assert "# Labels in English" in english and "| `know` | I know it |" in english
+    assert "| pokaż | show |" in english and "| (wygenerowane) | (generated) |" in english
+
+
+def test_every_phrase_of_the_labels_stands_in_a_skill_or_a_guide() -> None:
+    root = Path(__file__).resolve().parents[1]
+    files = [
+        *root.glob("rules/*.md"),
+        *root.glob("plugin/skills/*/SKILL.md"),
+        *root.glob("plugin/skills/*/reference/*.md"),
+        *root.glob("src/vocabbot/server/guides/*.md"),
+    ]
+    written = " ".join(" ".join(path.read_text(encoding="utf-8").split()) for path in files)
+    phrases = assets.table("phrases")
+    assert [phrase for phrase in phrases.values() if phrase not in written] == []
 
 
 # ---------------------------------------------------------------- over HTTP

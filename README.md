@@ -3,8 +3,9 @@
 **English** · [Polski](README.pl.md)
 
 VocabBot teaches vocabulary in one, two or three languages at once: English,
-German, Spanish, French, Italian and European Portuguese, from A1 to B2, for
-learners whose base language is Polish. It follows the way the SuperMemo vocabulary courses work: new
+German, Spanish, French, Italian, European Portuguese, Norwegian (Bokmål),
+Greek and Ukrainian, from A1 to B2, for learners whose base language is Polish
+or English. It follows the way the SuperMemo vocabulary courses work: new
 words in order of frequency, three grades for every answer, reviews on the
 day an algorithm sets, and a drill of the words that went wrong. One engine
 serves three ways in: the `vocabbot` program in a terminal, a plugin for
@@ -34,9 +35,14 @@ describes a server of your own.
   plan's `day_minutes` keeps a day within a number of minutes. After a break
   the overdue reviews come back in parts, and new words wait until they are
   done.
-- **Cards.** A card shows the Polish meaning, the part of speech and an
+- **The base language.** Meanings, translations of sentences and every text of
+  the program, the session page and the chat card come in the learner's base
+  language, Polish or English (`base` in the plan, chosen at the sign-up or with
+  `vocabbot init --base en`). It can change at any time, and the due dates stay.
+- **Cards.** A card shows the meaning, the part of speech and an
   example sentence with a gap; the learner recalls the word, sees the answer
-  and chooses "wiem", "prawie" or "nie wiem", or types the word. A new word
+  and chooses "wiem", "prawie" or "nie wiem" (in English "I know it", "almost"
+  or "I don't know"), or types the word. A new word
   comes at once as such a question, as in SuperMemo, and the result of the
   first answer shows it in full: gender, forms, IPA, a link to a recording
   and an example. "Wiem" at the first answer marks the word as known before the
@@ -47,8 +53,12 @@ describes a server of your own.
   rules of the language: right gives "wiem", a small slip (a diacritic, one
   letter in a longer word, another form of the word, another article of the
   same gender) gives "prawie", anything else "nie wiem". The article belongs
-  to a German, Spanish, French, Italian or Portuguese noun, so a missing one
-  or a wrong gender gives "nie wiem" with the reason named. A capital letter
+  to a German, Spanish, French, Italian, Portuguese, Norwegian or Greek noun, so
+  a missing one or a wrong gender gives "nie wiem" with the reason named. A
+  Norwegian noun takes its indefinite article ("en bok" is right beside "ei
+  bok"), and a Ukrainian noun has none. A Greek or Ukrainian word typed in Latin
+  letters is recognised and gives "prawie" at best; its result shows how the
+  word is read, a Ukrainian word also with its stress. A capital letter
   and a hyphen are only a remark, except in the spelling of German nouns.
   British and American spellings are both right, and so are the Brazilian
   words and spellings in Portuguese. When the learner types another word of
@@ -72,10 +82,10 @@ describes a server of your own.
   word the learner does not want goes aside and comes back on request, and
   the learner's own note for a word appears with its answer. With a word
   forgotten many times the result suggests such a note.
-- **Direction.** Cards ask from Polish into the foreign language. The plan's
-  `directions=produce,recognize` adds cards into Polish, where the learner
-  recalls the meaning and grades it. Each card counts as a new word, and the
-  second cards of words already met take turns with new words.
+- **Direction.** Cards ask from the base language into the foreign language.
+  The plan's `directions=produce,recognize` adds cards into the base language,
+  where the learner recalls the meaning and grades it. Each card counts as a
+  new word, and the second cards of words already met take turns with new words.
 - **Schedule.** FSRS-6 sets the next review for a recall of 90% by default,
   the target of the SuperMemo courses. Its results match py-fsrs 6.3.3.
 - **Several languages: the same words or other words.** The learner chooses,
@@ -119,20 +129,27 @@ describes a server of your own.
 | French | 1004 | 1140 | 1704 | 1731 |
 | Italian | 1003 | 1134 | 1681 | 1758 |
 | Portuguese | 1012 | 1143 | 1709 | 1739 |
+| Norwegian (Bokmål) | 1019 | 1152 | 1697 | 1753 |
+| Greek | 1001 | 1092 | 1619 | 1615 |
+| Ukrainian | 1004 | 1130 | 1659 | 1683 |
 
 The courses are built from open data: the levels from the CEFR-J
 Vocabulary Profile, the translations, genders, forms and pronunciation from
 Wiktionary (through kaikki.org), the order from wordfreq and the example
-sentences with Polish translations from Tatoeba. Claude Sonnet 5.5 reviewed
-the meanings and equivalents of all 6600 concepts, and the Italian and the
-Portuguese equivalents of 6700 concepts when each language joined the courses.
-In a sample of 1200 entries taken before Portuguese joined, 1.2% had a wrong
-meaning, equivalent or gender. Where Tatoeba has no sentence for an entry,
-Claude Sonnet 5.5 wrote one and the example review checked it, so 99.6% of the
-entries have an example. 72.5% of the entries link a recording on Wikimedia
-Commons (Wiktionary, Lingua Libre), from 98–99% of the English entries to
-6–69% of the Portuguese ones, which take only speakers from Portugal. Learners
-add their own words from any text.
+sentences with Polish and English translations from Tatoeba. Claude Sonnet 5.5
+reviewed the meanings and equivalents of all 6600 concepts, and the equivalents
+of 6700 concepts in each language that joined later: Italian, Portuguese,
+Norwegian, Greek and Ukrainian. In a sample of 1200 entries taken before
+Portuguese joined, 1.2% had a wrong meaning, equivalent or gender. Where Tatoeba
+has no sentence for an entry, Claude Sonnet 5.5 wrote one and the example review
+checked it, so 99.7% of the entries have an example; it also wrote the English
+meanings and the English translations Tatoeba lacks. No native speaker has read
+the Norwegian, Greek and Ukrainian courses yet. 63.5% of the entries link a
+recording on Wikimedia Commons (Wiktionary, Lingua Libre), from 98–99% of the
+English entries to 6–69% of the Portuguese ones, which take only speakers from
+Portugal, and 1% of the Greek ones; speech synthesis reads the rest. An IPA is
+rare in the Norwegian course (13% of the entries), because Wiktionary gives few.
+Learners add their own words from any text.
 
 ## Install
 

@@ -4,7 +4,8 @@ description: >
   The daily VocabBot vocabulary session in the chat: reviews due today, new
   words and the drill of words that went wrong, one card at a time (or a few
   at once, as the learner sets it), in one to three languages (English,
-  German, Spanish, French, Italian, Portuguese). The engine grades every typed
+  German, Spanish, French, Italian, Portuguese, Norwegian, Greek, Ukrainian),
+  for speakers of Polish and English. The engine grades every typed
   answer and sets every due date. Use when the learner says: let's
   learn, daily session, review my words, next words, vocabulary practice;
   po polsku: sesja, codzienna sesja, powtórki, uczymy się, nowe słówka,
@@ -74,9 +75,10 @@ layout.
 
 ### A question
 
-It shows the language tag (EN, DE, ES, FR, IT), the Polish meaning, the part
-of speech, the hint if any, and the sentence with its gap `___`. Recognition
-cards (`question.ask: meaning`) follow `reference/recognition.md`.
+It shows the language tag (EN, DE, ES, FR, IT, PT; NO for `nb`, GR for `el`,
+UA for `uk`), the meaning, the part of speech, the hint if any, and the sentence
+with its gap `___`. Recognition cards (`question.ask: meaning`) follow
+`reference/recognition.md`.
 
 - `with_article`: write "z rodzajnikiem".
 - `base_form`: the gap holds an inflected form, and the card asks for the
@@ -128,18 +130,22 @@ cards (`question.ask: meaning`) follow `reference/recognition.md`.
 
 ### A result
 
-One line per card: "✓ wiem", "≈ prawie" with the error classes in Polish
-(`errors_pl`), "✗ nie wiem" or "✓ znane wcześniej", then `word.word`, and at
-the end `back` when the result holds it ("wróci za 4 dni"). For "prawie" and
-"nie wiem", and for every first answer to a new word, show the word in full:
-its gender, forms and IPA, a Markdown link "🔊 wymowa" to `word.audio` when it
-is there, the Polish meaning, and the example with its translation. A
-learner's note (`word.note`) follows as "Notatka: …". After `reveal` the word
-was on screen a moment ago, so its grade needs only the first line, and the
-next card follows.
+One line per card: "✓ wiem", "≈ prawie" with the error classes (`errors_pl`),
+"✗ nie wiem" or "✓ znane wcześniej", then `word.word`, and at the end `back`
+when the result holds it ("wróci za 4 dni"). For "prawie" and "nie wiem", and
+for every first answer to a new word, show the word in full: its gender, forms
+and IPA, for a Greek or Ukrainian word also how it is read (`word.stressed`,
+the word with its stress, and `word.latin`, its Latin letters), a Markdown link
+"🔊 wymowa" to `word.audio` when it is there, the meaning, and the example with
+its translation. A learner's note (`word.note`) follows as "Notatka: …". After
+`reveal` the word was on screen a moment ago, so its grade needs only the first
+line, and the next card follows.
 
 - `errors` may stand beside "wiem": a remark (a capital letter, a hyphen, an
   accent under `diacritics: lenient`) that did not lower the grade.
+- `script` among `errors`: a Greek or Ukrainian word typed in Latin letters.
+  The engine recognised it, but its spelling is not checked, so the best grade
+  is "prawie". Say once that "wiem" needs the letters of the language.
 - `known`: a new word answered right at once. The learner knew it before the
   course, and the engine adds one more new word in its place.
 - `again: true`: nothing was saved. The learner gave another right word with

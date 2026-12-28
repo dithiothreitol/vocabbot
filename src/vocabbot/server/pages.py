@@ -19,8 +19,8 @@ address, the links between their languages, Open Graph and schema.org data;
 The language of a page comes from `?lang=`, then from the cookie the language
 switch sets, then from the browser's Accept-Language; Polish is the default.
 The English texts live in data/i18n/en.json, and a text it lacks falls back to
-Polish. The session page (/app/) is static/app.html with static/app.js and
-stays Polish like the course.
+Polish. The session page (/app/) is static/app.html with static/app.js; it
+speaks the learner's base language, as the card in a chat does.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ REPO = "https://github.com/dithiothreitol/vocabbot"
 PACKAGE = "https://pypi.org/project/vocabbot/"
 CODE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
 COURSE_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
-COURSES = ("en", "de", "es", "fr", "it", "pt")  # the order of the courses on the start page
+COURSES = ("en", "de", "es", "fr", "it", "pt", "nb", "el", "uk")  # their order on the start page
 INDEXED = ("/", "/privacy")  # the pages of the sitemap
 # what the crawlers of search engines and of AI assistants leave alone: forms and the API
 PRIVATE = (
@@ -281,6 +281,9 @@ FLOATS = (
     ("fr", "le mot"),
     ("it", "la parola"),
     ("pt", "a língua"),
+    ("nb", "et ord"),
+    ("el", "η λέξη"),
+    ("uk", "слово"),
 )
 RIBBON = (
     (
@@ -290,20 +293,32 @@ RIBBON = (
         ("fr", "le chien"),
         ("it", "il cane"),
         ("pt", "o cão"),
+        ("nb", "en hund"),
+        ("el", "ο σκύλος"),
+        ("uk", "собака"),
         ("en", "house"),
         ("de", "das Haus"),
         ("es", "la casa"),
         ("fr", "la maison"),
         ("it", "la casa"),
         ("pt", "a casa"),
+        ("nb", "et hus"),
+        ("el", "το σπίτι"),
+        ("uk", "дім"),
     ),
     (
+        ("uk", "книга"),
+        ("el", "το βιβλίο"),
+        ("nb", "en bok"),
         ("pt", "o livro"),
         ("it", "il libro"),
         ("fr", "le livre"),
         ("es", "el libro"),
         ("de", "das Buch"),
         ("en", "book"),
+        ("uk", "вода"),
+        ("el", "το νερό"),
+        ("nb", "et vann"),
         ("pt", "a água"),
         ("it", "l'acqua"),
         ("fr", "l'eau"),
@@ -781,6 +796,7 @@ class Typed:
     tab: str = "login"
     email: str = ""
     invite: str = ""
+    base: str = ""  # the learner's base language; empty for the language of the page
     agreed: bool = False
 
 
@@ -798,6 +814,7 @@ def typed(form: Mapping[str, Any]) -> Typed:
         tab="signup" if form.get("action") == "signup" else "login",
         email=text("email", 254),
         invite=text("invite", 40),
+        base=base if (base := text("base", 8)) in assets.BASES else "",
         agreed=form.get("research") == "yes",
     )
 
@@ -835,6 +852,20 @@ def _consent(loc: Locale, who: str, agreed: bool) -> str:
     )
 
 
+def _base_field(loc: Locale, chosen: str) -> str:
+    """The choice of the learner's base language; every language is written in itself."""
+    options = "".join(
+        f'<option value="{code}" lang="{code}"{" selected" if code == chosen else ""}>'
+        f"{escape(say(code, 'lang_name'))}</option>"
+        for code in assets.BASES
+    )
+    return (
+        f'<div class="field"><label for="base">{loc.t("web.base")}</label>'
+        f'<select class="input" id="base" name="base" aria-describedby="base-hint">{options}'
+        f'</select><p class="hint" id="base-hint">{loc.t("web.base_hint")}</p></div>'
+    )
+
+
 def _signup_fields(loc: Locale, typed: Typed, *, email: bool, invite: bool, research: str) -> str:
     focus = typed.tab == "signup"
     login = typed.login if focus else ""
@@ -865,6 +896,7 @@ def _signup_fields(loc: Locale, typed: Typed, *, email: bool, invite: bool, rese
             extra='autocomplete="new-password" minlength="12" maxlength="200"',
         )
     )
+    fields += _base_field(loc, typed.base or loc.lang)
     if email:
         fields += _field(
             "email",
@@ -1025,10 +1057,10 @@ def not_found(loc: Locale) -> str:
     )
 
 
-def offline() -> str:
+def offline(lang: str = "pl") -> str:
     """The session page without a network: the service worker keeps it and shows it then.
     It names no account and links only to the session, because nothing else opens."""
-    loc = Locale(here="/app/")
+    loc = Locale(lang, here="/app/")
     body = (
         '<div class="auth-bg" aria-hidden="true"></div><main class="auth">'
         + _head(loc.t("app.offline_title"), loc.t("app.offline_lead"), status="info")
@@ -1412,8 +1444,14 @@ def _letters(text: str) -> str:
     return "".join(f"<i>{'&nbsp;' if sign == ' ' else escape(sign)}</i>" for sign in text)
 
 
-def _mock(name: str) -> str:
-    return escape(assets.text(f"server.mock.{name}"))
+def _mock(loc: Locale, name: str) -> str:
+    return loc.t(f"mock.{name}")
+
+
+def _engine(loc: Locale, name: str, /, **values: Any) -> str:
+    """A text of the engine in the language of the page, escaped for HTML."""
+    with assets.speaking(loc.lang):
+        return escape(assets.text(name, **values))
 
 
 def _showcase(loc: Locale) -> str:
@@ -1424,48 +1462,48 @@ def _showcase(loc: Locale) -> str:
     """
 
     def card(name: str) -> str:
-        return escape(assets.text(f"server.card.{name}"))
+        return loc.t(f"card.{name}")
 
-    initial = _mock("assistant_name")[:1]
+    initial = _mock(loc, "assistant_name")[:1]
     wrench, check = _icon("wrench"), _icon("check")
-    back = escape(assets.text("back.days", days=4))
+    back = _engine(loc, "back.days", days=4)
     window = (
         '<div class="window" aria-hidden="true">'
         '<div class="window-bar"><span class="dots"><i></i><i></i><i></i></span>'
-        f'<span class="window-title">{_mock("chat_title")}</span>'
+        f'<span class="window-title">{_mock(loc, "chat_title")}</span>'
         f'<span class="connector">{_mark()}VocabBot<span class="on"></span></span></div>'
         '<div class="chat">'
-        f'<div class="msg user q1">{_mock("user")}</div>'
+        f'<div class="msg user q1">{_mock(loc, "user")}</div>'
         f'<div class="msg bot"><span class="bot-avatar q2">{initial}</span>'
-        f'<div class="bot-body"><p class="q2">{_mock("assistant")}</p>'
+        f'<div class="bot-body"><p class="q2">{_mock(loc, "assistant")}</p>'
         f'<span class="toolcall q3">{wrench}<code>vocab_next</code>'
         f'<span class="ok">{check}</span></span>'
         '<div class="vcard q4">'
         f'<div class="vcard-head">{_mark()}<b>VocabBot</b>'
-        f'<span class="count"><span class="was">{_mock("counter")}</span>'
-        f'<span class="now">{_mock("progress_after")}</span></span></div>'
+        f'<span class="count"><span class="was">{_mock(loc, "counter")}</span>'
+        f'<span class="now">{_mock(loc, "progress_after")}</span></span></div>'
         '<div class="vcard-bar"><i></i></div>'
         f'<div class="stages"><span class="stage on">{card("stage_reviews")} <b>4</b></span>'
         f'<span class="stage">{card("stage_new")} <b>3</b></span>'
         f'<span class="stage">{card("stage_drill")} <b>0</b></span></div>'
         '<div class="vcard-body"><div class="badges">'
-        f'<span class="badge outline"><i class="dot de"></i>{_mock("lang")}</span>'
-        f'<span class="badge tone-purple">{_icon("repeat")}{escape(assets.text("phases.review"))}'
+        f'<span class="badge outline"><i class="dot de"></i>{_mock(loc, "lang")}</span>'
+        f'<span class="badge tone-purple">{_icon("repeat")}{_engine(loc, "phases.review")}'
         "</span></div>"
-        f'<div class="prompt">{_mock("prompt")}</div>'
-        f'<div class="meta">{_mock("meta")} · {card("with_article")}</div></div></div>'
-        f'<p class="q5">{_mock("question")}</p></div></div>'
-        f'<div class="msg user q6 play" lang="de">{_mock("answer")}</div>'
+        f'<div class="prompt">{_mock(loc, "prompt")}</div>'
+        f'<div class="meta">{_mock(loc, "meta")} · {card("with_article")}</div></div></div>'
+        f'<p class="q5">{_mock(loc, "question")}</p></div></div>'
+        f'<div class="msg user q6 play" lang="de">{_mock(loc, "answer")}</div>'
         f'<div class="msg bot q7 play"><span class="bot-avatar">{initial}</span>'
         f'<div class="bot-body"><span class="toolcall">{wrench}<code>vocab_answer</code>'
         f'<span class="ok">{check}</span></span>'
         f'<div class="verdict"><span class="badge tone-green">{check}'
-        f"{escape(assets.text('grades.know'))}</span>"
+        f"{_engine(loc, 'grades.know')}</span>"
         f'<span class="back">{back}</span></div></div></div></div>'
         '<div class="composer"><div class="composer-box">'
         f'<span class="plus">{_icon("plus")}</span>'
-        f'<span class="typed"><span class="ph">{_mock("composer")}</span>'
-        f'<span class="letters" lang="de">{_letters(assets.text("server.mock.answer"))}</span>'
+        f'<span class="typed"><span class="ph">{_mock(loc, "composer")}</span>'
+        f'<span class="letters" lang="de">{_letters(loc.say("mock.answer"))}</span>'
         '<i class="caret"></i></span>'
         f'<span class="send">{_icon("arrow_up")}</span></div></div></div>'
     )
@@ -1499,7 +1537,7 @@ def _visual(name: str) -> str:
     if name == "languages":
         chips = "".join(
             f'<span class="lchip{" on" if code in ("en", "de", "es") else ""}">'
-            f'<i class="dot {code}"></i>{code.upper()}</span>'
+            f'<i class="dot {code}"></i>{assets.language(code)["tag"]}</span>'
             for code in COURSES
         )
         levels = (
@@ -1533,11 +1571,11 @@ def _visual(name: str) -> str:
     )
 
 
-def _stage_picture(name: str) -> str:
+def _stage_picture(loc: Locale, name: str) -> str:
     """The picture of a stage of the day: cards that are due, a new word, the drill's grades."""
     if name == "reviews":
-        words = [str(word) for word in items("pl", "mock.deck")]
-        dues = (_mock("due_overdue"), _mock("due_today"), _mock("due_today"))
+        words = [str(word) for word in items(loc.lang, "mock.deck")]
+        dues = (_mock(loc, "due_overdue"), _mock(loc, "due_today"), _mock(loc, "due_today"))
         rows = "".join(
             f'<div class="mini m{place}"><i class="dot {lang}"></i><b>{escape(word)}</b>'
             f"<span>{due}</span></div>"
@@ -1549,17 +1587,17 @@ def _stage_picture(name: str) -> str:
     if name == "new":
         return (
             '<div class="gapcard"><div class="badges">'
-            f'<span class="badge outline"><i class="dot de"></i>{_mock("lang")}</span>'
-            f'<span class="badge tone-blue">{_icon("plus")}{escape(assets.text("phases.new"))}'
+            f'<span class="badge outline"><i class="dot de"></i>{_mock(loc, "lang")}</span>'
+            f'<span class="badge tone-blue">{_icon("plus")}{_engine(loc, "phases.new")}'
             "</span></div>"
-            f'<p class="gap-line" lang="de">{_mock("gap_before")} <span class="gap">'
-            f'<span class="letters">{_letters(assets.text("server.mock.gap_word"))}</span></span>'
-            f" {_mock('gap_after')}</p>"
-            f'<p class="gap-meaning">{_mock("gap_meaning")}</p></div>'
+            f'<p class="gap-line" lang="de">{_mock(loc, "gap_before")} <span class="gap">'
+            f'<span class="letters">{_letters(loc.say("mock.gap_word"))}</span></span>'
+            f" {_mock(loc, 'gap_after')}</p>"
+            f'<p class="gap-meaning">{_mock(loc, "gap_meaning")}</p></div>'
         )
     grades = "".join(
         f'<span class="gtile tone-{tone} g{place}">{_icon(sign)}'
-        f"{escape(assets.text(f'grades.{grade}'))}</span>"
+        f"{_engine(loc, f'grades.{grade}')}</span>"
         for place, (grade, tone, sign) in enumerate(
             (
                 ("dont_know", "red", "repeat"),
@@ -1612,7 +1650,7 @@ def _courses(loc: Locale) -> str:
         )
         return (
             f'<article class="course reveal"><h3><i class="dot {lang}"></i>{escape(name)}'
-            f'<span class="code">{lang.upper()}</span></h3>'
+            f'<span class="code">{assets.language(lang)["tag"]}</span></h3>'
             f'<table><caption class="sr">{loc.t("langs_caption", lang=name)}</caption>'
             f"<tbody>{rows}</tbody><tfoot><tr><th scope='row'>{loc.t('langs_total')}</th>"
             f'<td></td><td class="num">{number(sum(levels.values()), loc.lang)}</td></tr>'
@@ -1751,7 +1789,7 @@ def home(loc: Locale, resource: str) -> str:
     )
     steps = "".join(
         f'<li class="day-step reveal d{place}"><div class="visual" aria-hidden="true">'
-        f"{_stage_picture(str(item['name']))}</div>"
+        f"{_stage_picture(loc, str(item['name']))}</div>"
         f'<div class="rail"><span class="step-no">{place + 1:02d}</span><i></i></div>'
         f"<h3>{escape(str(item['title']))}</h3><p>{escape(str(item['text']))}</p></li>"
         for place, item in enumerate(items(loc.lang, "day_steps"))
@@ -1942,7 +1980,7 @@ def llms(site: str, resource: str) -> str:
         f"- MCP server address: {resource}",
         f"- Languages taught: {', '.join(names)}",
         f"- Levels: {', '.join(levels)} (CEFR)",
-        "- Base language of the courses: Polish",
+        "- Base languages (meanings, translations and the session): English, Polish",
         "- Scheduling: FSRS-6 spaced repetition, 90% retention by default",
         "- Works with: Claude, ChatGPT, Claude Code, Codex, a web browser and a terminal",
         "- Licences: code under Apache-2.0, courses under CC BY-SA 4.0",
@@ -2010,76 +2048,77 @@ def llms(site: str, resource: str) -> str:
 
 def card_title() -> str:
     """The card's name, as the chat application lists it."""
-    texts = assets.read_json(assets.data_root() / "i18n" / "pl.json")
-    return str(texts["server"]["card"]["title"])
+    return say("pl", "card.title")
+
+
+def _labels(lang: str, *groups: str) -> dict[str, Any]:
+    """The groups of a language's texts that a page's script shows, and the languages' names."""
+    texts = _bundle(lang)
+    with assets.speaking(lang):
+        names = {code: assets.language_name(code) for code in assets.known_languages()}
+    tags = {code: assets.language(code)["tag"] for code in names}
+    return {
+        **{group: texts["server"][group] for group in ("app", "card") if group in groups},
+        **{group: texts[group] for group in groups if group in texts},
+        "languages": names,
+        "tags": tags,
+    }
+
+
+def _blob(labels: dict[str, Any]) -> str:
+    return json.dumps(labels, ensure_ascii=False).replace("</", "<\\/")
 
 
 def card() -> str:
     """The card a chat application shows beside the session's results (MCP Apps).
 
-    The template (static/card.html) gets the labels from data/i18n/pl.json, so
-    every text a learner reads stays there.
+    The template (static/card.html) gets the labels of every base language from
+    data/i18n, so every text a learner reads stays there; the script takes the
+    language a result names (`base`), Polish when it names none.
     """
-    texts = assets.read_json(assets.data_root() / "i18n" / "pl.json")
-    labels = {
-        "card": texts["server"]["card"],
-        "genders": texts["genders"],
-        "forms": texts["forms"],
-        "phases": texts["phases"],
-        "pos": texts["pos"],
-        "grades": texts["grades"],
-        # the language a learner's answer came from (`other_lang` of a result)
-        "languages": {code: assets.language_name(code) for code in assets.known_languages()},
-    }
-    blob = json.dumps(labels, ensure_ascii=False).replace("</", "<\\/")
-    template = (resources.files("vocabbot.server") / "static" / "card.html").read_text("utf-8")
-    return template.replace("/*VOCABBOT_LABELS*/{}", blob).replace(
-        "/*VOCABBOT_VERSION*/", __version__
+    groups = ("card", "genders", "forms", "phases", "pos", "grades")
+    labels = {lang: _labels(lang, *groups) for lang in assets.BASES}
+    return (
+        static_text("card.html")
+        .replace("/*VOCABBOT_LABELS*/{}", _blob(labels))
+        .replace("/*VOCABBOT_VERSION*/", __version__)
     )
 
 
 @cache
 def _app_template() -> str:
-    return (resources.files("vocabbot.server") / "static" / "app.html").read_text("utf-8")
+    return static_text("app.html")
 
 
 @cache
-def app_labels() -> str:
-    texts = assets.read_json(assets.data_root() / "i18n" / "pl.json")
-    labels = {
-        "app": texts["server"]["app"],
-        "card": texts["server"]["card"],
-        "genders": texts["genders"],
-        "forms": texts["forms"],
-        "phases": texts["phases"],
-        "pos": texts["pos"],
-        "grades": texts["grades"],
-        "error_classes": texts["error_classes"],
-        "weekdays": texts["weekdays"],
-        "weekdays_short": texts["weekdays_short"],
-        "languages": {code: assets.language_name(code) for code in assets.known_languages()},
-    }
-    return json.dumps(labels, ensure_ascii=False).replace("</", "<\\/")
+def app_labels(lang: str) -> str:
+    """The texts of the session page in the learner's base language."""
+    groups = ("app", "card", "genders", "forms", "phases", "pos", "grades", "error_classes")
+    labels = _labels(lang, *groups, "weekdays", "weekdays_short")
+    # the base languages the plan offers, each written in itself
+    labels["bases"] = {code: say(code, "lang_name") for code in assets.BASES}
+    return _blob(labels)
 
 
-def app(login: str, csrf: str) -> str:
+def app(login: str, csrf: str, base: str = "pl") -> str:
     """The session page: the labels, the account and the form token go into the template."""
     return (
         _app_template()
-        .replace('"/*VOCABBOT_LABELS*/"', app_labels())
+        .replace('"/*VOCABBOT_LABELS*/"', app_labels(base))
+        .replace("/*VOCABBOT_BASE*/", base)
         .replace("/*VOCABBOT_LOGIN*/", escape(login, quote=True))
         .replace("/*VOCABBOT_CSRF*/", escape(csrf, quote=True))
         .replace("/*VOCABBOT_VERSION*/", __version__)
     )
 
 
-def manifest() -> str:
+def manifest(lang: str = "pl") -> str:
     return json.dumps(
         {
             "name": "VocabBot",
             "short_name": "VocabBot",
-            "description": assets.text("server.app.manifest_description"),
-            "lang": "pl",
+            "description": say(lang, "app.manifest_description"),
+            "lang": lang,
             "start_url": "/app/",
             "scope": "/app/",
             "display": "standalone",

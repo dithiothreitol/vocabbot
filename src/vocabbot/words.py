@@ -26,6 +26,7 @@ from vocabbot.courses import (
     Catalog,
     card_id,
     entry_problems,
+    gloss_of,
     meanings,
     own_rank,
     shared_meaning,
@@ -43,9 +44,9 @@ MAX_WORDS = 200
 MAX_FIELD = 200  # characters of one field of an own word
 
 
-def _example(text: str, polish: str, names: tuple[str, ...]) -> dict[str, Any]:
+def _example(text: str, translation: str, names: tuple[str, ...]) -> dict[str, Any]:
     """An example with its gap: the marked form (*gehe*), or the word as it is written."""
-    example: dict[str, Any] = {"text": MARKED.sub(r"\1", text), "pl": polish}
+    example: dict[str, Any] = {"text": MARKED.sub(r"\1", text), assets.base(): translation}
     marked = MARKED.search(text)
     if marked:
         example["gap"] = marked[1].strip()
@@ -67,13 +68,15 @@ def _built(
     sentence: str,
     translation: str,
 ) -> dict[str, Any]:
-    """An entry from the parts of a short line: the article sets the gender and the noun."""
+    """An entry from the parts of a short line: the article sets the gender and the noun; in
+    a language without articles (Ukrainian) a word with a gender is a noun."""
     display = normalize(display)
-    entry: dict[str, Any] = {"display": display, "gloss": {"pl": meaning}}
+    entry: dict[str, Any] = {"display": display, "gloss": {assets.base(): meaning}}
     lang_rules = rules(lang)
     article, core = split_article(display, lang_rules)
     gender = gender or (lang_rules.gender_of(article) if article else None)
-    pos = pos or ("noun" if article and lang_rules.articles else "other")
+    named = article if lang_rules.articles else gender
+    pos = pos or ("noun" if named else "other")
     entry["pos"] = pos
     if gender and pos == "noun":
         entry["gender"] = gender
@@ -159,8 +162,7 @@ def _named(raw: dict[str, Any], by_name: dict[str, list[dict[str, Any]]]) -> lis
 
 
 def _gloss(raw: dict[str, Any]) -> str:
-    gloss = raw.get("gloss")
-    return str(gloss.get("pl") or "") if isinstance(gloss, dict) else ""
+    return assets.in_base(raw.get("gloss"))
 
 
 def _same_word(raw: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -171,9 +173,7 @@ def _same_word(raw: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, 
     meant = meanings(_gloss(raw))
     if not meant:
         return entries[0] if entries else None
-    return next(
-        (e for e in entries if shared_meaning(meant, meanings(str(e["gloss"]["pl"])))), None
-    )
+    return next((e for e in entries if shared_meaning(meant, meanings(gloss_of(e)))), None)
 
 
 def _too_long(entry: dict[str, Any]) -> list[str]:
@@ -188,7 +188,7 @@ def _too_long(entry: dict[str, Any]) -> list[str]:
         ("gloss", _gloss(entry)),
         ("hint", entry.get("hint")),
         ("example", example.get("text")),
-        ("example", example.get("pl")),
+        *(("example", example.get(code)) for code in assets.BASES),
         *(("accept", item) for item in (accept if isinstance(accept, list) else ())),
         *(("forms", item) for item in (forms.values() if isinstance(forms, dict) else ())),
     ]
@@ -217,7 +217,7 @@ def preview_line(entry: dict[str, Any]) -> str:
         details.append(assets.text("words.detail_forms", text=", ".join(entry["forms"].values())))
     if (entry.get("example") or {}).get("text"):
         details.append(assets.text("words.detail_example", text=entry["example"]["text"]))
-    word, meaning = entry["display"], entry["gloss"]["pl"]
+    word, meaning = entry["display"], gloss_of(entry)
     if not details:
         return assets.text("words.line", word=word, meaning=meaning)
     return assets.text("words.details", word=word, meaning=meaning, details="; ".join(details))
@@ -237,7 +237,7 @@ def _filled(raw: dict[str, Any]) -> dict[str, Any]:
 # what `entry_problems` says about a word a learner may add, by its first words
 _PROBLEMS = (
     ("display is missing", "word"),
-    ("gloss.pl is missing", "meaning"),
+    ("gloss is missing", "meaning"),
     ("gender must be", "gender"),
     ("a noun is shown with its definite article", "article"),
     ("a plural noun takes", "plural"),
@@ -246,7 +246,7 @@ _PROBLEMS = (
     ("the noun must start with a capital", "capital"),
     ("example.gap is missing", "gap"),
     ("example.gap ", "gap_once"),
-    ("example.pl is missing", "translation"),
+    ("example has no translation", "translation"),
 )
 
 
@@ -340,8 +340,8 @@ def fix_preview(
     if "display" not in new and isinstance(sentence, dict) and "gap" not in sentence:
         # a new sentence for the word as it was: its gap comes from the earlier spelling
         names = (str(earlier["display"]), str(earlier["lemma"]))
-        text, polish = (str(sentence.get(key) or "") for key in ("text", "pl"))
-        new["example"] = _example(text, polish, names)
+        text = str(sentence.get("text") or "")
+        new["example"] = _example(text, assets.in_base(sentence), names)
     entry.update({**kept, **new})
     entry = _with_lemma(entry, lang)
     entry["sources"] = list(earlier.get("sources") or ["own"])
@@ -422,7 +422,7 @@ def add_preview(
         for name in dict.fromkeys((_key(str(e["display"])), _key(str(e.get("lemma", ""))))):
             by_name.setdefault(name, []).append(e)
     for e in [*course, *(e for e in own if e["id"] not in aside)]:
-        by_meaning.setdefault((_key(str(e["gloss"]["pl"])), str(e.get("pos"))), []).append(e)
+        by_meaning.setdefault((_key(gloss_of(e)), str(e.get("pos"))), []).append(e)
     hidden = session.hidden_today(learner, catalog, day)
     learning = {str(row.get("card", "")).split("#")[0] for row in learner.rows()[0]}
     learning |= catalog.moved_forward(lang)
@@ -471,7 +471,7 @@ def add_preview(
                 assets.text(
                     "words.other_meaning",
                     word=known["display"],
-                    known=known["gloss"]["pl"],
+                    known=gloss_of(known),
                     where=assets.text("words.where_own")
                     if own_word
                     else assets.text("words.where_course", level=str(known["level"]).upper()),
@@ -505,7 +505,7 @@ def add_preview(
         assets.text(
             "words.moved",
             word=e["display"],
-            meaning=e["gloss"]["pl"],
+            meaning=gloss_of(e),
             level=str(e["level"]).upper(),
         )
         for e in moved

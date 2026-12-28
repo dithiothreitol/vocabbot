@@ -38,7 +38,7 @@ def build(settings: Settings) -> Starlette:
     """The whole ASGI application of the server; every request passes guard.py first."""
     registry = Registry(settings.database)
     registry.purge()
-    service = Service(settings)
+    service = Service(settings, registry)
     provider = Provider(registry, settings)
     # strings, not URL objects: the models keep an issuer without a trailing slash, the
     # same string the sign-in returns as `iss`, and clients compare the two exactly

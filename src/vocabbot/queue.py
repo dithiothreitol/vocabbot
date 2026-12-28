@@ -488,8 +488,8 @@ def select_new(
         for code in team:
             if lead is not None and code == lead[1]["lang"]:
                 continue
-            for entry in catalog.family(concept):
-                if entry.get("lang") != code or entry.get("level") not in levels_of[code]:
+            for entry in catalog.family(concept, [code]):
+                if entry.get("level") not in levels_of[code]:
                     continue
                 card = card_id(str(entry["id"]), direction)
                 fits = direction == directions[0] or str(entry["id"]) in met

@@ -945,6 +945,8 @@ def cmd_course(ctx: Context) -> dict[str, Any]:
         return courses.check(catalog)
     languages = {}
     for code, levels in catalog.installed().items():
+        if code == assets.base():
+            continue  # nobody learns the language they learn from
         languages[code] = {
             "name": assets.language_name(code),
             "levels": {level: len(catalog.course(code, [level])) for level in levels},
@@ -1462,7 +1464,7 @@ def build_parser(
         help=say("help.options.init_lang"),
     )
     p.add_argument("--new", type=int, default=15, help=say("help.options.init_new"))
-    p.add_argument("--base", default="pl", help=say("help.options.base"))
+    p.add_argument("--base", default=assets.base(), help=say("help.options.base"))
     p.add_argument(
         "--set",
         action="append",
@@ -1603,9 +1605,11 @@ def build_parser(
 
     p = add("course", cmd_course, render_courses, say("help.commands.course"), group=True)
     course_sub = p.add_subparsers(dest="course_action", required=True)
-    course_sub.add_parser(
+    course_list = course_sub.add_parser(
         "list", parents=[common], help=say("help.options.course_list")
-    ).set_defaults(render=render_courses)
+    )
+    course_list.add_argument("--base", choices=assets.BASES, help=say("help.options.base"))
+    course_list.set_defaults(render=render_courses)
     course_sub.add_parser(
         "check", parents=[common], help=say("help.options.course_check")
     ).set_defaults(render=render_check)
@@ -1617,6 +1621,7 @@ def build_parser(
         say("help.commands.quiz"),
     )
     p.add_argument("--lang", help=say("help.options.quiz_lang"))
+    p.add_argument("--base", choices=assets.BASES, help=say("help.options.base"))
     p.add_argument("--levels", help=say("help.options.quiz_levels"))
     p.add_argument("--count", type=int, default=quiz.STEP, help=say("help.options.quiz_count"))
     p.add_argument("--skip", type=int, default=0, help=say("help.options.quiz_skip"))
@@ -1772,7 +1777,41 @@ def auto_sync(ctx: Context) -> dict[str, Any] | None:
     return result
 
 
+def _option(argv: list[str], name: str) -> str | None:
+    """The value of an option before the parser reads the line: `--base en` or `--base=en`."""
+    for place, part in enumerate(argv):
+        if part == name:
+            return argv[place + 1] if place + 1 < len(argv) else None
+        if part.startswith(f"{name}="):
+            return part.partition("=")[2]
+    return None
+
+
+def base_language(argv: list[str]) -> str | None:
+    """The language the program speaks for this call: the one a new plan names (`--base`), the
+    one of the learner's plan, or of VOCABBOT_BASE where there is no plan yet."""
+    named = _option(argv, "--base")
+    if named in assets.BASES:
+        return named
+    try:
+        return store.base_of(store.locate(_option(argv, "--learner")))
+    except (VocabError, OSError):
+        return os.environ.get("VOCABBOT_BASE")
+
+
 def main(argv: list[str] | None = None) -> int:
+    given = list(sys.argv[1:] if argv is None else argv)
+    with assets.speaking(base_language(given)):
+        return run(given)
+
+
+def _result(data: dict[str, Any]) -> str:
+    """One JSON object; it names the learner's base language when that is not Polish."""
+    spoken = {} if assets.base() == assets.BASES[0] else {"base": assets.base()}
+    return json.dumps({**data, **spoken}, ensure_ascii=False, indent=1, default=str)
+
+
+def run(argv: list[str]) -> int:
     _utf8()
     args = build_parser().parse_args(argv)
     if args.command is None:
@@ -1792,7 +1831,7 @@ def main(argv: list[str] | None = None) -> int:
                 data["sync"] = done
     except VocabError as exc:
         if args.json:
-            print(json.dumps({"ok": False, "error": exc.as_dict()}, ensure_ascii=False, indent=1))
+            print(_result({"ok": False, "error": exc.as_dict()}))
         else:
             print(str(exc), file=sys.stderr)
         return 1
@@ -1803,20 +1842,13 @@ def main(argv: list[str] | None = None) -> int:
             "io_error", path=str(exc.filename or ""), detail=exc.strerror or str(exc)
         )
         if args.json:
-            print(json.dumps({"ok": False, "error": error.as_dict()}, ensure_ascii=False, indent=1))
+            print(_result({"ok": False, "error": error.as_dict()}))
         else:
             print(str(error), file=sys.stderr)
         return 1
     ok = bool(data.get("ok", True))
     if args.json:
-        print(
-            json.dumps(
-                {"ok": ok, **{k: v for k, v in data.items() if k != "ok"}},
-                ensure_ascii=False,
-                indent=1,
-                default=str,
-            )
-        )
+        print(_result({"ok": ok, **{k: v for k, v in data.items() if k != "ok"}}))
     else:
         for line in args.render(data):
             print(line)

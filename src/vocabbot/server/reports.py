@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from vocabbot import store
-from vocabbot.courses import Catalog
+from vocabbot.courses import Catalog, gloss_of
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,6 @@ def collect(learners: Path, catalog: Catalog, since: str = "") -> list[Report]:
             if day < since:
                 continue
             note = _plain(str(row.get("note", "")))[: store.NOTE_MAX]
-            word, meaning = str(entry["display"]), str(entry["gloss"]["pl"])
+            word, meaning = str(entry["display"]), gloss_of(entry)
             found.append(Report(day, entry_id, word, meaning, note))
     return sorted(found, key=lambda report: (report.entry, report.day, report.note))

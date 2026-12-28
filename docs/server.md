@@ -61,9 +61,13 @@ server itself uses no model.
   recovery and `/device`) speak Polish and English. The language comes from
   `?lang=`, then from the cookie `vocabbot_lang` that the language switch
   sets, then from the browser's `Accept-Language`; Polish is the default. The
-  English texts live in `data/i18n/en.json`, and a text it lacks falls back to
-  Polish; the recovery message goes out in the language of the page. The
-  session page, the card and the engine's texts stay Polish, like the course.
+  texts live in `data/i18n/pl.json` and `en.json`; the recovery message goes out
+  in the language of the page.
+- The session page, the card, the guides for the model and the engine's texts
+  speak the learner's base language, Polish or English, with the meanings and
+  the translations of the courses. An account takes the language chosen in the
+  sign-up form, and the plan's setting `base` changes it later (the tab Plan of
+  the session page, or a conversation).
 
 ## Running the server
 

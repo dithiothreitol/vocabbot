@@ -1,0 +1,59 @@
+{
+  "code": "uk",
+  "name": {
+    "pl": "ukraiński",
+    "en": "Ukrainian"
+  },
+  "tag": "UA",
+  "color": "yellow",
+  "articles": {},
+  "plural_articles": [],
+  "other_articles": [],
+  "elided_article": null,
+  "nouns_capitalized": false,
+  "feminine_el": false,
+  "substitutions": [],
+  "optional_prefixes": {},
+  "reflexive": {
+    "suffix": "ся"
+  },
+  "romanization": {
+    "form": "NFC",
+    "rules": [
+      ["щ", "šč"],
+      ["є", "je"],
+      ["ї", "ji"],
+      ["ю", "ju"],
+      ["я", "ja"],
+      ["х", "ch"],
+      ["а", "a"],
+      ["б", "b"],
+      ["в", "v"],
+      ["г", "h"],
+      ["ґ", "g"],
+      ["д", "d"],
+      ["е", "e"],
+      ["ж", "ž"],
+      ["з", "z"],
+      ["и", "y"],
+      ["і", "i"],
+      ["й", "j"],
+      ["к", "k"],
+      ["л", "l"],
+      ["м", "m"],
+      ["н", "n"],
+      ["о", "o"],
+      ["п", "p"],
+      ["р", "r"],
+      ["с", "s"],
+      ["т", "t"],
+      ["у", "u"],
+      ["ф", "f"],
+      ["ц", "c"],
+      ["ч", "č"],
+      ["ш", "š"],
+      ["ь", "ʹ"],
+      ["'", ""]
+    ]
+  }
+}

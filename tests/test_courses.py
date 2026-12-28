@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import copy
+import json
+import shutil
+from pathlib import Path
 from typing import Any
 
-from conftest import entry_of
+from conftest import COURSES, entry_of
 
 from vocabbot import courses
 from vocabbot.courses import Catalog, presentation, question, question_details
@@ -70,7 +73,7 @@ def test_duplicate_meaning_needs_hints(catalog: Catalog) -> None:
         }
     )
     extra["example"] = {"text": "Der Köter bellt.", "gap": "Der Köter", "pl": "Kundel szczeka."}
-    catalog._load()
+    catalog.load()
     catalog._add(extra, own=False)
     result = courses.check(catalog)
     assert any("share the meaning" in e for e in result["errors"])
@@ -166,3 +169,30 @@ def test_an_answer_lists_the_other_right_spellings(catalog: Catalog) -> None:
     english = entry_of(catalog, "en", 1)
     entry = {**english, "pos": "noun", "lemma": "color", "display": "color", "accept": []}
     assert presentation(entry)["also"] == ["colour"]
+
+
+def test_a_course_is_read_when_something_asks_for_it(tmp_path: Path) -> None:
+    learner = Catalog(COURSES, learner=tmp_path)
+    assert learner.base is not None
+    assert "de" in learner.installed()
+    assert learner.base._read == set()
+    assert learner.card("de-c90002#p") is not None
+    assert learner.base._read == {"de"}
+    assert [e["lang"] for e in learner.family("c90002", ["es", "de"])] == ["de", "es"]
+    assert learner.base._read == {"de", "es"}
+    assert learner.entry("xx-c90002") is None
+    everything = Catalog(COURSES)
+    everything.load()
+    assert everything._read == set(everything.installed())
+
+
+def test_a_damaged_line_leaves_the_rest_of_a_course(tmp_path: Path) -> None:
+    folder = tmp_path / "de"
+    shutil.copytree(COURSES / "de", folder)
+    path = folder / "a1.jsonl"
+    lines = path.read_text("utf-8").splitlines()
+    whole = Catalog(tmp_path).course("de", ["a1"])
+    path.write_text("\n".join([lines[0], lines[1][:40], *lines[2:]]) + "\n", "utf-8")
+    catalog = Catalog(tmp_path)
+    assert catalog.course("de", ["a1"]) == [e for e in whole if e != json.loads(lines[1])]
+    assert catalog.problems == ["de/a1 line 2 is damaged"]

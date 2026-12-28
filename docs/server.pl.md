@@ -62,10 +62,14 @@ korzysta z żadnego modelu.
   odzyskiwanie hasła i `/device`) są dostępne po polsku i po angielsku.
   Język wynika z parametru `?lang=`, następnie z ciasteczka `vocabbot_lang`
   ustawianego przełącznikiem, a potem z nagłówka `Accept-Language`
-  przeglądarki; domyślny jest polski. Teksty angielskie znajdują się
-  w `data/i18n/en.json`, a brakujący tekst zastępuje polski; wiadomość
-  odzyskiwania hasła wychodzi w języku strony. Strona sesji, karta i teksty
-  silnika pozostają po polsku, tak jak kurs.
+  przeglądarki; domyślny jest polski. Teksty znajdują się
+  w `data/i18n/pl.json` i `en.json`; wiadomość odzyskiwania hasła wychodzi
+  w języku strony.
+- Strona sesji, karta, przewodniki dla modelu i teksty silnika są w języku
+  bazowym uczącego się, po polsku albo po angielsku, razem ze znaczeniami
+  i tłumaczeniami z kursów. Konto dostaje język wybrany w formularzu zakładania,
+  a później zmienia go ustawienie planu `base` (karta Plan na stronie sesji albo
+  rozmowa).
 
 ## Uruchomienie serwera
 

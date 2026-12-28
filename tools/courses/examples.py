@@ -42,6 +42,9 @@ LANGUAGES = {
     "fr": "French",
     "it": "Italian",
     "pt": "European Portuguese",
+    "nb": "Norwegian (Bokmål)",
+    "el": "Modern Greek",
+    "uk": "Ukrainian",
 }
 POS_NAMES = {
     "noun": "noun",
@@ -59,7 +62,7 @@ POS_NAMES = {
 }
 ISSUES = ["none", "sense", "part_of_speech", "idiom", "translation", "content", "unnatural"]
 
-SYSTEM = """You check example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian and European Portuguese at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
+SYSTEM = """You check example sentences for a vocabulary course for adult Polish speakers who learn English, German, Spanish, French, Italian, European Portuguese, Norwegian, Greek and Ukrainian at CEFR levels A1 to B2. The course asks for a word by its Polish meaning and shows a sentence in which the word is replaced by a gap, together with the sentence's Polish translation; after the answer the learner sees the whole sentence.
 
 Each item is one course entry: the language, the word, its part of speech, its Polish meaning, the English headword and sense the entry stands for, and up to three candidate sentences, each with its gap (the part the learner types) and its Polish translation.
 
@@ -69,6 +72,7 @@ Choose the first candidate that meets every condition:
 3. The sentence is natural standard language suitable for adult learners: no vulgar or sexual content, no slurs, no graphic violence, nothing hateful or demeaning.
 4. A learner understands the sentence without further context.
 5. A European Portuguese sentence is what people in Portugal say and write. Reject Brazilian usage: você or a gente as the ordinary "you" or "we", estar with a gerund (está fazendo), an object pronoun at the start of the sentence (Me diga), ter for haver (tem um livro na mesa), Brazilian spelling (econômico, fato for facto) and vocabulary (ônibus, trem, celular).
+6. A Norwegian sentence is Bokmål, not Nynorsk, Danish or Swedish; a Greek one is standard Modern Greek; a Ukrainian one is standard Ukrainian without Russian words. Reject as unnatural a Norwegian indefinite article a native speaker leaves out (jobber som en farmasøyt, har en tannpine) and a Greek or Ukrainian verb in the wrong aspect (θα πέφτω or хочу представляти for one event).
 
 Answer pick with the number of that candidate, or 0 when no candidate meets every condition. Answer issue with what is wrong with the first candidate (none when you pick it): sense, part_of_speech, idiom, translation, content or unnatural (Brazilian usage counts as unnatural). Answer with one object per item, in the order of the items."""
 

@@ -23,12 +23,17 @@ LABELS = (
 
 # some chat applications read only the first 512 signs, so the rules that matter fit there
 INSTRUCTIONS = """\
-VocabBot: a Polish speaker's daily vocabulary in one to three languages (en, de, es, fr, \
-it). First call vocab_guide with the topic that fits (session, start, coach or words) and \
-follow it. The engine chooses the cards, grades typed answers and sets the dates; after \
-vocab_reveal the learner grades the recall. Never choose a grade, show an answer early or \
-make up a card or a number. Save with vocab_commit only after the learner's yes to the \
-preview. Talk to the learner in Polish."""
+VocabBot: daily vocabulary for Polish and English speakers. First call vocab_guide with the \
+topic that fits (session, start, coach or words) and follow it. The engine chooses the cards, \
+grades typed answers and sets the dates; after vocab_reveal the learner grades the recall. \
+Never choose a grade, show an answer early or make up a card or a number. Save with \
+vocab_commit only after the learner's yes to the preview. Speak the learner's base language, \
+the one of the texts in the results."""
+
+
+PHRASES = """\
+The guides quote what a Polish speaker reads and writes. This learner's base language is \
+{name}: write the whole conversation in it and expect these phrases instead."""
 
 
 def instructions(url: str) -> str:
@@ -48,11 +53,18 @@ def _read(name: str) -> str:
 
 
 def labels() -> str:
-    texts = assets.read_json(assets.data_root() / "i18n" / "pl.json")
-    lines = ["# Labels in Polish", "", "The engine's codes and the words the learner reads."]
+    """The words of the learner's base language for the engine's codes."""
+    name = {"pl": "Polish", "en": "English"}[assets.base()]
+    lines = [f"# Labels in {name}", "", "The engine's codes and the words the learner reads."]
     for key, title in LABELS:
-        lines += ["", f"## {title}", "", "| Code | Polish |", "|---|---|"]
-        lines += [f"| `{code}` | {label} |" for code, label in texts[key].items()]
+        lines += ["", f"## {title}", "", f"| Code | {name} |", "|---|---|"]
+        lines += [f"| `{code}` | {label} |" for code, label in assets.table(key).items()]
+    if assets.base() != assets.BASES[0]:
+        lines += ["", "## Phrases", "", PHRASES.format(name=name), "", f"| In the guide | {name} |"]
+        said = assets.table("phrases")
+        with assets.speaking(assets.BASES[0]):
+            quoted = assets.table("phrases")
+        lines += ["|---|---|", *(f"| {quoted[code]} | {phrase} |" for code, phrase in said.items())]
     return "\n".join(lines)
 
 

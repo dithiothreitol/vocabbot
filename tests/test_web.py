@@ -751,6 +751,60 @@ def test_a_new_plan_on_the_page_shows_answers_and_teaches_the_same_words(
     assert "reveal" not in api(web, token, "next")["items"][0]
 
 
+def test_the_session_speaks_the_base_language_of_the_account(serve: Callable[..., Served]) -> None:
+    served = serve()
+    with httpx2.Client(base_url=served.url, follow_redirects=False, timeout=30) as web:
+        # the form offers both languages and takes the one of the page
+        form = web.get("/app/login", params={"lang": "en", "tab": "signup"}).text
+        assert '<option value="en" lang="en" selected>English</option>' in form
+        assert '<option value="pl" lang="pl">Polski</option>' in form
+        opened = web.post(
+            "/app/login",
+            data={
+                "action": "signup",
+                "login": "ann",
+                "password": PASSWORD,
+                "password2": PASSWORD,
+                "invite": served.registry.create_invite(),
+                "tz": "Europe/London",
+                "next": "/app/",
+                "base": "en",
+            },
+        )
+        assert opened.status_code == 303, opened.text
+        page = web.get("/app/").text
+        assert '<html lang="en"' in page and "manifest.webmanifest?lang=en" in page
+        assert "Show the answer" in page and "Pokaż odpowiedź" not in page
+        token = csrf(web)
+        # nobody learns English from English
+        courses = api(web, token, "courses")
+        assert "en" not in courses["languages"] and courses["base"] == "en"
+        assert courses["languages"]["de"]["name"] == "German"
+        refused = api(web, token, "setup", {"languages": ["en:a1"], "new_per_day": 4})
+        assert refused["ok"] is False and "English" in refused["error"]["message"]
+        # before a plan the choice changes at once
+        assert api(web, token, "base", {"base": "pl"})["ok"]
+        assert "Pokaż odpowiedź" in web.get("/app/").text
+        assert api(web, token, "base", {"base": "xx"})["ok"] is False
+        assert api(web, token, "base", {"base": "en"})["ok"]
+        made = api(web, token, "setup", {"languages": ["de:a1"], "new_per_day": 4, "settings": []})
+        assert made["overview"][0] == "Languages: German A1"
+        assert api(web, token, "commit", {"token": made["token"]})["ok"]
+        item = api(web, token, "next")["items"][0]
+        shown = api(web, token, "reveal", {"card": item["card"]})
+        assert item["question"]["meaning"] == shown["word"]["meaning"]
+        assert shown["base"] == "en" and api(web, token, "today")["counter"].startswith("Progress")
+        saved = api(web, token, "grade", {"card": item["card"], "turn": 0, "grade": "dont_know"})
+        assert saved["grade_pl"] == "I don't know" and saved["base"] == "en"
+        # with a plan the language is a setting: a preview, and the cards stay the same
+        assert api(web, token, "base", {"base": "pl"})["ok"] is False
+        change = api(web, token, "plan", {"settings": ["base=pl"]})
+        assert api(web, token, "commit", {"token": change["token"]})["ok"]
+        after = api(web, token, "status")
+        assert "base" not in after and after["languages"]["de"]["cards"] == 1
+        assert '<html lang="pl"' in web.get("/app/").text
+
+
 def test_the_session_page_learns_by_families_as_the_program_does(
     serve: Callable[..., Served], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -896,16 +950,11 @@ def test_every_text_of_the_pages_has_its_english_version() -> None:
 
     polish = assets.read_json(assets.data_root() / "i18n" / "pl.json")["server"]
     english = assets.read_json(assets.data_root() / "i18n" / "en.json")["server"]
-    # the card, the session page and the errors of /api speak Polish like the course;
-    # the conversation in the start page's picture is the Polish one in both languages
-    skipped = {"card", "app", "api_errors", "mock"}
     missing: list[str] = []
 
     def walk(one: Any, other: Any, path: str) -> None:
         if isinstance(one, dict):
             for key, value in one.items():
-                if not path and key in skipped:
-                    continue
                 if not isinstance(other, dict) or key not in other:
                     missing.append(path + key)
                 else:

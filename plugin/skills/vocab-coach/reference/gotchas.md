@@ -10,7 +10,7 @@
 - `recent` leaves out words marked as known and words still waiting in
   today's session; after the session more words appear.
 - `lookup` matches the word itself (with or without its article) or a word
-  of its Polish meaning, and returns up to ten matches with `more` for the
+  of its meaning, and returns up to ten matches with `more` for the
   rest. A word outside the course gives no match: the learner can add it
   through `vocab-words`.
 - A mnemonic or an explanation never becomes part of the course by itself;

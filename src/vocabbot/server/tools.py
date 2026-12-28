@@ -12,6 +12,7 @@ them at once: it has no `from __future__ import annotations`.
 import json
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Annotated, Any, Literal, TypeVar
 
 import anyio.to_thread
@@ -51,13 +52,13 @@ Card = Annotated[
     str, Field(max_length=40, description="a card id from an earlier result, e.g. de-c00042#p")
 ]
 Lang = Annotated[
-    str, Field(pattern=r"^[a-z]{2}$", description="a course language: en, de, es, fr or it")
+    str, Field(pattern=r"^[a-z]{2}$", description="a course language, e.g. de (vocab_courses)")
 ]
 OnlyLang = Annotated[
     str | None,
     Field(
         pattern=r"^[a-z]{2}$",
-        description="only when the learner wants one language now: en, de, es, fr or it."
+        description="only when the learner wants one language now, by its code (de, nb)."
         " Give it with every call of that session; without it the plan's languages mix.",
     ),
 ]
@@ -152,6 +153,10 @@ class Tools:
         )
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
+    def speaking(self) -> AbstractContextManager[None]:
+        """The texts inside come in the base language of the account that calls."""
+        return assets.speaking(self.service.base_of(_account()))
+
     async def waiting(self, token: str) -> list[str] | None:
         """The lines of the preview that waits under `token`, or None when none does."""
         return await anyio.to_thread.run_sync(self.service.pending, _account(), token)
@@ -204,8 +209,8 @@ def tools_of(tools: Tools) -> list[Tool]:
         ctx: Context[Any, Any],
         rules: bool = True,
     ) -> str:
-        _account()
-        return guides.guide(topic, rules=rules, card=client_supports_apps(ctx))
+        with tools.speaking():
+            return guides.guide(topic, rules=rules, card=client_supports_apps(ctx))
 
     @tool(
         "vocab_today",
@@ -343,8 +348,9 @@ def tools_of(tools: Tools) -> list[Tool]:
         "vocab_lookup",
         "Szukaj w kursie",
         "Find course entries by a word (with or without its article) or by a word of its"
-        " Polish meaning: meaning, gender, forms, example. Up to ten matches. A word the"
-        " session still asks for today comes with `waiting_today` and without its answer.",
+        " meaning in the learner's base language: meaning, gender, forms, example. Up to ten"
+        " matches. A word the session still asks for today comes with `waiting_today` and"
+        " without its answer.",
         READ,
     )
     async def vocab_lookup(lang: Lang, text: Annotated[str, Field(max_length=200)]) -> str:
@@ -384,9 +390,10 @@ def tools_of(tools: Tools) -> list[Tool]:
         "vocab_plan_change",
         "Zmiana planu (podgląd)",
         "Preview a change of the plan from KEY=VALUE settings, e.g. new_per_day=10,"
-        " lang.fr=a1-a2, lang.es=paused, days_off=sat,sun, retention=0.85. The preview says in"
-        " Polish what changes and how the daily load changes. Changes nothing: vocab_commit"
-        " with the token saves it after the learner's yes.",
+        " lang.fr=a1-a2, lang.es=paused, days_off=sat,sun, retention=0.85. base=en or base=pl"
+        " changes the learner's base language. The preview says what changes and how the daily"
+        " load changes. Changes nothing: vocab_commit with the token saves it after the"
+        " learner's yes.",
         READ,
     )
     async def vocab_plan_change(settings: Settings) -> str:
@@ -459,7 +466,8 @@ def tools_of(tools: Tools) -> list[Tool]:
         lines = await tools.waiting(token)
         if lines is None:
             return Approval()  # nothing to approve: the save answers with the reason
-        return Elicit(assets.text("chat.approve", change="\n".join(lines)), Approval)
+        with tools.speaking():
+            return Elicit(assets.text("chat.approve", change="\n".join(lines)), Approval)
 
     @tool(
         "vocab_commit",
@@ -475,7 +483,8 @@ def tools_of(tools: Tools) -> list[Tool]:
         approval: Annotated[ElicitationResult[Approval], Resolve(ask_learner)],
     ) -> str:
         if not isinstance(approval, AcceptedElicitation):
-            message = assets.text("chat.declined")
+            with tools.speaking():
+                message = assets.text("chat.declined")
             refused = {"ok": False, "declined": True, "message": message}
             return json.dumps(refused, ensure_ascii=False, separators=(",", ":"))
         return await tools.run(["commit", "--confirm", token])
@@ -574,8 +583,10 @@ def tools_of(tools: Tools) -> list[Tool]:
         "Preview the first plan of the learner's account: languages as code:levels[:weight]"
         " (de:a1-a2, es:b1-b2:2), new words a day for all languages together, and more"
         " settings as KEY=VALUE. Several languages learn the same words unless settings hold"
-        " together=none, so ask the learner which they want. Changes nothing: vocab_commit"
-        " with the token saves it after the learner's yes.",
+        " together=none, so ask the learner which they want; base=en or base=pl among them is"
+        " the learner's base language (of meanings, translations and texts), by default the"
+        " account's. Changes nothing: vocab_commit with the token saves it after the learner's"
+        " yes.",
         READ,
     )
     async def vocab_setup(
